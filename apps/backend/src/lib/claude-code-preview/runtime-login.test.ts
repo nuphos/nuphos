@@ -3,7 +3,9 @@ import { beforeEach, expect, setSystemTime, test } from 'bun:test'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 
+import { OpenAbRpcError } from './openab-acp-errors'
 import { cancelRuntimeLogin, performRuntimeLogin } from './runtime-login'
+import { driveControlRuntimeLogin } from './runtime-login-control'
 
 import type { RuntimeLoginDeps } from './runtime-login'
 import { loginFrameReader } from './runtime-login-frames'
@@ -196,6 +198,50 @@ test('a pasted Claude code reaches the runtime once, and no copy of it outlives 
   expect(docs[0]?.state).toBe('connected')
   expect(JSON.stringify(docs[0])).not.toContain('the-code')
   expect(docs[0]?.authorizationUrl).toBeUndefined()
+})
+
+test('a sign-in whose computer refuses the answer ends with what the computer said', async () => {
+  const said = 'Sign-in answer refused: do this in Nuphos on the computer.'
+
+  for (const [error, shown] of [
+    [new OpenAbRpcError(said, -32602), said],
+    [new Error('socket detail'), 'was interrupted before sign-in finished.'],
+  ] as const) {
+    docs = []
+    const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+    const { deps } = dependencies()
+
+    // The transport a sign-in on a computer runs over, which has words of its own for a stop.
+    deps.exec = (_target, emit, signal) =>
+      driveControlRuntimeLogin(
+        {
+          onRuntimeLoginFrame: (_attemptId, handler) => {
+            handler({
+              type: 'authorize',
+              url: 'https://claude.com/cai/oauth/authorize?code=true&state=s',
+            })
+
+            return () => {}
+          },
+          runtimeLogin: () => Promise.resolve({ started: true }),
+          cancelRuntimeLogin: () => Promise.resolve({ cancelled: true }),
+        },
+        emit,
+        signal,
+        doc,
+      )
+    deps.input = () => Promise.reject(error)
+    const login = performRuntimeLogin(doc, deps)
+
+    while (!docs[0]?.authorizationUrl) await Bun.sleep(5)
+    await submitLoginCode(docs[0], 'the-code#the-state')
+    await login
+
+    expect(publicLogin(docs[0])).toMatchObject({
+      state: 'failed',
+      error: expect.stringContaining(shown),
+    })
+  }
 })
 
 test('a code is refused once the sign-in stops waiting for one', async () => {

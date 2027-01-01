@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 const sealedFor: unknown[][] = []
+const noted: unknown[][] = []
 const bodies: unknown[] = []
 
 mock.module('./client.ts', {
@@ -17,9 +18,12 @@ mock.module('../vault/conversation.ts', {
     sealSettings: async (...args: unknown[]) => {
       sealedFor.push(args)
 
-      return { sealed: 'envelope' }
+      return args[0] === 'plain' ? args[4] : { sealed: 'envelope' }
     },
   },
+})
+mock.module('../vault/device-settings.ts', {
+  namedExports: { noteAnswer: (...args: unknown[]) => noted.push(args) },
 })
 
 const { submitRuntimeLoginCode } = await import('./runtime-instances.ts')
@@ -40,4 +44,11 @@ test('a sign-in answer is sealed for the computer and agent the runtime id names
     ]),
   )
   assert.deepEqual(bodies, Array(3).fill({ sealed: 'envelope', attemptId: 'try-1' }))
+})
+
+test('an answer that leaves as it was given is noted for the computer it goes to', async () => {
+  await submitRuntimeLoginCode('t1', 'local_u1_mac_codex', 'try-1', 'the code')
+  assert.deepEqual(noted, [])
+  await submitRuntimeLoginCode('plain', 'local_u1_mac_codex', 'try-1', 'the code')
+  assert.deepEqual(noted, [['mac', 'codex', 'the code']])
 })

@@ -168,12 +168,13 @@ function sealedSocket(
   }
   function refuse(message: Rpc, error: unknown) {
     const reason = error instanceof Error ? error.message : String(error)
+    const what = message.method === SIGN_IN ? 'Sign-in answer' : 'End-to-end encrypted turn'
 
     if (message.id !== undefined)
       deliver({
         jsonrpc: '2.0',
         id: message.id,
-        error: { code: -32602, message: `End-to-end encrypted turn refused: ${reason}` },
+        error: { code: -32602, message: `${what} refused: ${reason}` },
       })
   }
 

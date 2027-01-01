@@ -4,7 +4,7 @@ import { AppError } from '@/lib/errors'
 
 import { controlRegistry } from './agent-chat-registry'
 import { reportedLocalAgent, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { OpenAbRpcError } from './openab-acp-errors'
+import { OpenAbRpcError, shownErrorText } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { loginFrameReader } from './runtime-login-frames'
 import { runtimeLabel, runtimeProvider } from './runtime-provider'
@@ -118,7 +118,14 @@ export async function driveControlRuntimeLogin(
       }
   })
   const cancel = () => {
-    exited.reject(new Error('Runtime login cancelled'))
+    const why: unknown = signal.reason
+
+    // A computer that did not take the answer said why, and that is for the person to read.
+    exited.reject(
+      why instanceof OpenAbRpcError
+        ? new AppError(422, 'runtime_login_refused', shownErrorText(why.message))
+        : new Error('Runtime login cancelled'),
+    )
     void client.cancelRuntimeLogin(doc.attemptId).catch(() => {
       /* The runtime ends the sign-in when this connection drops in any case. */
     })

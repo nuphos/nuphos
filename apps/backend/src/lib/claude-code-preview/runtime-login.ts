@@ -125,8 +125,8 @@ export async function performRuntimeLogin<Target>(
         if (!current || current.state === 'cancelled') controller.abort()
         else if (current.pendingCode) await deliverCode(current.pendingCode)
       })
-      .catch(() => {
-        controller.abort()
+      .catch((error: unknown) => {
+        controller.abort(error)
       })
   }, 2_000)
 
