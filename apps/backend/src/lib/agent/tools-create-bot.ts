@@ -9,6 +9,7 @@ import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
 import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import { credentialSourceOf, updateBotSelf } from './db'
+import { authorizeThreadActor } from './thread-bridge'
 import { assertThreadRuntime } from './thread-runtime'
 import { titleOf } from './title-schema'
 import { withLabel } from './tools-skilled/labeling'
@@ -16,6 +17,7 @@ import { withLabel } from './tools-skilled/labeling'
 const DESCRIPTION =
   'Create a new Bot: a persistent agent with its own name, face and standing instructions, as "+ New Bot" does. ' +
   'Use it only when the person you work for explicitly asks for a new Bot; to delegate or background work, use create_thread instead. ' +
+  'Only available for conversations owned by the current actor. ' +
   'The Bot belongs to that person and is their 1:1 chat with it; it starts idle in your own permission mode, on their default agent or on the one runtimeId names. ' +
   'When they say which computer or agent it should run on, pick its runtimeId from list_agent_runtimes, and tell them if none fits. ' +
   'Pass instructions in the second person, drafted from what they asked for. Returns its session_id, and runtime: where it runs.'
@@ -53,6 +55,8 @@ export function createBotTool(userId: string, conversationId: string, teamId: st
       description: DESCRIPTION,
       inputSchema: z.object(shape),
       execute: async ({ name, avatar, instructions, public: visible = false, runtimeId }) => {
+        // The same rule as create_thread: only in your own conversation.
+        await authorizeThreadActor({ userId, teamId, sessionId: conversationId })
         if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
         // Where a thread may run, a Bot may too; refused before anything is made.
         const asked = await assertThreadRuntime({ teamId, userId }, runtimeId)

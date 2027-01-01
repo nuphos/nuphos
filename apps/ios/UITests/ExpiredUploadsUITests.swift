@@ -6,6 +6,7 @@ import XCTest
 final class ExpiredUploadsUITests: XCTestCase {
     private static let team = "64b5f1c2e4b0a1d2c3e4f5a6"
     private static let expired = "File expired — no longer available."
+    private static let unopened = "Couldn't open the file. Try again."
     /// What the backend answers for each group, by file name.
     private static let groups: [(id: String, file: String, status: Int, code: String)] = [
         ("0123456789abcdef01234561", "garden.jpg", 410, "transfer_expired"),
@@ -101,6 +102,91 @@ final class ExpiredUploadsUITests: XCTestCase {
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "Retry did not bring the file back")
         XCTAssertTrue(unavailable.waitForNonExistence(timeout: 5), "The file still says it is unavailable")
         shot("chat-missing-retried")
+    }
+
+    /// A Markdown file that could be read when its message opened, and no longer can when it is tapped.
+    func testMarkdownGoneSinceTheTaskOpenedOffersNoRetry() throws {
+        let (app, write) = try openGuide()
+        for (status, code) in [(410, "transfer_expired"), (404, "transfer_not_found")] {
+            _ = try write(Self.refusal(status, code))
+            app.buttons["Open guide.md"].tap()
+            XCTAssertTrue(app.staticTexts[Self.expired].waitForExistence(timeout: 10), "The preview does not say the file expired after \(code)")
+            XCTAssertFalse(app.buttons["Retry"].exists, "The preview offers a Retry that never works after \(code)")
+            shot("markdown-\(code)")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts[Self.expired].waitForNonExistence(timeout: 5), "The preview did not close")
+        }
+    }
+
+    func testMarkdownThatFailedToReadOpensAfterRetry() throws {
+        let (app, write) = try openGuide()
+        _ = try write(Self.refusal(500, "internal_error"))
+        app.buttons["Open guide.md"].tap()
+        XCTAssertTrue(app.staticTexts[Self.unopened].waitForExistence(timeout: 10), "The preview does not say the file could not be opened")
+        XCTAssertFalse(app.staticTexts[Self.expired].exists, "The preview says the file expired, but its read only failed")
+        shot("markdown-failed")
+
+        _ = try write(nil)
+        app.buttons["Retry"].tap()
+        // The picture behind the link is no text, so the file opens as one with no preview.
+        XCTAssertTrue(app.staticTexts["Preview unavailable"].waitForExistence(timeout: 10), "Retry did not open the file")
+        XCTAssertFalse(app.staticTexts[Self.unopened].exists, "The preview still says the file could not be opened")
+    }
+
+    /// One message's files share a card, so another file's failure must not decide what this one says.
+    func testMarkdownInAChatSaysOnlyWhatHappenedToIt() throws {
+        let path = "GET /agent/conversations/chat-release/attachments/"
+        var base = try fixture("channel-responses.json")
+        try Self.edit(&base, "GET /agent/conversations/chat-release") { body in
+            var messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+            let index = try XCTUnwrap(messages.firstIndex { $0["id"] as? String == "m5" })
+            var parts = try XCTUnwrap(messages[index]["parts"] as? [[String: Any]])
+            parts.insert(Self.upload("g-guide", "guide.md"), at: 1)
+            messages[index]["parts"] = parts
+            body["messages"] = messages
+        }
+        base[path + "g-guide"] = Self.readable("g-guide", "guide.md")
+        let write = { [base] (changed: [String: [String: Any]]) throws -> URL in
+            var responses = base
+            for (group, answer) in changed { responses[path + group] = answer }
+            return try self.save(responses, "markdown-chat-live.json")
+        }
+        let app = launch(try write([:]), [])
+        app.staticTexts["release-planning"].firstMatch.tap()
+        let guide = app.buttons["Open guide.md"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 15), "The file never showed")
+
+        _ = try write(["g-guide": Self.refusal(500, "internal_error"), "g-photo": Self.refusal(410, "transfer_expired")])
+        guide.tap()
+        XCTAssertTrue(app.staticTexts[Self.unopened].waitForExistence(timeout: 10), "The other file's expiry hid that this one only failed")
+        XCTAssertTrue(app.buttons["Retry"].exists, "A failed read offers no Retry")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts[Self.unopened].waitForNonExistence(timeout: 5), "The preview did not close")
+
+        _ = try write(["g-guide": Self.refusal(410, "transfer_expired")])
+        guide.tap()
+        XCTAssertTrue(app.staticTexts[Self.expired].waitForExistence(timeout: 10), "The file expired, but its preview does not say so")
+        XCTAssertFalse(app.buttons["Retry"].exists, "The preview offers a Retry that never works")
+        shot("markdown-chat-expired")
+    }
+
+    /// A Task whose message has a Markdown file that can be read; `write` changes what its next read answers, nil for the file.
+    private func openGuide() throws -> (XCUIApplication, ([String: Any]?) throws -> URL) {
+        let id = Self.groups[0].id
+        var base = try fixture("dock-responses.json")
+        try Self.edit(&base, "GET /agent/conversations/dock-a") { body in
+            var messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+            messages[0]["parts"] = [["type": "text", "text": "Here is the guide."]] + [Self.upload(id, "guide.md")]
+            body["messages"] = messages
+        }
+        let write = { [base] (answer: [String: Any]?) throws -> URL in
+            var responses = base
+            responses["GET /teams/\(Self.team)/file-transfers/\(id)/download"] = answer ?? Self.readable(id, "guide.md")
+            return try self.save(responses, "markdown-task-live.json")
+        }
+        let app = launch(try write(nil), ["-open-links", "https://nuphos.ai/teams/\(Self.team)/agent/dock-a"])
+        XCTAssertTrue(app.buttons["Open guide.md"].waitForExistence(timeout: 30), "The file never showed")
+        return (app, write)
     }
 
     /// The file's tile, read out as one element: its name, then what it says.

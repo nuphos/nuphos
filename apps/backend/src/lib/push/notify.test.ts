@@ -899,6 +899,35 @@ describe('nudge', () => {
       expect(android.map((request) => request.collapseId)).toEqual(['mention:session-9', undefined])
     })
   })
+
+  describe('an invite', () => {
+    const invite = { ...push, title: 'Release', body: 'Mei invited you to Release', invite: true }
+
+    beforeEach(() => {
+      devices = [device('aa')]
+    })
+
+    test('does not hold back the post right after it, and is sent once', async () => {
+      const n = notifier()
+
+      await n.nudge('user-1', invite)
+      await n.nudge('user-1', invite)
+      await n.nudge('user-1', push)
+
+      expect(sent.map((r) => (r.payload.aps as { alert: unknown }).alert)).toEqual([
+        { title: 'Release', body: 'Mei invited you to Release' },
+        { title: push.title, body: push.body },
+      ])
+    })
+
+    test("counts toward the minute's allowance", async () => {
+      const n = notifier()
+
+      for (let i = 0; i <= USER_PUSHES_PER_MINUTE; i += 1)
+        await n.nudge('user-1', { ...invite, sessionId: `chat-${i}` })
+      expect(sent).toHaveLength(USER_PUSHES_PER_MINUTE)
+    })
+  })
 })
 
 const onCard = () => Promise.resolve(new Set(['device-aa']))

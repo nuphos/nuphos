@@ -3,6 +3,7 @@ package ai.nuphos.android.ui.chat
 import ai.nuphos.android.R
 import ai.nuphos.android.data.TransferDownloadFile
 import ai.nuphos.android.data.TransferDownloads
+import ai.nuphos.android.data.isTransferGone
 import ai.nuphos.android.ui.components.MarkdownText
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -92,10 +93,15 @@ internal fun MarkdownAttachment(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = if (buffer.exceeded || failure is java.nio.charset.CharacterCodingException)
-                R.string.md_unavailable else R.string.composer_attachments_unavailable
+            error = when {
+                buffer.exceeded || failure is java.nio.charset.CharacterCodingException -> R.string.md_unavailable
+                failure.isTransferGone -> R.string.composer_attachments_expired
+                else -> R.string.composer_attachments_unavailable
+            }
         }
     }
+    // Gone for good: neither a retry nor a save can read it.
+    val gone = error == R.string.composer_attachments_expired
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         val window = (view.parent as? DialogWindowProvider)?.window
@@ -114,7 +120,7 @@ internal fun MarkdownAttachment(
                 onBack = close,
                 backContentDescription = stringResource(R.string.shell_close),
                 actions = {
-                    NuphosIconButton(save, stringResource(R.string.chats_file_save, file.fileName)) { tint ->
+                    if (!gone) NuphosIconButton(save, stringResource(R.string.chats_file_save, file.fileName)) { tint ->
                         Icon(Icons.Outlined.FileDownload, null, tint = tint)
                     }
                 },
@@ -133,10 +139,10 @@ internal fun MarkdownAttachment(
                     when {
                         error != 0 -> {
                             Text(stringResource(error), color = NuphosTheme.colors.textPrimary)
-                            if (error != R.string.md_unavailable) {
+                            if (error == R.string.composer_attachments_unavailable) {
                                 NuphosTextButton(onClick = { error = 0; attempt++ }) { Text(stringResource(R.string.chats_members_retry)) }
                             }
-                            NuphosTextButton(onClick = save) { Text(stringResource(R.string.chats_file_save, file.fileName)) }
+                            if (!gone) NuphosTextButton(onClick = save) { Text(stringResource(R.string.chats_file_save, file.fileName)) }
                         }
                         text != null -> Text(stringResource(R.string.md_empty), color = NuphosTheme.colors.textPrimary)
                         else -> NuphosSpinner()

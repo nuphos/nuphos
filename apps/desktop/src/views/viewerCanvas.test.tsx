@@ -264,6 +264,57 @@ test('a failed save does not stop later remote changes from showing', async () =
   }
 }, 20_000)
 
+test('diagram undo and redo do nothing once the role drops to Viewer', async () => {
+  role = 'EDITOR'
+  const save = api.archSaveDiagram
+  const sent: number[] = []
+  const element = () => createElement(DiagramCanvas, { teamId: 'team-1', initial: diagram })
+
+  api.archSaveDiagram = async (_teamId, _id, body) => {
+    sent.push(body.nodes!.length)
+
+    return diagram
+  }
+  const view = await mount(element())
+  const press = async (name: string, shiftKey = false) => {
+    role = name
+    await view.render(element())
+    await act(async () => {
+      document.body.dispatchEvent(
+        new dom.KeyboardEvent('keydown', {
+          key: 'z',
+          metaKey: true,
+          shiftKey,
+          bubbles: true,
+        }) as never,
+      )
+    })
+    await afterAutosave()
+  }
+
+  await view.fire(view.button('2D'), 'click')
+  await view.fire(view.button('Edit'), 'click')
+  const addNode = [...view.container.querySelectorAll('button')].find(
+    (b) => b.textContent.trim() === 'Node',
+  )
+
+  await view.fire(addNode, 'click')
+  await afterAutosave()
+  assert.deepEqual(sent, [1], 'added')
+
+  await press('VIEWER')
+  assert.deepEqual(sent, [1], 'Viewer undo')
+
+  // The same keys still work for an Editor, so the history was there all along.
+  await press('EDITOR')
+  assert.deepEqual(sent, [1, 0], 'Editor undo')
+
+  await press('VIEWER', true)
+  assert.deepEqual(sent, [1, 0], 'Viewer redo')
+  await view.unmount()
+  api.archSaveDiagram = save
+})
+
 const design = {
   id: 'design-1',
   teamId: 'team-1',

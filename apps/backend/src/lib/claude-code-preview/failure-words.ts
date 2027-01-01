@@ -18,7 +18,7 @@ export const HISTORY_BEYOND_COMPACTION = /too large to compact/iu
  * OpenCode Go`, also through the CC Switch proxy).
  */
 export const MODEL_UNAVAILABLE =
-  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
+  /Invalid model name passed in model=|not_found_error[^}]{0,80}"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
  * API (<code>)`, its `Connection refused — … (ECONNREFUSED)`, or OpenCode's
@@ -27,7 +27,7 @@ export const MODEL_UNAVAILABLE =
  * discovery timed out` when ChatGPT does not answer it in time.
  */
 export const PROVIDER_UNREACHABLE =
-  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]{0,200}\(ECONNREFUSED|workspace routing discovery timed out)\b/u
 /**
  * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
  * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
@@ -42,7 +42,7 @@ export const CODEX_ACCOUNT_UNCHECKED = /\bworkspace routing discovery failed\b/u
  * before it spawns; another program an agent spawns is not its CLI.
  */
 export const AGENT_CLI_UNSTARTABLE =
-  /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
+  /\bspawn (?:[^\n]{0,300}[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
 /**
  * Claude Code giving up after three compactions that refilled at once. Its own advice names
  * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
@@ -77,7 +77,8 @@ export const PROVIDER_RATE_LIMIT = /^(?:API Error: 429\b|exceeded retry limit, l
  * API key's workspace has ended.`). Only its owner renewing the plan helps, so it is neither a usage
  * limit the queue waits out nor a sign-in; it is told apart here, for Error Tracking alone.
  */
-export const PROVIDER_SUBSCRIPTION_ENDED = /^The [^\n]*? subscription for [^\n]*? has ended\b/u
+export const PROVIDER_SUBSCRIPTION_ENDED =
+  /^The [^\n]{0,80}? subscription for [^\n]{0,200}? has ended\b/u
 
 /**
  * No usage left: the provider answered HTTP 402 (Grok Build: `usage balance exhausted`), or Grok
@@ -182,6 +183,12 @@ export const PROVIDER_REFUSED = [
   /\bmonthly spend cap on this API key\b/u,
 ]
 
+/**
+ * A provider's rejection that names no status or reason, as OpenCode relays it once it will not
+ * retry. Not in PROVIDER_REFUSED: it may be a request we built wrong, so it stays reported.
+ */
+export const PROVIDER_REJECTED = /^request rejected by model provider$/iu
+
 /** What the runtime and the adapters put around a failure's own words. */
 const WRAPPING =
   /^\*\*[^*\n]+\*\*(?: \(code: -?\d+\))?$|^(?:JSON-RPC error -32603: )?Internal error(?::|$)|^_The agent did not return any error details\.[^\n]*_$/u
@@ -203,7 +210,7 @@ const ANYWHERE = [
 const LEAD =
   /^(?:> )?(?:Internal error: )?(?:.* automatic compaction failed: )?(?:Error running remote compact task: )?/u
 /** What a notice is told by at its start. */
-const OPENINGS = [PROVIDER_RATE_LIMIT, PROVIDER_SUBSCRIPTION_ENDED]
+const OPENINGS = [PROVIDER_RATE_LIMIT, PROVIDER_REJECTED, PROVIDER_SUBSCRIPTION_ENDED]
 
 /** How much of a line is read: all of a product state's notice, for its reset time and its link. */
 function readOf(line: string): number {
@@ -229,15 +236,20 @@ function readSpans(text: string): [start: number, end: number][] {
     spans.push([start, start + readOf(line)])
     start += line.length + 1
   }
-  for (const pattern of ANYWHERE)
+  for (const pattern of ANYWHERE) {
+    let read = 0
+
     for (const { 0: words, index } of text.matchAll(pattern)) {
       let [from, to] = [index, index + words.length]
 
+      if (to <= read) continue
       // To the ends of the words it starts and stops in, so nothing sealed touches them.
-      while (inWord(text, from)) from--
+      while (from > read && inWord(text, from)) from--
       while (inWord(text, to)) to++
       spans.push([from, to])
+      read = to
     }
+  }
 
   return spans.filter(([from, to]) => to > from).sort(([a], [b]) => a - b)
 }

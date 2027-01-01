@@ -104,8 +104,9 @@ struct WhatsNewView: View {
 
 /// One article from the website, without its header and footer.
 struct ChangelogArticleView: View {
+    /// The article for the browser, in the language the app shows.
     let address: URL
-    /// The page loaded for `address`. Nil when the app can't show it.
+    /// The same article for the app. Nil when the app can't show it.
     private let page: URL?
     @State private var state: LoadState
     @Environment(\.openURL) private var openURL
@@ -114,10 +115,10 @@ struct ChangelogArticleView: View {
     enum LoadState { case loading, shown, failed }
 
     /// A test gives its own `page`, to stay off the network.
-    init(address: URL, page: URL? = nil, state: LoadState = .loading) {
-        self.address = address
-        self.page = page ?? ChangelogFeed.articleURL(
-            address, prefix: ChangelogFeed.sitePrefix(language: AgentChatAPI.appLanguage))
+    init(address: URL, page: URL? = nil, language: String = AgentChatAPI.appLanguage, state: LoadState = .loading) {
+        let prefix = ChangelogFeed.sitePrefix(language: language)
+        self.address = ChangelogFeed.articleURL(address, prefix: prefix, embedded: false) ?? address
+        self.page = page ?? ChangelogFeed.articleURL(address, prefix: prefix)
         _state = State(initialValue: state)
     }
 

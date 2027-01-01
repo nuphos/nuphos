@@ -8,6 +8,7 @@ import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import { createSessionTools } from './tools-sessions'
@@ -136,6 +137,10 @@ let currentTitle = 'fix the deploy'
 let userRenamed = false
 const named: string[] = []
 
+useIdentity({
+  getTeamMembership: async () => ({ role: 'EDITOR' }) as never,
+})
+
 useAgentDb({
   credentialSourceOf: async (sessionId) =>
     sessionId === 'c' ? { sessionId, userId: 'u', credentialAccess: callerAccess } : null,
@@ -188,6 +193,8 @@ useAgentDb({
     sessionId === 'c'
       ? ({
           sessionId,
+          userId: 'u',
+          teamId: 'team',
           title: currentTitle,
           firstMessage: 'fix the deploy',
           titleManuallySet: false,
@@ -519,6 +526,18 @@ test('create_bot makes no Bot on an agent a thread could not run on', async () =
         ))(),
     ).rejects.toThrow(why)
 
+  expect(shells).toHaveLength(made)
+})
+
+test("create_bot makes nothing for a teammate in someone else's conversation", async () => {
+  const made = shells.length
+
+  await expect(
+    createSessionTools('teammate', 'c', 'team').create_bot!.execute!(
+      { label: 'New Bot', name: 'Helper' },
+      { toolCallId: 'bot', messages: [] },
+    ),
+  ).rejects.toThrow('your own conversation')
   expect(shells).toHaveLength(made)
 })
 

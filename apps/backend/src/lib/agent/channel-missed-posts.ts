@@ -6,7 +6,7 @@ import { notifyAgent } from './channel-chat'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
 import { parseSystemSenderOrigin } from './message-system-sender'
-import { lastTurnTooLong } from './reply-failed'
+import { lastTurnFailsAgain } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
@@ -36,7 +36,7 @@ function missedIn(
     channel.teamId !== undefined &&
     channel.agentSessionIds?.includes(sessionId) === true &&
     channel.agentReadIndex?.[sessionId] !== undefined &&
-    !lastTurnTooLong(channel, sessionId)
+    !lastTurnFailsAgain(channel, sessionId, false)
   )
 }
 
