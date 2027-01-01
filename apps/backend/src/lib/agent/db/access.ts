@@ -1,4 +1,4 @@
-import { inTokenTeamScope, tokenTeamScope } from '@/lib/identity/token-team-scope'
+import { inTokenTeamScope, tokenTeamFilter, tokenTeamScopes } from '@/lib/identity/token-team-scope'
 
 /**
  * Who in the team sees a conversation without being invited: nobody, or
@@ -147,12 +147,13 @@ export function readableConversationScope(
   viewerUserId: string,
   teamId: string | undefined,
 ): Record<string, unknown> {
-  // An agent token reads its own team's conversations, whatever the caller asked for.
-  teamId = tokenTeamScope() ?? teamId
+  // A team-scoped token only reads conversations in its allowed teams; asking for another team matches nothing.
+  const restrictedTeamId = tokenTeamScopes() ? tokenTeamFilter(teamId) : undefined
+  const scopedTeamId = restrictedTeamId === undefined ? teamId : restrictedTeamId
   // A Slack channel's record is its Bots' alone, not a Nuphos chat (#4936).
   const chats = { ...base, external: { $exists: false } }
 
-  if (!teamId) return { ...chats, userId: viewerUserId }
+  if (!scopedTeamId) return { ...chats, userId: viewerUserId }
 
-  return { ...chats, teamId, ...readableByFilter(viewerUserId) }
+  return { ...chats, teamId: scopedTeamId, ...readableByFilter(viewerUserId) }
 }

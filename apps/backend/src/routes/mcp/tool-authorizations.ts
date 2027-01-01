@@ -9,6 +9,7 @@ import {
   resolvePreviewDecision,
 } from '@/lib/claude-code-preview/decision-waiter'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
+import { isDecisionsOnlyScope } from '@/lib/oauth/metadata'
 import { logError } from '@/lib/observability'
 import { mcpEventData } from '@/routes/mcp/bot-scope'
 
@@ -68,11 +69,21 @@ export async function answerToolAuthorization(
   requestId: string,
   prompt: string,
   ctx: McpCallContext,
+  expectedVersion?: string,
 ): Promise<ToolResult | null> {
   const waits = await listPendingPreviewWaits(ctx.userId, sessionId).catch(() => [])
   const wait = waits.find((w) => w.waitId === requestId && w.kind === 'agent-permission')
 
   if (!wait) return null
+  // Tool approvals have no version: a caller that sent one expects a check we
+  // cannot do, so refuse instead of silently ignoring it.
+  if (expectedVersion !== undefined)
+    return toolError('`expected_version` is not supported for tool approvals.')
+
+  if (isDecisionsOnlyScope(ctx.scopes?.join(' ')))
+    return toolError(
+      'The decisions scope can answer open questions only; it cannot approve or deny tool calls. Use the full mcp scope for tool approvals.',
+    )
   const decision = DECISIONS[prompt.trim().toLowerCase()]
 
   if (!decision)

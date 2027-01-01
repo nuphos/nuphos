@@ -1,5 +1,7 @@
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { revokeToken } from '@/lib/internal-token/revocation'
+import { logError } from '@/lib/observability'
+import { revokeMcpOAuthToken } from '@/lib/oauth/revoke'
 
 import type { Router } from '@/routes/registry/router'
 import type { BlankEnv } from 'hono/types'
@@ -17,6 +19,19 @@ export function registerOauthRevokeRoute(router: Router<'/oauth', BlankEnv>) {
 
     if (!token) {
       return c.json({ error: 'invalid_request', error_description: 'Missing token' }, 400)
+    }
+    try {
+      if (await revokeMcpOAuthToken(token)) return c.body(null, 200)
+    } catch (err) {
+      logError('oauth.revoke.failed', err)
+
+      return c.json(
+        {
+          error: 'server_error',
+          error_description: 'Token revocation failed. Try again.',
+        },
+        503,
+      )
     }
     const claims = verifyPreviewMcpToken(token)
 

@@ -1,4 +1,5 @@
 import { escapeHtml, isLoopbackHost } from '@/routes/oauth/shared'
+import { isDecisionsOnlyScope } from '@/lib/oauth/metadata'
 
 import type { AuthorizeParams } from '@/routes/oauth/authorize-validate'
 
@@ -20,20 +21,77 @@ export function redirectNotice(redirectUri: string): string {
   return `<p class="dest">Returns to <b>${escapeHtml(host)}</b></p>${warning}`
 }
 
-const SCOPE_CSS =
+export const SCOPE_CSS =
   '.scope{background:#0f1115;border:1px solid #2c333f;border-radius:8px;padding:8px 10px;font-size:12px;color:#c9d1d9;margin-top:6px}'
 
+export const TEAM_CSS =
+  '.teams{border:1px solid #2c333f;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12px;color:#c9d1d9}' +
+  '.teams legend{padding:0 4px;color:#e6e6e6}.teams label{display:flex;align-items:center;gap:6px;margin:5px 0;font-size:12px;color:#c9d1d9}' +
+  '.teams input{margin:0}.teams .hint{margin:4px 0 6px;color:#9aa4b2}'
+
 /** What authorizing lets the app do. */
-function scopeNotice(scope: string): string {
+export function scopeNotice(scope: string): string {
+  if (isDecisionsOnlyScope(scope)) {
+    return (
+      '<div class="scope">Scope: <b>' +
+      `${escapeHtml(scope)}</b> — answer questions only. This app is limited to only listing sessions ` +
+      'waiting for you with their open questions and answering an open question. It cannot start work, ' +
+      'send general messages, stop sessions, or change credentials.</div>'
+    )
+  }
+
   return `<div class="scope">Scope: <b>${escapeHtml(scope)}</b> — talk to the Nuphos Agent on your behalf. This app can answer questions and approve actions for you, start Tasks that don't ask before acting, and turn on Full Access for existing Tasks and Bots.</div>`
 }
 
-const NOTICE_CSS =
+export const NOTICE_CSS =
   '.dest{font-size:13px;color:#c9d1d9;margin:0 0 8px}.warn{font-size:12px;color:#f0b429;margin:0 0 12px}'
+
+export type TeamOption = { id: string; name: string }
+
+/**
+ * Optional team restriction: unchecked means every team the person belongs to,
+ * unless `explicitTeamChoice` asks for an explicit choice (after an invalid
+ * team was requested, so an accidental empty selection cannot widen the grant).
+ */
+export function teamPicker(
+  params: AuthorizeParams,
+  opts: { teams?: TeamOption[]; explicitTeamChoice?: boolean },
+  hidden: (name: string, value: string) => string,
+): string {
+  // Teams unknown yet (the email-code page before sign-in): keep requested ids.
+  if (opts.teams === undefined) {
+    return (params.teamIds ?? []).map((id) => hidden('team_ids', id)).join('')
+  }
+  if (!opts.teams.length) return ''
+  const chosen = new Set(params.teamIds ?? [])
+  const boxes = opts.teams
+    .map(
+      (team) =>
+        `<label><input type="checkbox" name="team_ids" value="${escapeHtml(team.id)}"` +
+        `${chosen.has(team.id) ? ' checked' : ''} />${escapeHtml(team.name)}</label>`,
+    )
+    .join('')
+  const explicit = opts.explicitTeamChoice
+    ? '<label><input type="checkbox" name="all_teams" value="1" />Allow all teams I belong to</label>'
+    : ''
+  const hint = opts.explicitTeamChoice
+    ? 'Choose the teams to allow, or check “Allow all teams I belong to”.'
+    : 'Leave all unchecked to allow every team you belong to.'
+
+  return (
+    '<fieldset class="teams"><legend>Limit this connection to teams (optional)</legend>' +
+    `<p class="hint">${hint}</p>${boxes}${explicit}</fieldset>`
+  )
+}
 
 export function consentPage(
   params: AuthorizeParams,
-  opts: { clientName: string | null; error?: string },
+  opts: {
+    clientName: string | null
+    error?: string
+    teams?: TeamOption[]
+    explicitTeamChoice?: boolean
+  },
 ): string {
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
@@ -55,6 +113,7 @@ export function consentPage(
   button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
   button.secondary{background:#2c333f;margin-top:8px}
   ${SCOPE_CSS}
+  ${TEAM_CSS}
   ${NOTICE_CSS}
 </style></head>
 <body><div class="card">
@@ -72,6 +131,8 @@ export function consentPage(
     ${hidden('code_challenge', params.codeChallenge)}
     ${hidden('code_challenge_method', 'S256')}
     ${hidden('resource', params.resource)}
+    ${opts.explicitTeamChoice ? hidden('require_team_choice', '1') : ''}
+    ${teamPicker(params, opts, hidden)}
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="email" required />
     <button type="button" class="secondary" id="send">Send code</button>
@@ -104,7 +165,12 @@ export function consentPage(
 // for the grant.
 export function mfaPage(
   params: AuthorizeParams,
-  opts: { clientName: string | null; mfaToken: string; error?: string },
+  opts: {
+    clientName: string | null
+    mfaToken: string
+    error?: string
+    explicitTeamChoice?: boolean
+  },
 ): string {
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
@@ -144,17 +210,19 @@ export function mfaPage(
     ${hidden('code_challenge_method', 'S256')}
     ${hidden('resource', params.resource)}
     ${hidden('mfa_token', opts.mfaToken)}
+    ${opts.explicitTeamChoice ? hidden('require_team_choice', '1') : ''}
+    ${(params.teamIds ?? []).map((id) => hidden('team_ids', id)).join('')}
     <label for="mfa_code">Authentication code</label>
     <input id="mfa_code" name="mfa_code" type="text" autocomplete="one-time-code" autofocus required />
     <button type="submit">Authorize</button>
   </form>
-  <a class="switch" href="${escapeHtml(signInAgainUrl(params))}">Sign in again</a>
+  <a class="switch" href="${escapeHtml(signInAgainUrl(params, opts.explicitTeamChoice))}">Sign in again</a>
 </div></body></html>`
 }
 
 /** The authorize page with the email form, for another account or a fresh sign-in. */
-function signInAgainUrl(params: AuthorizeParams): string {
-  return `/oauth/authorize?${new URLSearchParams({
+function signInAgainUrl(params: AuthorizeParams, explicitTeamChoice = false): string {
+  const query = new URLSearchParams({
     response_type: 'code',
     client_id: params.clientId,
     redirect_uri: params.redirectUri,
@@ -164,7 +232,12 @@ function signInAgainUrl(params: AuthorizeParams): string {
     code_challenge_method: 'S256',
     resource: params.resource,
     prompt: 'login',
-  }).toString()}`
+  })
+
+  for (const id of params.teamIds ?? []) query.append('team_ids', id)
+  if (explicitTeamChoice) query.set('require_team_choice', '1')
+
+  return `/oauth/authorize?${query.toString()}`
 }
 
 // Consent page for a browser that already has a valid Nuphos session cookie:
@@ -172,11 +245,21 @@ function signInAgainUrl(params: AuthorizeParams): string {
 // — see signConsentToken.
 export function oneClickConsentPage(
   params: AuthorizeParams,
-  opts: { clientName: string | null; email: string; consentToken: string },
+  opts: {
+    clientName: string | null
+    email: string
+    consentToken: string
+    teams?: TeamOption[]
+    error?: string
+    explicitTeamChoice?: boolean
+  },
 ): string {
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
   const appName = escapeHtml(opts.clientName || 'An application')
+  const errorHtml = opts.error
+    ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(opts.error)}</p>`
+    : ''
 
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -188,6 +271,7 @@ export function oneClickConsentPage(
   p.sub{color:#9aa4b2;font-size:13px;margin:0 0 20px}
   button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#4f7cff;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
   ${SCOPE_CSS}
+  ${TEAM_CSS}
   ${NOTICE_CSS}
   .who{font-size:13px;color:#c9d1d9;margin:16px 0 0}
   a.switch{display:block;margin-top:12px;font-size:12px;color:#9aa4b2;text-align:center}
@@ -196,6 +280,7 @@ export function oneClickConsentPage(
   <h1>Authorize access</h1>
   <p class="sub"><b>${appName}</b> wants to connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
+  ${errorHtml}
   ${scopeNotice(params.scope)}
   <p class="who">Signed in as <b>${escapeHtml(opts.email)}</b></p>
   <form method="post" action="/oauth/authorize">
@@ -208,8 +293,10 @@ export function oneClickConsentPage(
     ${hidden('code_challenge_method', 'S256')}
     ${hidden('resource', params.resource)}
     ${hidden('consent_token', opts.consentToken)}
+    ${opts.explicitTeamChoice ? hidden('require_team_choice', '1') : ''}
+    ${teamPicker(params, opts, hidden)}
     <button type="submit">Authorize</button>
   </form>
-  <a class="switch" href="${escapeHtml(signInAgainUrl(params))}">Use a different account</a>
+  <a class="switch" href="${escapeHtml(signInAgainUrl(params, opts.explicitTeamChoice))}">Use a different account</a>
 </div></body></html>`
 }

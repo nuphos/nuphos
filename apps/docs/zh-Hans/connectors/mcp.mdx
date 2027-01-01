@@ -22,7 +22,7 @@ description: "从 Claude Code、Codex 或其他 MCP 客户端把工作交给你�
     打开 Claude Code 并运行 `/mcp`。选择 **nuphos**，再选择 **Authenticate**。浏览器会打开一个 Nuphos 页面。
   </Step>
   <Step title="批准">
-    点击 **Authorize**。如果你还没登录 Nuphos，请先用你的电子邮件与 Nuphos 发给你的验证码登录。如果你的账号启用了双重验证，也请输入验证器应用中的验证码或一组恢复码。
+    点击 **Authorize**。如果你还没登录 Nuphos，请先用你的电子邮件与 Nuphos 发给你的验证码登录。如果你的账号启用了双重验证，也请输入验证器应用中的验证码或一组恢复码。之后你可以选择允许这个连接访问哪些团队，或允许全部团队。
   </Step>
 </Steps>
 
@@ -77,6 +77,8 @@ Authorization: Bearer <your Nuphos token>
 
 其他 MCP 客户端请使用它自带的退出功能。如果你的客户端改为在请求头中发送 Nuphos 令牌，请[撤销该令牌](/zh-Hans/developers/cli#查看与撤销)。
 
+OAuth 客户端还可以通过 `POST /oauth/revoke`（RFC 7009）撤销连接的访问令牌或刷新令牌。授权服务器元数据会在 `revocation_endpoint` 中公布这个端点。撤销任一令牌都会结束该连接的授权，其访问令牌会立即失效；未知或已经撤销的令牌仍会返回 `200 OK`。
+
 ## 你的 AI 工具能做什么
 
 你通过登录授权的应用会以你的身份运行。它能代你回答问题、批准操作、启动执行前无需询问的任务，也能为现有任务和 Bot 开启完全访问。
@@ -95,6 +97,14 @@ Authorization: Bearer <your Nuphos token>
 
 属于 Bot 的令牌则会改以该 Bot 的身份运行，而且只限于该 Bot 所在的团队。
 
+### 使用更窄的权限范围连接
+
+OAuth 客户端可以请求 `scope=decisions`，而不是 `scope=mcp`。同意页面会说明：这种更窄的连接只能列出等待你处理、带有未回答问题的任务，并回答一个未回答的问题。它不包含工具批准：`nuphos_check` 不会列出工具批准请求（仅等待工具批准的任务状态会显示为 `running`），`nuphos_ask` 也会拒绝批准或拒绝工具调用。它也不能打开会话通知流（`GET /mcp`）；请改用 `POST /mcp` 调用 `nuphos_check` 轮询。它不能启动工作、发送一般消息、停止会话或更改凭据。
+
+批准连接时，你可以选择把连接限制在某些团队中；若所有团队都不勾选，则允许你所属的全部团队。若通过电子邮件登录且账号未启用两步验证，并且你属于某些团队，Nuphos 会在完成连接前询问允许哪些团队。请求你不属于的团队会被拒绝，页面会要求你从自己的团队中重新选择，或明确选择允许全部团队。限定团队的授权只会列出并回答这些团队中的问题。
+
+`nuphos_check` 中的每个未回答问题都包含 `version`、`multi_select`（是否允许选择多项）和 `attachments`（每个文件的名称与类型）。把该 `version` 作为 `expected_version` 与 `request_id` 一起传给 `nuphos_ask`。Nuphos 会在回答前以原子方式校验版本：如果问题已经变化，回答会被拒绝并返回 `decision_changed`，问题保持未回答。已经回答、忽略、过期或找不到的问题则另行报告为不再待回答。
+
 <Accordion title="工具参考">
 
 你的 AI 工具会自行挑选这些工具，你不需要自己调用。在这些工具中，`session_id` 是任务的 ID。
@@ -103,8 +113,8 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的团队与它们的 `team_id`。请先调用这个工具。 |
 | `nuphos_list_runtimes` | 列出你在某个团队中可以用来启动任务的[运行环境](/zh-Hans/runtimes/overview)，以及每个运行环境目前是否可用。 |
-| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。Bot 的代理令牌只能回答偏好类问题。 |
-| `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。`from_index` 会返回部分历史记录。 |
+| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用；同时传入 `expected_version` 时，只有该未回答问题仍具有此版本才会回答，否则以 `decision_changed` 拒绝。Bot 的代理令牌只能回答偏好类问题。 |
+| `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。每个未回答问题都包含 `version`、`multi_select` 与 `attachments`（名称与类型）。`from_index` 会返回部分历史记录。 |
 | `nuphos_events` | 以流式返回目前运行中的回合：在某个 `cursor` 之后的文字、推理与工具调用。 |
 | `nuphos_files` | 列出任务发布的文件，例如截图、录屏与日志，并附上短期有效的下载链接。 |
 | `nuphos_stop` | 停止目前运行中的回合，效果与停止按钮相同。 |

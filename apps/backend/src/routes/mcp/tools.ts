@@ -1,5 +1,6 @@
 import { getMyTeams } from '@/lib/identity'
 import { getCapabilities, toolResult } from '@/lib/mcp/protocol'
+import { isDecisionsOnlyScope } from '@/lib/oauth/metadata'
 import { nuphosAsk } from '@/routes/mcp/ask'
 import { actsForPerson, agentTools, botTools } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
@@ -12,6 +13,7 @@ import {
   nuphosStop,
 } from '@/routes/mcp/control'
 import { nuphosListCredentials, nuphosUpdateCredentials } from '@/routes/mcp/credentials'
+import { decisionsTools } from '@/routes/mcp/decisions-scope'
 import { nuphosFiles } from '@/routes/mcp/files'
 import { nuphosFindPrSessions } from '@/routes/mcp/resources'
 import { nuphosListSessions, nuphosUpdateSession } from '@/routes/mcp/sessions'
@@ -59,6 +61,7 @@ export function toolsForContext(ctx: McpCallContext): Record<string, ToolHandler
   const botSessionId = ctx.cliToken?.principal.botSessionId
 
   if (botSessionId) return botTools(allTools(ctx), botSessionId)
+  if (isDecisionsOnlyScope(ctx.scopes?.join(' '))) return decisionsTools(allTools(ctx))
 
   return actsForPerson(ctx) ? agentTools(allTools(ctx)) : allTools(ctx)
 }

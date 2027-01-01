@@ -23,9 +23,9 @@ import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { cliTokenKind, mintPrincipal } from '@/lib/identity/principal'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { answerMcp } from '@/lib/mcp/http-answer'
-import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
+import { fail, handleMcpHttpPayload, surfaceForTools } from '@/lib/mcp/protocol'
 import { isConnectionLive } from '@/lib/oauth/connections'
-import { mcpResourceUrl } from '@/lib/oauth/metadata'
+import { DECISIONS_SCOPE, mcpResourceUrl, scopesOf } from '@/lib/oauth/metadata'
 import { getClient, getGrantUser } from '@/lib/oauth/store'
 import { verifyAccessToken } from '@/lib/oauth/tokens'
 import { botIsLive } from '@/routes/mcp/bot-scope'
@@ -75,9 +75,19 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
         issuedAt: new Date(claims.iat * 1000),
       }
     : undefined
+  const scopes = claims ? (scopesOf(claims.scope) ?? undefined) : undefined
+
   // An OAuth access token ends with its account, as a session does: deleted,
   // or signed out everywhere since its grant was approved. It also ends when the
   // person disconnects the tool.
+  // Signing never produces an empty team list; treat a forged or corrupt empty
+  // claim as no team access at all instead of "unrestricted".
+  if (claims?.team_ids && claims.team_ids.length === 0) {
+    return c.json(
+      { error: 'invalid_token', error_description: 'This token has no team access.' },
+      403,
+    )
+  }
   const userId = claims
     ? (await getGrantUser(claims.sub, new Date((claims.auth_time ?? claims.iat) * 1000)))?.id
     : result?.user.id
@@ -109,11 +119,33 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     mintPrincipal(claims ? 'mcp-oauth' : cliToken ? cliTokenKind(cliToken) : 'session', userId),
   )
   c.set('mcpGrant', grant)
+  c.set('mcpScopes', scopes)
   if (cliToken) {
     c.set('cliToken', cliToken)
     c.set('authToken', token)
   }
   if (cliToken?.teamId) return runInTokenTeamScope(cliToken.teamId, next)
+  if (claims?.team_ids !== undefined) return runInTokenTeamScope(claims.team_ids, next)
+  await next()
+}
+
+/** Session notification stream is outside what a decisions-only grant allows. */
+const refuseDecisionsSubscription: MiddlewareHandler<{ Variables: McpVariables }> = async (
+  c,
+  next,
+) => {
+  const scopes = c.get('mcpScopes')
+
+  if (scopes?.length === 1 && scopes[0] === DECISIONS_SCOPE) {
+    return c.json(
+      fail(
+        null,
+        -32000,
+        'The decisions scope does not allow the session notification stream. Use POST /mcp with nuphos_check instead.',
+      ),
+      403,
+    )
+  }
   await next()
 }
 
@@ -134,9 +166,11 @@ export function createMcpRoutes(quietMs?: number) {
       ...(userAgent ? { userAgent } : {}),
     }
     const cliToken = c.get('cliToken')
+    const scopes = c.get('mcpScopes')
     const tools = toolsForContext({
       userId: c.get('userId'),
       principal: c.get('principal'),
+      ...(scopes ? { scopes } : {}),
       client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
       ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
     })
@@ -149,10 +183,10 @@ export function createMcpRoutes(quietMs?: number) {
       return c.json(fail(null, -32700, 'Parse error'), 400)
     }
 
-    return answerMcp(c, handleMcpHttpPayload(payload, tools), quietMs)
+    return answerMcp(c, handleMcpHttpPayload(payload, tools, surfaceForTools(tools)), quietMs)
   })
 
-  router.handle('mcp.list', subscribeMcpSession)
+  router.handle('mcp.list', refuseDecisionsSubscription, subscribeMcpSession)
 
   return router.mount()
 }
