@@ -11,6 +11,14 @@ function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
   return { ...theirs, ...Object.fromEntries(changed.map((key) => [key, mine[key]])) }
 }
 
+/** `step` without the items deleted between `from` and `to`. */
+export function withoutDeleted<T extends { id: string }>(step: T[], from: T[], to: T[]): T[] {
+  const kept = new Set(to.map((item) => item.id))
+  const deleted = new Set(from.map((item) => item.id).filter((id) => !kept.has(id)))
+
+  return step.filter((item) => !deleted.has(item.id))
+}
+
 /** Items matched by id: what was added, changed or deleted since `base` applies to `theirs`. */
 function mergeById<T extends { id: string }>(
   base: T[],
