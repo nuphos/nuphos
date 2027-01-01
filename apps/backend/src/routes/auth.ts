@@ -111,10 +111,7 @@ router.handle('auth.email.requestCode.create', async (c) => {
 })
 
 router.handle('auth.email.verifyCode.create', async (c) => {
-  const body = (await c.req.json().catch(() => null)) as {
-    email?: unknown
-    code?: unknown
-  } | null
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const email = typeof body?.email === 'string' ? body.email : ''
   const code = typeof body?.code === 'string' ? body.code.trim() : ''
 
@@ -123,7 +120,8 @@ router.handle('auth.email.verifyCode.create', async (c) => {
 
   await recordSignupSource(user, 'email', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  return c.json(await startSession(c, { user, signedInAt }))
+  // Sent by nuphos.ai's server; recorded the same way as Google sign-in below.
+  return c.json(await startSession(c, { user, signedInAt }, body?.viaWebsite === true))
 })
 
 // ── Native-app sign-in (RFC 8252). These endpoints are unauthenticated by
