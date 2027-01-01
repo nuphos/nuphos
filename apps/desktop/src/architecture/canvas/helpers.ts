@@ -48,3 +48,18 @@ export function scatter(span: number): number {
 
 export type Snapshot = Pick<Diagram, 'name' | 'nodes' | 'views'>
 export const snap = (d: Diagram): Snapshot => ({ name: d.name, nodes: d.nodes, views: d.views })
+
+/** Where ReactFlow has moved nodes since `from`, by id. */
+export function movedSince(
+  from: { id: string; position: { x: number; y: number } }[] | undefined,
+  now: { id: string; position: { x: number; y: number } }[],
+) {
+  const before = new Map(from?.map((n) => [n.id, n.position]))
+  const moved = now.filter((n) => {
+    const p = before.get(n.id)
+
+    return p && (p.x !== n.position.x || p.y !== n.position.y)
+  })
+
+  return new Map(moved.map((n) => [n.id, n.position]))
+}

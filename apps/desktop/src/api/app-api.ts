@@ -129,7 +129,7 @@ export const appApi = {
   archSaveDiagram: (
     teamId: string,
     diagramId: string,
-    patch: { name?: string; nodes?: Diagram['nodes']; views?: Diagram['views'] },
+    patch: Partial<Pick<Diagram, 'name' | 'nodes' | 'views' | 'updatedAt'>>,
   ) => window.api.archSaveDiagram(teamId, diagramId, patch),
   archDeleteDiagram: (teamId: string, diagramId: string) =>
     window.api.archDeleteDiagram(teamId, diagramId),

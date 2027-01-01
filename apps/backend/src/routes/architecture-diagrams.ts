@@ -61,6 +61,11 @@ const updateSchema = z
   })
   .strict()
 
+// The `updatedAt` the caller last read: a diagram saved since then is not
+// replaced. In the query so that an older backend ignores it, and optional so
+// that an older client can still save.
+const updateQuerySchema = z.object({ updatedAt: z.string().datetime().optional() })
+
 function serializeDiagram(doc: ArchitectureDiagram) {
   return {
     id: doc._id.toHexString(),
@@ -128,6 +133,7 @@ router.handle(
   'teams.architectureDiagrams.put',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
   zv('json', updateSchema),
+  zv('query', updateQuerySchema),
   async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const diagramId = parseObjectId(c.req.param('diagramId'), 'diagramId')
@@ -141,17 +147,23 @@ router.handle(
     if (input.nodes !== undefined) set.nodes = input.nodes as ArchitectureDiagram['nodes']
     if (input.views !== undefined) set.views = input.views as ArchitectureDiagram['views']
 
+    const { updatedAt } = c.req.valid('query')
+    const lock = updatedAt === undefined ? {} : { updatedAt: new Date(updatedAt) }
     const doc = await architectureDiagrams().findOneAndUpdate(
-      { _id: diagramId, teamId },
+      { _id: diagramId, teamId, ...lock },
       { $set: set },
       { returnDocument: 'after' },
     )
 
-    if (!doc) {
+    if (doc) return c.json(serializeDiagram(doc))
+    if (!(await architectureDiagrams().countDocuments({ _id: diagramId, teamId }, { limit: 1 }))) {
       throw new AppError(404, 'diagram_not_found', `Diagram ${c.req.param('diagramId')} not found`)
     }
-
-    return c.json(serializeDiagram(doc))
+    throw new AppError(
+      409,
+      'diagram_conflict',
+      'The diagram changed since you read it; GET it again and reapply your change',
+    )
   },
 )
 

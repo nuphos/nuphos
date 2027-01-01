@@ -117,8 +117,12 @@ export const teamChannels = {
     atlas.archGetDiagram(teamId, diagramId),
   'arch:createDiagram': (_e: unknown, teamId: string, name: string) =>
     atlas.archCreateDiagram(teamId, name),
-  'arch:saveDiagram': (_e: unknown, teamId: string, diagramId: string, patch: unknown) =>
-    atlas.archSaveDiagram(teamId, diagramId, patch),
+  'arch:saveDiagram': (
+    _e: unknown,
+    teamId: string,
+    diagramId: string,
+    patch: { updatedAt?: string },
+  ) => atlas.archSaveDiagram(teamId, diagramId, patch),
   'arch:deleteDiagram': (_e: unknown, teamId: string, diagramId: string) =>
     atlas.archDeleteDiagram(teamId, diagramId),
   ...dashboardChannels,
