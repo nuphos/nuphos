@@ -19,6 +19,7 @@ clap = { version = "4", features = ["derive", "env"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
 futures-util = "0.3"
 hkdf = "0.13"
+hmac = "0.13"
 hpke = { version = "0.15", default-features = false, features = ["aes", "alloc", "getrandom", "x25519"] }
 open = "5"
 rand = "0.10"
