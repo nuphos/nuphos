@@ -3,19 +3,20 @@
 // text in them leaves as an envelope.
 
 import {
-  FIELD,
   knownSealedParts,
-  readable,
+  record,
+  sealPart,
 } from '../../../backend/src/lib/sealed-transcript-parts.ts'
 import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
 import { openField, sealField } from './envelope.ts'
 
+import type { Fields, Seal } from '../../../backend/src/lib/sealed-transcript-parts.ts'
 import type { Place } from './envelope.ts'
 
-export type Fields = Record<string, unknown>
-/** Seals one text of a tool's answer; `key` is the field that holds it. */
-export type Seal = (text: string, key: string) => string
+export { answered, given, record } from '../../../backend/src/lib/sealed-transcript-parts.ts'
+export type { Fields, Seal }
+
 type Turn = { teamId: string; conversationId: string; key: Buffer; version: number }
 
 /**
@@ -55,9 +56,6 @@ export function openOne(
   }
 }
 
-export const record = (value: unknown): Fields | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
-
 /** `value` with every text in it as `change` gives it. */
 export function eachText(value: unknown, change: Seal, key = ''): unknown {
   if (typeof value === 'string') return value && change(value, key)
@@ -76,14 +74,6 @@ export function only(value: unknown, ...names: string[]): Fields {
   return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
 }
 
-/** The words a tool's answer is read by before it is opened. They say nothing of what it holds. */
-const SHAPE = new Set([
-  'type:text',
-  'type:content',
-  'type:diff',
-  'ai.nuphos/toolPresentation:runtime',
-])
-
 /** Without the pictures of its images: they are for the model, no app shows them, and they can be megabytes. */
 export function unpictured(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(unpictured)
@@ -95,78 +85,6 @@ export function unpictured(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(fields.type === 'image' ? rest : fields).map(([k, one]) => [k, unpictured(one)]),
   )
-}
-
-/**
- * What a tool answered with every text in it sealed; its shape, numbers and flags stay, and so
- * do its fields' names. Those of `data` rows, as a chart has, are what it says: they leave as one
- * text.
- */
-export function answered(value: unknown, seal: Seal, key = ''): unknown {
-  if (typeof value === 'string')
-    return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
-  if (Array.isArray(value))
-    return key === 'data'
-      ? seal(JSON.stringify(value), key)
-      : value.map((item) => answered(item, seal))
-  const fields = record(value)
-
-  if (!fields) return value
-  if (!Object.keys(fields).every((name) => FIELD.test(name)))
-    return seal(JSON.stringify(fields), key)
-
-  return Object.fromEntries(
-    Object.entries(fields).map(([name, one]) => [name, answered(one, seal, name)]),
-  )
-}
-
-/** What a tool was given, sealed as its answer is; the ids and names the server needs stay. */
-export function given(value: unknown, seal: Seal): unknown {
-  const fields = record(value)
-  const sealed = answered(value, seal)
-
-  if (!fields || !record(sealed)) return sealed
-  const { wrapped, stays } = readable(fields)
-
-  return Object.fromEntries(
-    Object.entries(sealed as Fields).map(([name, one]) => [
-      name,
-      name === wrapped ? given(fields[name], seal) : stays(name) ? fields[name] : one,
-    ]),
-  )
-}
-
-/** The field that holds a part's own words, by its type. */
-const WORDS = new Map<unknown, string>([
-  ['text', 'text'],
-  ['reasoning', 'text'],
-  ['memory-ingest', 'text'],
-  ['turn-interrupted', 'message'],
-  ['local-file', 'path'],
-])
-
-/**
- * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * was given and answered, as the computer that ran the tool sealed it.
- */
-function sealPart(part: Fields, seal: Seal) {
-  const { type, input, output, errorText } = part
-  const data = part.data as { text?: unknown } | undefined
-  const field = WORDS.get(type)
-  const words = field && part[field]
-
-  if (field && typeof words === 'string') return { ...part, [field]: seal(words, 'text') }
-  if (type === 'data-steering' && typeof data?.text === 'string')
-    return { ...part, data: { ...data, text: seal(data.text, 'text') } }
-  if (input !== undefined || output !== undefined || errorText !== undefined)
-    return {
-      ...part,
-      ...(input !== undefined && { input: given(input, seal) }),
-      ...(output !== undefined && { output: answered(output, seal) }),
-      ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
-    }
-
-  return part
 }
 
 /**
