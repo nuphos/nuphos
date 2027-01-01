@@ -61,7 +61,6 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
     private var captureThread: Thread? = null
     private var playbackThread: Thread? = null
     private var focus: AudioFocusRequest? = null
-    private var previousMode = AudioManager.MODE_NORMAL
     private val route = LiveVoiceRoute(
         available = { manager.availableCommunicationDevices.map { LiveVoiceDevice(it.id, it.type) } },
         select = { id -> manager.availableCommunicationDevices.firstOrNull { it.id == id }?.let(manager::setCommunicationDevice) ?: false },
@@ -101,7 +100,6 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
                 .setAudioAttributes(attributes).setOnAudioFocusChangeListener(focusListener, main).build()
             if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) throw IOException("focus")
             focus = request
-            previousMode = manager.mode
             manager.mode = AudioManager.MODE_IN_COMMUNICATION
             route.choose()
 
@@ -211,9 +209,13 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
         track?.release(); track = null
         runCatching { manager.unregisterAudioDeviceCallback(devices) }
         if (route.release()) runCatching { manager.clearCommunicationDevice() }
-        focus?.let { manager.abandonAudioFocusRequest(it) }
+        focus?.let {
+            manager.abandonAudioFocusRequest(it)
+            // Withdraws this call's mode only, so another app's call keeps its own. `manager.mode` cannot say whether
+            // to: it already reads normal once the call's audio is released, while the system is still in call mode.
+            manager.mode = AudioManager.MODE_NORMAL
+        }
         focus = null
-        if (manager.mode == AudioManager.MODE_IN_COMMUNICATION) manager.mode = previousMode
     }
 
     private companion object {
