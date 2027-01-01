@@ -4,10 +4,12 @@ import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import {
+  addInputRequest,
   listOpenInputRequests,
   updateInputRequest,
   withdrawInputRequest,
 } from '@/lib/agent/db/pending-decision'
+import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { ownerBotChat } from '@/lib/agent/decision-channel-reply'
 import { botFace } from '@/lib/agent/mentions'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
@@ -15,6 +17,7 @@ import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { notifyNudge } from '@/lib/push/notify'
 import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { shownText } from '@/lib/secrets/shown-text'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { owner } from './channel-members'
 
@@ -28,6 +31,15 @@ import type { ZodType } from 'zod'
 export function requestOwner(ctx: PreviewToolContext): string {
   return ctx.conversationOwnerUserId ?? ctx.userId
 }
+
+const inSealedTeam = async (ctx: PreviewToolContext) =>
+  !(await teamCapabilities(ctx.teamId)).plaintextTurns
+
+/** Keeps a question the agent asked, for the conversation's owner. */
+export const addRequest = async (
+  ctx: PreviewToolContext,
+  request: Parameters<typeof addInputRequest>[2],
+) => addInputRequest(ctx.sessionId, requestOwner(ctx), request, await inSealedTeam(ctx))
 
 /** Whether this turn runs in Full Access; see `turnFullAccess`. */
 export const inFullAccess = (ctx: PreviewToolContext) =>
@@ -69,10 +81,14 @@ const requestFollowUps = {
 
     if (Object.keys(patch).length === 0)
       return toolError('Pass question, body, options, multiSelect or questions to change.')
+    const unsealed = await unsealedCard(ctx.teamId, patch)
+
+    if (unsealed) return toolError(unsealed)
+    const sealed = await inSealedTeam(ctx)
 
     return (
       (await closedNotice(ctx, requestId)) ??
-      ((await updateInputRequest(ctx.sessionId, requestOwner(ctx), requestId, patch))
+      ((await updateInputRequest(ctx.sessionId, requestOwner(ctx), requestId, patch, sealed))
         ? toolResult({ ok: true, requestId, status: 'updated' })
         : toolError(NOT_OPEN))
     )

@@ -13,6 +13,9 @@ const labelDescription = [
 
 export const labelField = z.string().min(1).max(160).describe(labelDescription)
 
+/** Added to a computer's call by the agent's own computer in an encrypted team (nuphos/nuphos#7150). */
+export const sealedCallField = z.string().optional().describe('Leave out: Nuphos adds it itself.')
+
 /**
  * Wrap an AI SDK tool to require a `label` field in its input. The label is
  * stripped before the underlying tool's execute() runs — it exists purely so

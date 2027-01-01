@@ -19,12 +19,14 @@ enum ChannelPostTests {
         readsAndQuotesReplies()
         readsInboxAnswersAsTheAnswerersPosts()
         marksTheLastAnswerOfEachInboxCard()
+        keepsTheAskedBubble()
         keepsChatAnswersAsReplies()
         readsBotPresence()
         showsTheBackendsSentenceForABotThatCannotReply()
         offersOnlyMyBotsNotHereYet()
         offersTeammatesPublicBotsNotHereYet()
         saysWhatLeavingDoes()
+        carriesAnArtifactAndShowsItOnce()
         print("Chat posts, runs, sending and timeline passed")
     }
 
@@ -96,7 +98,8 @@ enum ChannelPostTests {
         #expect(post.inboxRequest == "req-1")
         // Answered on the card in the chat: an answer post too, but not one from the Inbox.
         let inChat = ChannelPost(answer("a2", by: person("me", "Bruce"), request: "req-1", answer: "x", answeredIn: nil))!
-        #expect(inChat.inboxRequest == nil && inChat.replyTo == ChannelReply(id: nil, authorName: "Scribe", text: "Ship it?"))
+        // Its quote names the request, so a tap reaches the answered card.
+        #expect(inChat.inboxRequest == nil && inChat.replyTo == ChannelReply(id: "req-1", authorName: "Scribe", text: "Ship it?"))
     }
 
     private static func marksTheLastAnswerOfEachInboxCard() {
@@ -117,6 +120,23 @@ enum ChannelPostTests {
         #expect(firsts(ChannelPost.items(posts: posts, events: [], typing: [])) == ["a1", "b1"])
     }
 
+    /// After a relaunch the records alone bring back each card's bubble, once, where it was asked.
+    private static func keepsTheAskedBubble() {
+        let me = person("me", "Bruce")
+        let posts = ["a1", "a2"].enumerated().map { index, id in
+            var record = answer(id, by: me, request: "req-1", answer: "Yes", question: "Part \(index)?", answeredIn: nil)
+            if case .object(var metadata) = record.metadata {
+                metadata["askedCard"] = .object(["question": .string("Plan the launch"), "at": .string("2020-01-01T00:00:00.000Z")])
+                record.metadata = .object(metadata)
+            }
+            return ChannelPost(record)!
+        }
+        let rows = ChannelPost.items(posts: posts, events: [], typing: [])
+        #expect(rows.map(\.id).filter { $0.hasPrefix("resolved.") } == ["resolved.req-1"], "\(rows.map(\.id))")
+        #expect(rows.first?.item == .answeredQuestion("Plan the launch"))
+        #expect(posts.allSatisfy { $0.replyTo?.id == "req-1" })
+    }
+
     /// Recorded answers replace the local placeholder and keep their original quotes.
     private static func keepsChatAnswersAsReplies() {
         let me = person("me", "Bruce")
@@ -131,9 +151,10 @@ enum ChannelPostTests {
         guard case .post(let first, _) = rows[1].item else { Issue.record("Missing reply"); return }
         #expect(first.replyTo?.text == "When? Soon.")
         #expect(first.chatRequest == "req-1")
+        #expect(first.replyTo?.id == "req-1")
 
         let waiting = ChannelPost.items(posts: [posts[2]], events: [], typing: [], submitted: [sent])
-        #expect(waiting.contains { $0.id == "submitted.req-1" })
+        #expect(waiting.contains { $0.id == "post.submitted.req-1.0" })
     }
 
     private static func readsPeopleAgentsAndFiles() {
@@ -343,6 +364,21 @@ enum ChannelPostTests {
         }
         #expect(!bots.contains { InviteRows.matches("morgan", $0.name, $0.email) })
         #expect(directory.teammateBots(viewerId: nil, notIn: []).isEmpty)
+    }
+
+    private static func carriesAnArtifactAndShowsItOnce() {
+        let report = JSONValue.object([
+            "type": .string("tool-render_artifact"), "toolCallId": .string("call-1"), "state": .string("output-available"),
+            "input": .object(["artifactId": .string("report"), "title": .string("Latency report"),
+                              "kind": .string("html"), "content": .string("<h1>Latency</h1>")]),
+        ])
+        let post = ChannelPost(message("m1", sender: agent, parts: [report]))!
+        #expect(post.artifacts == [.artifact(id: "call-1", title: "Latency report", kind: "html", content: "<h1>Latency</h1>")])
+        // A person's message cannot bring one.
+        #expect(ChannelPost(message("m2", sender: person("me", "Bruce"), parts: [report])) == nil)
+        // The Bot's own turn made the same call: the post's card is the only one.
+        let items = ChannelPost.items(posts: [post], events: [], typing: [], cards: [(at: .now, card: post.artifacts[0])])
+        #expect(!items.contains { $0.id == "card.call-1" })
     }
 
     private static func saysWhatLeavingDoes() {

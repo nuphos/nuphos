@@ -253,7 +253,7 @@ describe('usage notes', () => {
     const [entry] = flattenSelectedCredentials({ azureAccountIds: [ID] }, oneOfEach())
 
     expect(entry?.hint).toBe(
-      `Use the azure skill: source <(bash skills/azure/scripts/setup-credentials.sh $TEAM ${ID}); see skills/azure/SKILL.md.`,
+      `Use the azure skill: bash skills/azure/scripts/setup-credentials.sh $TEAM ${ID} && source ~/.azure/nuphos.env; see skills/azure/SKILL.md.`,
     )
   })
 

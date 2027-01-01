@@ -1,13 +1,18 @@
 import { parseAtlasError } from '../../api/errors.ts'
 import { t } from '../../i18n/index.ts'
 
-// Feishu refused the app under its platform policy (backend code
-// lark_platform_policy, Lark code 21001). Retrying cannot help, so the bind
-// error says what to change, in the user's language, with Lark's log id for
-// Feishu support. Null for every other failure.
+// Lark turned the app away and only a change on the Lark side helps, so say what
+// to change, in the user's language. lark_app_not_enabled is Lark code 232034;
+// lark_platform_policy is 21001 and carries Lark's log id for Feishu support.
+// Null for every other failure.
 export function larkPlatformPolicyMessage(e: unknown): string | null {
   const parsed = parseAtlasError(e)
 
+  if (parsed.code === 'lark_app_not_enabled') {
+    return t(
+      'This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.',
+    )
+  }
   if (parsed.code !== 'lark_platform_policy') return null
   const details = parsed.details as { logId?: unknown } | undefined
   const logId = typeof details?.logId === 'string' ? details.logId : ''

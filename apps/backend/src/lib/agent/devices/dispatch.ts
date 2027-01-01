@@ -9,11 +9,14 @@ import { DeviceRuntimeSocket, UNSUPPORTED_CLOSE_CODE } from './local-runtime/soc
 import { requireDeviceUse } from './manage-access'
 
 import type { DeviceRuntimeSocketDeps } from './local-runtime/socket'
+import type { EncryptedTurn } from '@/lib/team-encryption'
 
 export const LOCAL_EXEC_DISPATCH_TIMEOUT_MS = 40_000
+// 1 MiB of output each; sealed, its UTF-8 in base64 is up to four times as long.
+const output = z.string().max(4 * 1024 * 1024 + 1024)
 const resultSchema = z.object({
-  stdout: z.string().max(1024 * 1024),
-  stderr: z.string().max(1024 * 1024),
+  stdout: output,
+  stderr: output,
   exitCode: z.number().int(),
 })
 
@@ -35,6 +38,8 @@ export async function dispatchLocalExec(
     deps?: DeviceRuntimeSocketDeps
     access?: DeviceAccessDeps
     purpose?: 'exec' | 'terminal'
+    /** The encrypted conversation `command` is sealed for. */
+    e2e?: EncryptedTurn
   },
 ): Promise<LocalExecDispatchOutcome> {
   const access = options.access ?? deviceAccessDeps
@@ -52,6 +57,7 @@ export async function dispatchLocalExec(
       deviceId,
       teamId: options.teamId,
       purpose,
+      e2e: options.e2e,
     },
     options.deps ?? { bus: tunnelBus(), presence: runtimePresenceStore() },
   )

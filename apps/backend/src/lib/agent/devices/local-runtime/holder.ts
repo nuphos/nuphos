@@ -45,6 +45,7 @@ export async function attachRuntimeTunnel(
   const ids = { user_id: userId, device_id: deviceId }
   let status: LocalRuntimeStatus | undefined
   let recorded: string | undefined
+  let recording: Promise<unknown> | undefined
   let metrics: BoxMetrics | undefined
   let metricsReceivedAt: number | undefined
   const heartbeatMs = deps.heartbeatMs ?? RUNTIME_PRESENCE_HEARTBEAT_MS
@@ -136,14 +137,9 @@ export async function attachRuntimeTunnel(
       return
     }
     streams.set(message.s, message)
-    connection.send({
-      t: 'open',
-      s: message.s,
-      purpose: message.purpose,
-      provider: message.provider,
-      ...(message.instanceId ? { instanceId: message.instanceId } : {}),
-      binary: true,
-    })
+    const { s, purpose, provider, instanceId, teamId, e2e } = message
+
+    connection.send({ t: 'open', s, purpose, provider, instanceId, teamId, binary: true, e2e })
   }
 
   const onHolderMessage = (message: HolderMessage | undefined) => {
@@ -261,8 +257,9 @@ export async function attachRuntimeTunnel(
             const record = deps.recordAgents
 
             recorded = agents
-            // Present first, then noted as seen: a Box never reads offline before it joined.
-            void refreshPresence()
+            // Present first, then noted as seen: a Box never reads offline before it joined. One at
+            // a time, so an earlier report never overwrites a later one.
+            recording = Promise.all([refreshPresence(), recording])
               .then(() => record(userId, deviceId, reported))
               .catch(() => {
                 recorded = undefined

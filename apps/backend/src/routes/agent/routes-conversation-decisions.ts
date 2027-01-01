@@ -145,13 +145,19 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
   if (!answer.success || requestId.length > 200)
     throw new AppError(400, 'invalid_request', 'An answer needs choices, text or questions')
   const { sender } = await createMessageMetadata(userId, 'nuphos')
+  const cliToken = c.get('cliToken')
   const approved = await approveConnectorChange(c, conversation, requestId, answer.data.choices)
 
   await answerWithSameScreen({
     conversation,
     requestId,
     answer: answer.data,
-    actor: { id: userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+    actor: {
+      id: userId,
+      displayName: sender.displayName,
+      avatarURL: sender.avatarURL,
+      ...(cliToken ? { sent: { cliTokenId: cliToken.id } } : {}),
+    },
     teamId: conversation.teamId,
   }).catch(async (err: unknown) => {
     if (approved) await revokeConnectorChange(requestId)

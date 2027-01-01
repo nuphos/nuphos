@@ -14,6 +14,7 @@ import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
 import { emailDomainScenarios } from '../email-domain-scenarios.ts'
 import { filePreviewScenarios } from '../file-preview-scenarios.ts'
+import { forgottenSessionScenarios } from '../forgotten-session-scenarios.ts'
 import { grokFreeUsageScenarios } from '../grok-free-usage-scenarios.ts'
 import { moveMidTurnScenarios } from '../move-mid-turn-scenarios.ts'
 import { opencodeProviderScenarios } from '../opencode-provider-scenarios.ts'
@@ -25,6 +26,7 @@ import { proxyScenarios } from '../proxy-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
 import { runtimeScenarios } from '../runtime-scenarios.ts'
 import { runtimeSettingsScenarios } from '../runtime-settings-scenarios.ts'
+import { serverProviderScenarios } from '../server-provider-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 import { slowPsScenarios } from '../slow-ps-scenarios.ts'
 import { spendLimitScenarios } from '../spend-limit-scenarios.ts'
@@ -57,6 +59,7 @@ chain('1b', [
   ...customRuntimeScenarios,
   ...opencodeProviderScenarios,
   ...agentProviderScenarios,
+  ...serverProviderScenarios,
   ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,
@@ -80,6 +83,8 @@ chain('1b', [
   // Late, as both leave the E2E Bot's last turn failed. The spend limit goes last: it holds the
   // Bot's queue until the limit resets, so no later message reaches its agent.
   ...codexAccountBotScenarios,
+  // Makes a Bot of its own, which it leaves answering.
+  ...forgottenSessionScenarios,
   ...spendLimitScenarios,
   // Self-contained, so they balance the shards from here (#5695): about 37 seconds for slow
   // ps and 36 for each proxy, which 2b no longer waits on.

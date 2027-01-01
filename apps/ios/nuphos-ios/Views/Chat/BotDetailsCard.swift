@@ -91,11 +91,11 @@ struct BotRuntimeCard: View {
         }
     }
 
-    /// What is left of the runtime's usage, as Desktop's Runtime header shows it to the owner.
+    /// What is left of the usage the Bot's model draws on, as Desktop's Runtime header shows it to the owner.
     private var usage: AnyView? {
         guard bot.ownsChat, let id = (bot.runtime ?? store.runtimes.first { $0.id == bot.runtimeId })?.id,
               let quota = store.quotas[id] else { return nil }
-        return AnyView(QuotaLine(quota: quota))
+        return AnyView(QuotaLine(quota: quota.forModel(bot.sessionConfig?.model?.currentValue)))
     }
 
     /// The runtime's own mark, as Desktop and the Task list point to a runtime.

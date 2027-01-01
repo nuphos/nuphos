@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
+import { callSealed } from '../../vault/computer-call.ts'
+import { openField } from '../../vault/envelope.ts'
+import { sealedTeams } from '../../vault/sealed-teams.ts'
 import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
 import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
-import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-client.ts'
+import { RuntimeTunnelClient } from './tunnel-client.ts'
+import { TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-idle.ts'
 
 type Listener = (event: { data?: unknown; code?: number }) => void
 
@@ -167,6 +175,67 @@ test('a runtime socket that errors while connecting closes once and frees its st
   backend().emit('message', { data: JSON.stringify({ t: 'data', s: 's2', d: 'late' }) })
   assert.deepEqual(failed.sent, [])
   client.stop()
+})
+
+test('a call sealed for a conversation reaches its tool only where the team key is held', async () => {
+  const key = randomBytes(32)
+  const keys = new Map([[1, key]])
+  const chat = { teamId: 'team-1', conversationId: 'chat-1' }
+  const bound = { teamId: 'team-1', kind: 'message', recordId: 'chat-1', field: 'text' } as const
+  const { call } = callSealed(
+    'local_exec',
+    { device: 'mac', command: 'ls' },
+    { ...chat, version: 1, key, keys },
+  )
+  const dir = mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+
+  for (const teams of [
+    undefined,
+    sealedTeams(
+      async () => keys,
+      dir,
+      () => 'mac',
+    ),
+  ]) {
+    const backend = new FakeSocket()
+    const tool = new FakeSocket()
+    const client = new RuntimeTunnelClient({
+      activity: new RuntimeTaskActivity(() => {}),
+      connectBackend: () => backend,
+      connectRuntime: () => null,
+      connectExec: () => tool,
+      connectTerminal: () => new FakeSocket(),
+      sealedTeams: teams,
+      status: () => ({ agents: {} }),
+      onChange: () => {},
+    })
+    const frames = () => backend.sent.map((raw) => JSON.parse(raw))
+    const tell = (frame: object) => backend.emit('message', { data: JSON.stringify(frame) })
+
+    client.start()
+    backend.emit('open')
+    assert.equal(frames()[0].status.sealedTools, Boolean(teams))
+    tell({ t: 'open', s: 's1', purpose: 'exec', e2e: { ...chat, call } })
+    if (!teams) {
+      assert.equal(frames().at(-1).t, 'close', 'it is refused, not run as it came')
+      client.stop()
+      continue
+    }
+    tool.emit('open')
+    tell({ t: 'data', s: 's1', d: 'rm -r notes' })
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(tool.sent, ['ls'])
+    tool.emit('message', { data: JSON.stringify({ stdout: 'notes', stderr: '', exitCode: 0 }) })
+    const { stdout } = JSON.parse(frames().at(-1).d)
+
+    assert.equal(
+      openField(() => key, bound, stdout),
+      'notes',
+    )
+    tell({ t: 'open', s: 's2', purpose: 'terminal', teamId: 'team-1' })
+    assert.deepEqual([frames().at(-1).t, frames().at(-1).s], ['close', 's2'], 'unsealed')
+    client.stop()
+  }
 })
 
 test('refuses streams while the runtime is not up', () => {

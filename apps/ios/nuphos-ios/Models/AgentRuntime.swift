@@ -26,6 +26,8 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let minimax = Self(rawValue: "minimax")
         static let copilot = Self(rawValue: "copilot")
         static let omp = Self(rawValue: "omp")
+        /// The program a computer's owner sets as its Custom ACP runtime.
+        static let custom = Self(rawValue: "custom")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -129,7 +131,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 extension RuntimeInstance.Provider {
     /// Asset catalog mark: Claude's for Claude Code, OpenAI's for Codex. None until the provider is known.
     static func logo(_ raw: String?) -> String? {
-        BotAvatars.runtimeLogo(raw)
+        raw == "custom" ? "lucide-terminal" : BotAvatars.runtimeLogo(raw)
     }
 
     /// Provider and instance are separate identities, even when an instance has a custom name.
@@ -246,12 +248,29 @@ struct RuntimeQuota: Decodable, Sendable {
 
     var needsSignIn: Bool { !available && reason == "Sign in required" }
 
+    /// The usage `model` draws on, as Desktop's `modelQuota` has it: Antigravity meters Gemini apart
+    /// from Claude and GPT, whose windows are the `3p-` ones. A model of neither, or none, keeps every window.
+    func forModel(_ model: String?) -> RuntimeQuota {
+        let model = model?.lowercased() ?? ""
+        let gemini = model.contains("gemini"), thirdParty = model.contains("claude") || model.contains("gpt")
+        guard provider == RuntimeInstance.Provider.antigravity.rawValue, gemini != thirdParty else { return self }
+        var quota = self
+        quota.windows.removeAll { ($0.id?.hasPrefix("3p-") == true) != thirdParty }
+        return quota
+    }
+
+    /// The usage in a list of runtimes, where no model applies, as Desktop's `pickerQuotaRow` has it:
+    /// the model family with the most left, since another one running out does not stop the runtime.
+    var withMostLeft: RuntimeQuota {
+        ["gemini", "claude"].map(forModel).filter { $0.tightest != nil }
+            .min { $0.tightest!.usedPercent < $1.tightest!.usedPercent } ?? self
+    }
+
     /// The window closest to running out decides what the row says.
     var tightest: Window? { available ? windows.max { $0.usedPercent < $1.usedPercent } : nil }
 
-    /// Whose limit `tightest` is, on a runtime that meters each model family on its own:
-    /// Antigravity's "Claude & GPT" can run out while its Gemini has plenty left. Nil on every
-    /// other runtime.
+    /// Which model family `tightest` is about, on a runtime that meters each on its own. Nil on
+    /// every other runtime.
     var tightestFamily: String? {
         provider == RuntimeInstance.Provider.antigravity.rawValue ? tightest?.scope : nil
     }

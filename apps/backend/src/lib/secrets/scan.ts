@@ -8,6 +8,7 @@ import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-re
 
 import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
+import { PEM_BLOCK } from './pem-block'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
 import { PROFILES, replaceFindings } from './scan-sync'
 import { scanView } from './scan-view'
@@ -73,8 +74,6 @@ function kindOf(message: { ruleId: string }): string {
 const CHUNK_CHARS = 32_000
 const NEWLINE_SEARCH_CHARS = 4_000
 const OVERLAP_CHARS = 2_000
-const PEM_BLOCK =
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY-----/g
 
 type Bounds = readonly [number, number]
 
@@ -140,7 +139,7 @@ async function findInText(text: string, profile: ScanProfile): Promise<SecretFin
     for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
   }
 
-  return mergeFindings(findings, sealed)
+  return mergeFindings(findings, sealed, text)
 }
 
 async function scanFindings(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
@@ -199,6 +198,8 @@ const EMBEDDED_SECRET_LABELS: Record<string, string> = {
   openai: 'a secret API key',
   anthropic: 'a secret API key',
   openrouter: 'a secret API key',
+  xai: 'a secret API key',
+  'google-api-key': 'a secret API key',
   'pem-private-key': 'a private key',
 }
 

@@ -1,56 +1,14 @@
 import SwiftUI
 
-/// A card answered in this chat, in one line; it opens to each question and its answer.
+/// A question's saved secret, on one line.
 struct SubmittedLine: View {
     let answer: SubmittedAnswer
-    @State private var open = false
-    @Environment(\.transcriptReadingInteraction) private var readingInteraction
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if answer.lines.isEmpty {
-                line.frame(minHeight: 44)
-            } else {
-                Button { disclose(readingInteraction) { open.toggle() } } label: {
-                    HStack(spacing: 8) {
-                        line
-                        LucideIcon(open ? "chevron-up" : "chevron-down", size: 16).foregroundStyle(Theme.muted)
-                    }
-                    .frame(minHeight: open ? 20 : 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("channel.submitted.toggle")
-                .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
-            }
-            if open {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(answer.lines.enumerated()), id: \.offset) { _, line in
-                        VStack(alignment: .leading, spacing: 2) {
-                            if !line.question.isEmpty {
-                                Text(line.question).font(.system(size: 13)).foregroundStyle(Theme.muted)
-                            }
-                            Text(line.answer).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading)
-                                .textSelection(.enabled)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .padding(.top, 14)
-            }
-        }
-        .padding(open ? 16 : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(RaisedWhen(on: open))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("channel.submitted")
-    }
-
-    private var line: some View {
         HStack(spacing: 8) {
             LucideIcon("check", size: 16).foregroundStyle(Theme.success)
             HStack(spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.heading)
+                Text(answer.note ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.heading)
                 if let at = answer.at {
                     Text(verbatim: "· \(at.formatted(date: .omitted, time: .shortened))")
                         .font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1).layoutPriority(1)
@@ -58,17 +16,10 @@ struct SubmittedLine: View {
             }
             Spacer(minLength: 0)
         }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("channel.submitted")
     }
-
-    private var title: String {
-        answer.note ?? (answer.lines.count == 1 ? String(localized: "You answered 1 question")
-            : String(localized: "You answered \(answer.lines.count) questions"))
-    }
-}
-
-private struct RaisedWhen: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View { if on { content.raisedCard() } else { content } }
 }
 
 /// A question card's options, one design for every question. One question with one answer is

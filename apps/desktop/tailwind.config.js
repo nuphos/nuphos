@@ -24,6 +24,8 @@ export default {
     extend: {
       // The overlay layers (`z-modal`, `z-floating`, `z-step-up`, …), one scale for the app (#5817).
       zIndex: tailwindZIndex(),
+      // 30 frames a turn: a smooth spinner composites on every display refresh while a turn runs.
+      animation: { spin: 'spin 1s steps(30) infinite' },
       colors: {
         // Semantic tokens from packages/design-tokens (#1632).
         ...colorTokens,

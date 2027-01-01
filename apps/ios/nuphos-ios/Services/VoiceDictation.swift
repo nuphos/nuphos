@@ -12,10 +12,13 @@ final class VoiceDictation {
     enum Phase { case starting, recording, transcribing }
 
     enum Failure: LocalizedError {
-        case microphoneDenied
+        case microphoneDenied, callActive
 
         var errorDescription: String? {
-            "Allow microphone access for Nuphos in Settings to use voice input."
+            switch self {
+            case .microphoneDenied: "Allow microphone access for Nuphos in Settings to use voice input."
+            case .callActive: String(localized: "A voice call is already in progress.")
+            }
         }
     }
 
@@ -29,8 +32,16 @@ final class VoiceDictation {
     @ObservationIgnored private let file = FileManager.default.temporaryDirectory
         .appendingPathComponent("dictation-\(UUID().uuidString).m4a")
 
+    private static weak var recording: VoiceDictation?
+    static var isRecording: Bool { recording != nil }
+
     func start() async throws {
+        guard !LiveVoiceSession.deviceCallActive else { throw Failure.callActive }
         guard await AVAudioApplication.requestRecordPermission() else { throw Failure.microphoneDenied }
+        // Permission may have been granted while a call started on another scene.
+        guard !LiveVoiceSession.deviceCallActive else { throw Failure.callActive }
+        Self.recording = self
+        defer { if recorder == nil { stopRecording() } }
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .default)
@@ -80,6 +91,9 @@ final class VoiceDictation {
         meter?.cancel()
         recorder?.stop()
         recorder = nil
+        // The UI also cancels denied starts and completed transcriptions.
+        guard Self.recording === self else { return }
+        Self.recording = nil
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #if !NUPHOS_SHARE_EXTENSION
@@ -150,7 +164,9 @@ enum Whisper {
 
         let (data, response) = try await URLSession.shared.upload(for: request, from: body)
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
-        switch (response as? HTTPURLResponse)?.statusCode {
+        let status = (response as? HTTPURLResponse)?.statusCode
+        await TeamTextTransport.checkNotice(status, data)
+        switch status {
         case 200: break
         case 401: throw NuphosAPI.Failure.unauthorized
         default:

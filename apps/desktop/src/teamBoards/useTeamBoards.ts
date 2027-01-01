@@ -5,6 +5,8 @@ import { api, isNotFound, parseAtlasError } from '../api'
 import { useAgentChanges, usePushed } from '../components/channels/agentChanges'
 import { queryKeys } from '../lib/query/keys'
 
+import { canEditBoard } from './teamBoardAccess'
+
 // Without the team's push stream (a proxy that blocks it, an older backend), boards poll.
 const POLL_MS = 15_000
 const folderKey = (teamId: string) => [...queryKeys.team(teamId), 'board-folders']
@@ -97,9 +99,10 @@ export function useTeamBoards(teamId: string) {
 
 /**
  * One board's page and its items, read again whenever it changes. Its runners too for
- * someone who may run them: a run starting or ending is a change to the board.
+ * someone who may run them, an Editor or Administrator who can edit this board: a run
+ * starting or ending is a change to the board.
  */
-export function useTeamBoard(teamId: string, boardId: string, canRun: boolean) {
+export function useTeamBoard(teamId: string, boardId: string, teamWriter: boolean) {
   const refetchInterval = useTeamBoardChanges(teamId)
   const board = useQuery({
     queryKey: queryKeys.teamBoard(teamId, boardId),
@@ -115,7 +118,7 @@ export function useTeamBoard(teamId: string, boardId: string, canRun: boolean) {
   const runners = useQuery({
     queryKey: queryKeys.teamBoardRunners(teamId, boardId),
     queryFn: () => api.teamBoardRunners(teamId, boardId),
-    enabled: canRun,
+    enabled: teamWriter && Boolean(board.data && canEditBoard(board.data, teamWriter)),
     // A run cut short (a backend restart) ends by its lease expiring, which pushes nothing.
     refetchInterval: ({ state }) =>
       state.data?.some((runner) => runner.running) ? POLL_MS : refetchInterval,

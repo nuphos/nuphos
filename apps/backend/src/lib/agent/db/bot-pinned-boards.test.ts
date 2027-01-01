@@ -13,7 +13,15 @@ import {
 } from './bot-pinned-boards'
 import { agentConversations } from './shared'
 
-type BoardRow = { _id: ObjectId; teamId: string; title: string; deletedAt?: Date }
+type BoardRow = {
+  _id: ObjectId
+  teamId: string
+  title: string
+  deletedAt?: Date
+  visibility?: 'private' | 'team' | 'members'
+  createdBy?: string
+  members?: { userId: string; access: 'view' | 'edit' }[]
+}
 
 let memory = portabilityDb()
 let boardRows: BoardRow[] = []
@@ -82,6 +90,37 @@ test('lists the live Boards of the team in the order pinned', async () => {
     { id: plan, title: 'Plan' },
   ])
   expect(await pinnedBoards('team', [])).toEqual([])
+})
+
+test('a viewer gets only the pinned Boards they can read', async () => {
+  const team = board('Team')
+  const mine = board('Mine', { visibility: 'private', createdBy: 'me' })
+  const theirs = board('Theirs', { visibility: 'private', createdBy: 'owner' })
+  const shared = board('Shared', {
+    visibility: 'members',
+    createdBy: 'owner',
+    members: [{ userId: 'me', access: 'view' }],
+  })
+  const closed = board('Closed', {
+    visibility: 'members',
+    createdBy: 'owner',
+    members: [{ userId: 'someone-else', access: 'edit' }],
+  })
+  const ids = [theirs, team, closed, mine, shared]
+
+  expect(await pinnedBoards('team', ids, { userId: 'me', role: 'VIEWER' })).toEqual([
+    { id: team, title: 'Team' },
+    { id: mine, title: 'Mine' },
+    { id: shared, title: 'Shared' },
+  ])
+  expect(await pinnedBoards('team', ids, { userId: 'owner', role: 'EDITOR' })).toEqual([
+    { id: theirs, title: 'Theirs' },
+    { id: team, title: 'Team' },
+    { id: closed, title: 'Closed' },
+    { id: shared, title: 'Shared' },
+  ])
+  // Without a viewer it only answers which pins are still live, as forgetting deleted pins needs.
+  expect(await pinnedBoards('team', ids)).toHaveLength(5)
 })
 
 test('only the owner pins a Board to their Bot, once, and unpins it', async () => {

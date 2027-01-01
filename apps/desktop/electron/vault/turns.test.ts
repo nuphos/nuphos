@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { mock, test } from 'node:test'
 
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { UNREADABLE, openField, sealField } from './envelope.ts'
+import { sealedTeams } from './sealed-teams.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 
@@ -43,7 +47,9 @@ const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'a'.repeat(20)}.${'b'.repeat
 
 const ES256 = `${Buffer.from('{"alg":"ES256","typ":"JWT","kid":"made-up"}').toString('base64url')}.${'a'.repeat(20)}.${'b'.repeat(20)}`
 
-function setup(keys = async () => new Map([[1, KEY]])) {
+const folder = () => mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+
+function setup(keys = async () => new Map([[1, KEY]]), teamId = TEAM, dir = folder()) {
   const sent: unknown[] = []
   const out: unknown[] = []
   const handlers = new Map<string, ((event: SocketEvent) => void)[]>()
@@ -53,7 +59,7 @@ function setup(keys = async () => new Map([[1, KEY]])) {
     close: () => handlers.get('close')?.forEach((h) => h({})),
     addEventListener: (type, h) => handlers.set(type, [...(handlers.get(type) ?? []), h]),
   }
-  const socket = sealingTurns(keys, () => runtime)() as SocketLike
+  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId)
 
   socket.addEventListener('message', (event) => out.push(JSON.parse(String(event.data))))
   const reply = (message: object) =>
@@ -91,6 +97,21 @@ const update = (frame: unknown) =>
   (frame as { params: { update: { content: { text: string }; title?: string } } }).params.update
 /** The text of the reply frame at `index`, opened. */
 const opened = (out: unknown[], index: number) => open(update(out[index]).content.text)
+
+test('once a team’s turns came sealed, its plain ones are refused', async () => {
+  const dir = folder()
+  const plain = async (teamId?: string) => {
+    const { sent, ask } = setup(undefined, teamId, dir)
+
+    await ask(prompt('hi', null))
+
+    return sent.length === 1
+  }
+
+  assert.equal(await plain(TEAM), true, 'nothing says it is encrypted yet')
+  await setup(undefined, TEAM, dir).ask(prompt(seal('hi')))
+  assert.deepEqual([await plain(TEAM), await plain('team-2')], [false, true])
+})
 
 test('a plaintext team’s turn and reply pass through untouched', async () => {
   const { socket, sent, out, reply, ask } = setup()
@@ -905,7 +926,7 @@ test('provider keys are redacted from the names of a tool itself', async () => {
   )
   assert.equal(sent[0].name, shown)
   assert.equal(sent[2]._meta.claudeCode.toolName, shown)
-  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
+  assert.deepEqual(state.tools, [{ id: 't', title: shown, kind: 'other' }])
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -918,11 +939,26 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         title: 'cat secrets.env',
         description: 'Reading the launch plan',
         kind: 'execute',
-        terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
+        terminal: {
+          terminalId: 'x',
+          command: 'cat secrets.env',
+          status: 'running',
+          unknown: 'the launch plan',
+        },
+        unknown: 'the launch plan',
       },
+      'the launch plan',
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
+    asyncTasks: {
+      a: {
+        id: 'a',
+        name: 'tail -f launch.log',
+        state: 'running',
+        toolCallId: 't',
+        unknown: 'the launch plan',
+      },
+    },
   }
   const scrubbed = {
     state: 'active',
@@ -933,9 +969,10 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         kind: 'execute',
         terminal: { terminalId: 'x', status: 'running' },
       },
+      {},
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', state: 'running' } },
+    asyncTasks: { a: { id: 'a', state: 'running', toolCallId: 't' } },
   }
 
   await ask(prompt(seal('go')))
@@ -1350,9 +1387,106 @@ test('of any other update only what the server reads leaves', async () => {
           codex: { threadStatus: { type: 'idle' }, error: { willRetry: true } },
         },
       },
-      { sessionUpdate: 'usage_update', used: 5, size: 9 },
+      { sessionUpdate: 'usage_update' },
     ].map(session),
   )
+})
+
+test('settings, usage, an interruption and a steer leave with only what is read of them', async () => {
+  const { out, reply, ask } = setup()
+  const extra = { note: 'Ask Mateo', _meta: { preview: 'Ask Mateo' } }
+  const option = { id: 'model', category: 'model', name: 'Model', currentValue: 'a' }
+  const tokens = { inputTokens: 3, outputTokens: 4 }
+  const updates = [
+    {
+      sessionUpdate: 'config_option_update',
+      configOptions: [{ ...option, options: [{ value: 'a', name: 'A' }] }],
+    },
+    {
+      sessionUpdate: 'turn_usage',
+      stopReason: 'end_turn',
+      usage: tokens,
+      quota: { model_usage: [{ model: 'a', token_count: tokens }] },
+    },
+    { sessionUpdate: 'openab_session_interrupted', reason: 'agent_exited', message: 'Ask Mateo' },
+    { sessionUpdate: 'steering_message', id: 'm', text: 'Ask Mateo' },
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const one of updates) reply(session({ ...one, ...extra }))
+  reply(
+    session({
+      sessionUpdate: 'usage_update',
+      used: 5,
+      _meta: { '_claude/origin': { kind: 'task', note: 'Ask Mateo' } },
+    }),
+  )
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    reopen(out),
+    [
+      ...updates,
+      { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task' } } },
+    ].map(session),
+  )
+})
+
+const FAILURE = {
+  code: -32603,
+  message: '**Internal Error** (code: -32603)\nInternal error: Prompt is too long: Ask Mateo',
+  data: { code: -32603, kind: 'agent', message: 'Prompt is too long: Ask Mateo' },
+}
+
+test('a failed turn leaves with only the words it is told by readable', async () => {
+  const { out, reply, ask } = setup()
+  const details = { ...FAILURE.data, details: 'Ask Mateo' }
+  const error = { ...FAILURE, data: details }
+
+  await ask(prompt(seal('go')))
+  reply(
+    session({
+      sessionUpdate: 'runtime_state',
+      snapshot: { state: 'idle', lastOutcome: { requestId: 1, error } },
+    }),
+  )
+  await ask({ id: 2, method: '_openab/session/state', params: { sessionId: 's1' } })
+  reply({ jsonrpc: '2.0', id: 2, result: { state: 'idle', lastOutcome: { requestId: 1, error } } })
+  await ask({
+    id: 3,
+    method: '_openab/session/steer',
+    params: { sessionId: 's1', prompt: [{ type: 'text', text: seal('steer') }] },
+  })
+  reply({ jsonrpc: '2.0', id: 3, error })
+  reply({ jsonrpc: '2.0', id: 1, error })
+
+  const said = JSON.stringify(out)
+
+  assert.equal(out.length, 4)
+  assert.doesNotMatch(said, WORDS)
+  assert.equal(said.match(/Prompt is too long/g)?.length, 8, 'the server reads this of each')
+  const state = { state: 'idle', lastOutcome: { error: FAILURE } }
+
+  const whole = said.replace(/e2e1\.1\.[\w-]+/g, open)
+
+  assert.deepEqual(JSON.parse(whole), [
+    session({ sessionUpdate: 'runtime_state', snapshot: state }),
+    { jsonrpc: '2.0', id: 2, result: state },
+    { jsonrpc: '2.0', id: 3, error: FAILURE },
+    { jsonrpc: '2.0', id: 1, error: FAILURE },
+  ])
+})
+
+test('the runtime’s own refusal of a turn leaves as it is', async () => {
+  const { out, reply, ask } = setup()
+  const refused = {
+    jsonrpc: '2.0',
+    id: 1,
+    error: { code: -32005, message: 'Session busy: a prompt is already in progress' },
+  }
+
+  await ask(prompt(seal('go')))
+  reply(refused)
+  assert.deepEqual(out, [refused])
 })
 
 test('a runtime state leaves with its plan step and terminal output sealed', async () => {
@@ -1395,4 +1529,50 @@ test('a runtime state leaves with its plan step and terminal output sealed', asy
   assert.equal(opened.tools[0]!.terminal.output, 'Friday [REDACTED:jwt]')
   assert.match(opened.tools[1]!.terminal.output, /^€{16666}$/)
   assert.deepEqual((update(out[1]) as any).snapshot, { phase: 'tool', label: 'Running a tool' })
+})
+
+test('a runtime state leaves with only what is read of it, and quoted labels sealed', async () => {
+  const { out, reply, ask } = setup()
+  const read = {
+    schemaVersion: 2,
+    epoch: 'e',
+    revision: 4,
+    state: 'active',
+    operation: 'prompt',
+    actions: { send: false, cancel: true, steer: false },
+    providerState: 'active',
+    providerEpoch: 'p',
+    requestPending: true,
+    requests: [],
+    lastOutcome: null,
+  }
+  const words = {
+    planStep: 'Ask Mateo',
+    activity: { retry: { message: 'Ask Mateo' } },
+    providerDetails: { type: 'active', preview: 'Ask Mateo' },
+    automation: { pending: ['Ask Mateo'], running: true, error: 'Ask Mateo' },
+    commands: [{ name: 'compact', description: 'Ask Mateo', hint: 'Friday' }],
+  }
+
+  await ask(prompt(seal('go')))
+  for (const phase of ['plan', 'retrying', 'resume_failed'])
+    reply(
+      session({
+        sessionUpdate: 'runtime_state',
+        snapshot: { ...read, ...words, phase, label: `${phase}: Ask Mateo` },
+      }),
+    )
+  assert.equal(out.length, 3)
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    out.map((frame) => reopen((update(frame) as any).snapshot)),
+    ['plan', 'retrying', 'resume_failed'].map((phase) => ({
+      ...read,
+      phase,
+      label: `${phase}: Ask Mateo`,
+      providerDetails: { type: 'active' },
+      automation: { running: true },
+      commands: [{ name: 'compact' }],
+    })),
+  )
 })

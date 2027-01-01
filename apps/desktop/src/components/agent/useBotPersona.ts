@@ -9,7 +9,7 @@ import type { BotPersona, BotPersonaValue } from './BotPersonaField'
 /**
  * Which personality a Bot's instructions carry, read from the backend while `active` (the page
  * that shows it is open), and a way to pick another: that rewrites only the personality section
- * of the instructions it is given, for the caller to keep.
+ * of the instructions held by the dialog, and Save keeps the result.
  */
 export function useBotPersona(
   teamId: string,
@@ -27,7 +27,7 @@ export function useBotPersona(
     if (!active) return
     let live = true
 
-    void (async () => {
+    async function read() {
       try {
         const result = await api.agentResolveBotPersona(instructions, undefined, teamId)
 
@@ -38,10 +38,14 @@ export function useBotPersona(
       } catch {
         // The field stays empty; the instructions themselves are still editable.
       }
-    })()
+    }
+
+    // Waits for a pause in typing rather than sending the whole text on each keystroke.
+    const timer = setTimeout(() => void read(), 500)
 
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [active, instructions, teamId])
 

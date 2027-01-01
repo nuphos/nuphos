@@ -21,8 +21,10 @@ let avatar: string | undefined = '07-ada'
 let isPublic = true
 let pinned: string[] = []
 let full = false
+let unreadable: string[] = []
 const writes: [string, boolean][] = []
 const forgotten: string[][] = []
+const viewers: unknown[] = []
 
 useIdentity({
   authenticateToken: () => Promise.resolve({ user: { id: caller } }),
@@ -44,8 +46,16 @@ useAgentDb({
           } as Awaited<ReturnType<typeof teamBot>>)
         : null,
     ),
-  pinnedBoards: (_team, ids) =>
-    Promise.resolve(ids.filter((id) => titles[id]).map((id) => ({ id, title: titles[id]! }))),
+  // Like the real query: the Boards that are live and that the viewer it is given can read.
+  pinnedBoards: (_team, ids, viewer) => {
+    viewers.push(viewer)
+
+    return Promise.resolve(
+      ids
+        .filter((id) => titles[id] && !unreadable.includes(id))
+        .map((id) => ({ id, title: titles[id]! })),
+    )
+  },
   forgetDeletedPins: (_session, _team, ids) => {
     forgotten.push([...ids])
 
@@ -78,7 +88,9 @@ beforeEach(() => {
   isPublic = true
   pinned = [plan]
   full = false
+  unreadable = []
   writes.length = 0
+  viewers.length = 0
 })
 
 test("every member sees a public Bot's pinned Boards; a Task has none", async () => {
@@ -142,6 +154,22 @@ test('only a live Board of the team can be pinned, up to the limit', async () =>
   full = true
   expect((await call('PUT', `/${notes}`)).status).toBe(409)
   expect(writes).toEqual([])
+})
+
+test('a Board the caller cannot read is neither listed nor pinned', async () => {
+  unreadable = [plan, notes]
+
+  expect(await (await call('GET')).json()).toEqual({ boards: [] })
+  const hidden = await call('PUT', `/${notes}`)
+
+  expect(hidden.status).toBe(404)
+  expect(await hidden.json()).toEqual({ error: 'Board not found' })
+  expect(writes).toEqual([])
+  // Every read of the pins is made as the caller, so the Board's own sharing decides.
+  expect(viewers).toEqual([
+    { userId: caller, role: 'MEMBER' },
+    { userId: caller, role: 'MEMBER' },
+  ])
 })
 
 test('pinning first forgets the pins whose Board is gone', async () => {

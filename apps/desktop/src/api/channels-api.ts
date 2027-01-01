@@ -1,4 +1,5 @@
 import { receiveAgentAvatars } from '../lib/agentAvatarChoices.ts'
+import type { BotImportSource } from './bot-import-types'
 
 export const channelsApi = {
   agentGetBotImportStatus: (...args: Parameters<typeof window.api.agentGetBotImportStatus>) =>
@@ -10,7 +11,7 @@ export const channelsApi = {
   agentListBotTemplates: () => window.api.agentListBotTemplates(),
   agentApplyBotImport: (...args: Parameters<typeof window.api.agentApplyBotImport>) =>
     window.api.agentApplyBotImport(...args),
-  agentSaveGrokExportSkill: () => window.api.agentSaveGrokExportSkill(),
+  agentSaveBotExportSkill: (source: BotImportSource) => window.api.agentSaveBotExportSkill(source),
   agentCreateChannel: (teamId: string, group?: boolean, title?: string) =>
     window.api.agentCreateChannel(teamId, group, title),
   agentCreateBot: (teamId: string, bot?: Parameters<typeof window.api.agentCreateBot>[1]) =>
@@ -20,10 +21,6 @@ export const channelsApi = {
     window.api.agentResolveEntityRefs(...args),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     window.api.agentSetBotPublic(sessionId, teamId, isPublic),
-  agentListBotPinnedBoards: (botId: string, teamId: string) =>
-    window.api.agentListBotPinnedBoards(botId, teamId),
-  agentSetBotPinnedBoard: (botId: string, teamId: string, boardId: string, pinned: boolean) =>
-    window.api.agentSetBotPinnedBoard(botId, teamId, boardId, pinned),
   agentListBotGuestChats: (botId: string, teamId: string) =>
     window.api.agentListBotGuestChats(botId, teamId),
   agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>

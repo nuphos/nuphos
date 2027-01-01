@@ -67,7 +67,7 @@ for (const mode of ['editor', 'viewer', 'legacy']) {
       await act(async () => {
         root.render(
           <QueryClientProvider client={client}>
-            <TeamBoardsList teamId="team" canEdit={mode !== 'viewer'} onOpenBoard={noop} />
+            <TeamBoardsList teamId="team" teamWriter={mode !== 'viewer'} onOpenBoard={noop} />
           </QueryClientProvider>,
         )
       })

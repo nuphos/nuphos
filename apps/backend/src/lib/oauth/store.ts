@@ -110,12 +110,16 @@ export function authCodeApprovedAt(record: McpAuthCode): Date {
 }
 
 /**
- * The user behind a grant, unless signed out everywhere since it was approved.
- * That time is in whole seconds, so an approval within the same second is
- * refused too.
+ * The user behind a grant, unless signed out everywhere, or out of every
+ * connected app, since it was approved. Those times are compared in whole
+ * seconds, so an approval within the same second is refused too.
  */
 export function getGrantUser(userId: string, approvedAt: Date) {
-  return getNuphosUserForCredential(userId, new Date(approvedAt.getTime() - 1000))
+  const second = new Date(Math.floor(approvedAt.getTime() / 1000) * 1000)
+
+  return getNuphosUserForCredential(userId, new Date(approvedAt.getTime() - 1000), {
+    mcpDisconnectedAt: { $not: { $gte: second } },
+  })
 }
 
 /** The person's codes for one client that were issued by `cutoff`. */

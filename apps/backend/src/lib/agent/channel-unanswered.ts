@@ -4,6 +4,7 @@ import { logError } from '@/lib/observability'
 
 import { inlinePost, noticeChannelId, unansweredNotice } from './db/channel-notes'
 import { isChannel, postText } from './db/channels'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata, systemSender } from './message-metadata'
 import { remindUnreportedThreads } from './thread-unreported'
@@ -35,13 +36,16 @@ export async function remindUnanswered(
   if (finishReason !== 'stop') return
   const { sessionId } = agent
 
-  for (const channelId of new Set(woke.flatMap((m) => wokenBy(m) ?? m.answers?.channelId ?? [])))
+  for (const channelId of new Set(woke.flatMap((m) => wokenBy(m) ?? m.answers?.channelId ?? []))) {
+    // Its turn ran, so its couldn't-reply record no longer says how it is, though it did not post.
+    await clearReplyFailed(channelId, sessionId).catch(() => undefined)
     await remindOne(agent, channelId, start).catch((error: unknown) => {
       logError('agent.channel.remind_failed', error, {
         channel_id: channelId,
         session_id: sessionId,
       })
     })
+  }
   await remindUnreportedThreads(agent, woke, start)
 }
 
@@ -81,6 +85,25 @@ const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
     : noticeChannelId(id)
 }
 
+/**
+ * The chat's newest post, past the records of answers to questions asked elsewhere: the
+ * asker was given those, so they neither wait for the Bot nor hide a post that does.
+ */
+async function newestForBot(channelId: string, channel: AgentConversation) {
+  for (let index = channel.messageCount - 1; index >= 0; index -= 1) {
+    const newest = await agentMessages().findOne({
+      sessionId: channelId,
+      userId: channel.userId,
+      index,
+    })
+    const metadata = parseMessageMetadata(newest?.metadata)
+
+    if (!metadata?.askedBy) return { newest, metadata }
+  }
+
+  return { newest: null, metadata: undefined }
+}
+
 async function remindOne(agent: AgentConversation, channelId: string, start: StartTurn) {
   const { sessionId } = agent
   const channel = await agentConversations().findOne({ sessionId: channelId })
@@ -88,12 +111,7 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
   if (!channel?.teamId || !isChannel(channel)) return
   // A group with a lead leaves it to the lead; one without (#6346) leaves it to each Bot that was woken.
   if (channel.leadAgentSessionId && channel.leadAgentSessionId !== sessionId) return
-  const newest = await agentMessages().findOne({
-    sessionId: channelId,
-    userId: channel.userId,
-    index: channel.messageCount - 1,
-  })
-  const metadata = parseMessageMetadata(newest?.metadata)
+  const { newest, metadata } = await newestForBot(channelId, channel)
 
   // The Bot's own post is newest once it answered.
   if (!newest || metadata?.sender.type !== 'user') return

@@ -18,6 +18,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
@@ -42,8 +43,9 @@ interface LiveVoiceAudioController {
 /**
  * The call's audio as a phone call has it: communication mode, `VOICE_COMMUNICATION` capture with the
  * device's echo canceller and noise suppressor, playback on the same audio session, and the speaker unless a
- * headset or Bluetooth device is connected. It holds transient audio focus and gives up the call when another
- * app takes it, when the route it chose goes away, or when the device stops the recording.
+ * headset or Bluetooth device is connected. A headset connected during the call takes over, and when the device in
+ * use goes away the call carries on with the next one, usually the speaker. It holds transient audio focus and gives
+ * up the call when another app takes it, when no device can take over, or when the device stops the recording.
  */
 class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
     private val app = context.applicationContext
@@ -59,8 +61,12 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
     private var captureThread: Thread? = null
     private var playbackThread: Thread? = null
     private var focus: AudioFocusRequest? = null
-    private var previousMode = AudioManager.MODE_NORMAL
-    private var routedTo: AudioDeviceInfo? = null
+    private val route = LiveVoiceRoute(
+        available = { manager.availableCommunicationDevices.map { LiveVoiceDevice(it.id, it.type) } },
+        select = { id -> manager.availableCommunicationDevices.firstOrNull { it.id == id }?.let(manager::setCommunicationDevice) ?: false },
+        later = { retry -> main.postDelayed(retry, LiveVoiceRoute.RETRY_MS) },
+        onGiveUp = { Log.w(TAG, "a connected headset did not become usable; the call stays on its device") },
+    )
     private var onInterrupted: () -> Unit = {}
     private var onPlaybackChange: (Boolean) -> Unit = {}
     private val queue = LinkedBlockingQueue<ByteArray>()
@@ -70,9 +76,13 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
         if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) interrupted()
     }
     private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+            // A headset's microphone is reported as a device of its own, which a call cannot be moved to.
+            route.afterConnection(added.filter { it.isSink }.mapTo(HashSet()) { LiveVoiceDevice(it.id, it.type) })
+        }
+
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
-            val chosen = routedTo ?: return
-            if (removed.any { it.id == chosen.id }) interrupted()
+            if (!route.afterRemoval(removed.mapTo(HashSet()) { it.id })) interrupted()
         }
     }
 
@@ -90,9 +100,8 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
                 .setAudioAttributes(attributes).setOnAudioFocusChangeListener(focusListener, main).build()
             if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) throw IOException("focus")
             focus = request
-            previousMode = manager.mode
             manager.mode = AudioManager.MODE_IN_COMMUNICATION
-            routedTo = route()
+            route.choose()
 
             val input = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(LiveVoiceProtocol.INPUT_SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
@@ -128,15 +137,6 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
             stop()
             throw IOException(Words(R.string.live_voice_mic_failed))
         }
-    }
-
-    /** The headset or Bluetooth device in use, else the speaker: a call in communication mode would otherwise use the earpiece. */
-    private fun route(): AudioDeviceInfo? {
-        val available = manager.availableCommunicationDevices
-        val chosen = available.firstOrNull { it.type in PREFERRED }
-            ?: available.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        if (chosen != null) manager.setCommunicationDevice(chosen)
-        return chosen
     }
 
     private fun capture(microphone: AudioRecord, onAudio: (ByteArray) -> Unit) {
@@ -208,14 +208,18 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
         record?.release(); record = null
         track?.release(); track = null
         runCatching { manager.unregisterAudioDeviceCallback(devices) }
-        if (routedTo != null) runCatching { manager.clearCommunicationDevice() }
-        routedTo = null
-        focus?.let { manager.abandonAudioFocusRequest(it) }
+        if (route.release()) runCatching { manager.clearCommunicationDevice() }
+        focus?.let {
+            manager.abandonAudioFocusRequest(it)
+            // Withdraws this call's mode only, so another app's call keeps its own. `manager.mode` cannot say whether
+            // to: it already reads normal once the call's audio is released, while the system is still in call mode.
+            manager.mode = AudioManager.MODE_NORMAL
+        }
         focus = null
-        if (manager.mode == AudioManager.MODE_IN_COMMUNICATION) manager.mode = previousMode
     }
 
     private companion object {
+        const val TAG = "LiveVoice"
         /** 20 ms of 16 kHz 16-bit mono. */
         const val CHUNK_BYTES = 640
         /** One second of 24 kHz 16-bit mono. */
@@ -223,9 +227,5 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
         const val PLAYBACK_POLL_MS = 20L
         const val WRITE_RETRY_MS = 5L
         const val JOIN_MS = 300L
-        val PREFERRED = setOf(
-            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID,
-            AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
-        )
     }
 }

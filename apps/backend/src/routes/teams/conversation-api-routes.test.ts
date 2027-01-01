@@ -97,6 +97,7 @@ describe('dashboardPanelTeamApiRoute', () => {
     expect(dashboardPanelTeamApiRoute('GET', '/billing/usage')).toBe('canonical')
     expect(dashboardPanelTeamApiRoute('GET', '/dashboards/dash-1')).toBe('canonical')
     expect(dashboardPanelTeamApiRoute('GET', '/cost-dashboards/dash-1')).toBe('canonical')
+    expect(dashboardPanelTeamApiRoute('GET', '/sign-in-regions')).toBe('canonical')
   })
 
   test('denies every write and everything outside the panel read set', () => {

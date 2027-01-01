@@ -42,16 +42,20 @@ final class NewRuntimeUITests: XCTestCase {
         return element
     }
 
-    /// New runtime is in the computer's menu, so the menu is opened first. A tap the open
-    /// menu misses leaves it up, so New runtime is tapped until the menu is gone.
-    private func addRuntime(_ app: XCUIApplication, _ device: String) {
+    /// New runtime is in the computer's menu, so the menu is opened first.
+    private func addRuntime(_ app: XCUIApplication, _ device: String, holding: TimeInterval = 0) {
         reveal(app, "actions-device:\(device)").tap()
         let add = app.buttons["new-runtime-device:\(device)"]
         XCTAssertTrue(add.waitForExistence(timeout: 5), "\(device) offers no New runtime")
-        for _ in 0..<3 where add.exists {
-            add.tap()
-            _ = add.waitForNonExistence(timeout: 3)
-        }
+        if holding > 0 { add.press(forDuration: holding) } else { add.tap() }
+    }
+
+    /// The page reads its computers again every 5 seconds. A press held for longer meets that
+    /// reading every time, where a tap only does now and then.
+    func testTheOpenMenuTakesAPressWhileTheComputersAreReadAgain() {
+        let app = computers()
+        addRuntime(app, "macbook", holding: 7)
+        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "The menu dropped the press")
     }
 
     /// Desktop's LOCAL_AGENT_PROVIDERS and newAgentAction: every provider, in that order,

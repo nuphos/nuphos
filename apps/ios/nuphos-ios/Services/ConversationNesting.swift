@@ -9,8 +9,6 @@ struct NestedConversation: Identifiable, Equatable {
     let threads: Int
     /// Everything under a folded row, so the row can stand in for it.
     let hidden: [AgentConversation]
-    /// The first family that asks nothing of the viewer, after those that do.
-    var divider = false
 
     var hasChildren: Bool { threads > 0 }
 
@@ -28,7 +26,7 @@ enum ConversationNesting {
     /// Rows under a folded parent are left out. With `attention`, the top-level rows
     /// are ordered as Desktop's Tasks: a family with an open question first, then by
     /// the newest activity anywhere in it, and the families that need the viewer
-    /// before a divider and the rest.
+    /// before the rest.
     static func nest(
         _ rows: [AgentConversation], folded: Set<String> = [], attention: ((AgentConversation) -> Bool)? = nil
     ) -> [NestedConversation] {
@@ -42,7 +40,6 @@ enum ConversationNesting {
             (children[id] ?? []).flatMap { [$0] + below($0.sessionId) }
         }
         var roots = rows.filter { parent($0) == nil }
-        var divider: String?
         if let attention {
             let families = roots.enumerated().map { offset, root in
                 let all = [root] + below(root.sessionId)
@@ -54,14 +51,13 @@ enum ConversationNesting {
             }
             let asking = families.filter(\.asks), rest = families.filter { !$0.asks }
             roots = (asking + rest).map(\.root)
-            if !asking.isEmpty { divider = rest.first?.root.sessionId }
         }
         var nested: [NestedConversation] = []
         func visit(_ row: AgentConversation, _ trail: [Bool]) {
             let kids = children[row.sessionId] ?? []
             let all = below(row.sessionId)
             let isFolded = !kids.isEmpty && folded.contains(row.sessionId)
-            nested.append(.init(conversation: row, trail: trail, threads: all.count, hidden: isFolded ? all : [], divider: row.sessionId == divider))
+            nested.append(.init(conversation: row, trail: trail, threads: all.count, hidden: isFolded ? all : []))
             if isFolded { return }
             for (index, kid) in kids.enumerated() { visit(kid, trail + [index < kids.count - 1]) }
         }

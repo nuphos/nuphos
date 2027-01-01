@@ -158,7 +158,7 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   archSaveDiagram(
     teamId: string,
     diagramId: string,
-    patch: { name?: string; nodes?: Diagram['nodes']; views?: Diagram['views'] },
+    patch: Partial<Pick<Diagram, 'name' | 'nodes' | 'views' | 'updatedAt'>>,
   ): Promise<Diagram>
   archDeleteDiagram(teamId: string, diagramId: string): Promise<void>
   designsList(teamId: string): Promise<DesignSummary[]>

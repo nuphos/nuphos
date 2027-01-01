@@ -14,7 +14,15 @@
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -47,6 +55,7 @@ import {
   openCodeProjectConfig,
   openCodeRefusal,
   forgetOpenCodePrompt,
+  offerOpenCodeServers,
   openCodeTurnEvent,
   openCodeUnchosenModel,
 } from './opencode-session.mjs'
@@ -90,6 +99,17 @@ function customArgs(json) {
     return Array.isArray(args) ? args.filter((arg) => typeof arg === 'string') : []
   } catch {
     return []
+  }
+}
+
+/** The owner's variables for the program, a JSON object. Only its own process gets them, last of
+ *  all: a name such as NODE_OPTIONS or HOME then means what the owner wrote, and nothing else runs with it. */
+function customEnv(json) {
+  try {
+    const env = Object.entries(JSON.parse(json ?? '{}') ?? {})
+    return Object.fromEntries(env.filter(([, value]) => typeof value === 'string'))
+  } catch {
+    return {}
   }
 }
 
@@ -306,10 +326,11 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
-    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects them
-    // one at a time, so each one that never answers holds the session about 30 s more; 1.x is
-    // held about 60 s however many there are. See silentMcpServers.
+    // OpenCode 1.x connects a session's MCP servers before it opens the session, and those that
+    // never answer hold it about 60 s. On 2.x they would hold the first prompt. See
+    // silentMcpServers.
     probeMcp: true,
+    offerMcp: offerOpenCodeServers,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -442,6 +463,7 @@ export const PROVIDERS = {
     // The program the computer's owner named (NUPHOS_AGENT_EXECUTABLE) and its arguments, a JSON array.
     command: (env) => ['custom-agent', ...customArgs(env.NUPHOS_AGENT_ARGS)],
     home: () => ({}),
+    childEnv: ({ NUPHOS_AGENT_ENV: own, ...env }) => ({ ...env, ...customEnv(own) }),
     instruct: null,
     serialPrompts: true,
   },
@@ -576,11 +598,11 @@ function ungroup(configOptions) {
       option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
 }
 
+const isModel = (option) => option?.category === 'model' || option?.id === 'model'
+
 function currentModel(configOptions) {
   if (!Array.isArray(configOptions)) return undefined
-  const model = configOptions.find(
-    (option) => option?.category === 'model' || option?.id === 'model',
-  )
+  const model = configOptions.find(isModel)
   return typeof model?.currentValue === 'string' ? model.currentValue : undefined
 }
 
@@ -906,6 +928,14 @@ export function runShim({
   // A prompt's turn can end before its answer reaches the client, and a wakeup can
   // start in between; until the answer, the session's later updates wait here.
   const held = new Map()
+  // The names given to `autonomousTurns` prompts, and whose each one is, until
+  // its turn ends.
+  const promptIds = new Map()
+  const release = (sessionId) => {
+    const later = held.get(sessionId)
+    held.delete(sessionId)
+    for (const update of later ?? []) fromAgent(update)
+  }
   const queued = new Map()
   // Grok's background commands, by task: shown as the running terminal of the
   // tool that started them until the task itself reports how it ended.
@@ -925,6 +955,38 @@ export function runShim({
   const sessionDirectories = new Map()
   // Each session's model, as its settings last reported it.
   const models = new Map()
+  // The chosen model of each session resumed on another one because it was not offered. Until
+  // the agent takes a model, by a pick or once it lists this one, it stays the reported choice,
+  // so the agent's default is never recorded over it.
+  const heldModels = new Map()
+  // An empty list says nothing: the agent may still be loading it.
+  const modelGone = (held) => !!held?.listed
+  // What the session reports for what the agent says. Give it only the agent's own options.
+  const heldView = (sessionId, configOptions) => {
+    const held = heldModels.get(sessionId)
+    const model = configOptions?.find(isModel)
+    if (!held || !model) return configOptions
+    if (model.currentValue === held.value) {
+      heldModels.delete(sessionId)
+      return configOptions
+    }
+    held.configId = model.id
+    held.listed ||= !!model.options?.length
+    const missing = model.options?.some((choice) => choice.value === held.value)
+      ? []
+      : [{ value: held.value, name: held.value }]
+    return configOptions.map((option) =>
+      option === model
+        ? { ...option, currentValue: held.value, options: [...(option.options ?? []), ...missing] }
+        : option,
+    )
+  }
+  // A pick the agent takes replaces the held choice. A refused one leaves it held.
+  const releaseModel = (sessionId, { configId }, reply) => {
+    const held = heldModels.get(sessionId)
+    const id = reply.result?.configOptions?.find(isModel)?.id ?? 'model'
+    if (held && !reply.error && configId === id) heldModels.delete(sessionId)
+  }
   const rememberModel = (sessionId, configOptions) => {
     const model = currentModel(configOptions)
     if (sessionId && model) models.set(sessionId, model)
@@ -1028,8 +1090,9 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
+          // No provider message in this log: the turn timing carries it to the backend.
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (key, value) =>
+            key === 'message' ? undefined : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1096,13 +1159,18 @@ export function runShim({
   // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
   // "OpenCode service failure", and the cause is in its log.
   let logged
-  const readAgentLog = (stream) =>
-    createInterface({ input: stream }).on('line', (line) => {
-      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+  const readAgentLog = (child) =>
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) {
+        // Only known causes are reported when it exits while starting.
+        if (line.includes('database is locked')) child.cause = 'database is locked'
+        return void process.stderr.write(`${line}\n`)
+      }
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
-      log(`OpenCode error: ${cause}`)
+      // Only the error's name in the log; the reply carries the cause.
+      log(`OpenCode error: ${cause.split(':', 1)[0]}`)
       logged = { cause, at: Date.now() }
     })
   const start = async (env, failedStarts = 0) => {
@@ -1141,11 +1209,11 @@ export function runShim({
             NODE_OPTIONS: [env.NODE_OPTIONS, `--import ${ADOPT_PRELOAD}`].filter(Boolean).join(' '),
             NUPHOS_ADOPT_FD: '3',
           }
-        : env,
+        : (spec.childEnv?.(env) ?? env),
       warm,
       folder,
     )
-    if (child.stderr) readAgentLog(child.stderr)
+    if (child.stderr) readAgentLog(child)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1166,8 +1234,23 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      // Exiting drops what the output pipe has not taken yet.
-      if (!signal) return void output.write('', () => onExit(code ?? 1))
+      // After the lines its stderr still holds. Exiting drops what the output pipe has not taken
+      // yet, and a request that waited on the initialize is answered once its promise settles.
+      if (!signal)
+        return void setImmediate(() => {
+          // Nothing else answers the initialize of an agent that never started. A client that
+          // closed its input is stopping the agent and waits for nothing.
+          if (pendingInitialize && !input.readableEnded)
+            forward({
+              jsonrpc: '2.0',
+              id: pendingInitialize.id,
+              error: {
+                code: -32603,
+                message: `Internal error: ${spec.name} exited while starting${child.cause ? `: ${child.cause}` : ''}`,
+              },
+            })
+          setImmediate(() => output.write('', () => onExit(code ?? 1)))
+        })
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -1237,6 +1320,27 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
+  // A computer's Hermes remembers a failed install of its provider's package until its background
+  // daemon stops. Stopping it kills what its tools left running, which also keeps it alive after
+  // the agent ends, so the conversation's profile notes that a tool has run, and so does the shim
+  // in case that cannot be written.
+  let ranTool = false
+  const recoversHermes = provider === 'hermes' && Boolean(runtimeEnv.NUPHOS_AGENT_HOME)
+  const ranToolNote = () => join(agentEnvironment.HERMES_HOME, 'nuphos-ran-tool')
+  const stoppedFor = new Set()
+  const stopHermesDaemon = () =>
+    new Promise((resolve) => {
+      const executable = agentEnvironment.NUPHOS_AGENT_EXECUTABLE || spec.command[0]
+      const child = spawnAgent([executable, 'gateway', 'stop'], agentEnvironment)
+      const timer = setTimeout(() => child.kill(), 30_000)
+      const done = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      child.once('error', done).once('exit', done)
+      child.stdin.on('error', () => {}).end()
+      child.stdout.resume()
+    })
   const dispatchSteer = (sessionId, turn) => {
     const next = turn.queuedSteers.shift()
     if (!next) return
@@ -1275,6 +1379,15 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    // A replayed call counts too: the daemon that ran it may still be up.
+    if (recoversHermes && kind === 'tool_call') {
+      ranTool = true
+      try {
+        writeFileSync(ranToolNote(), '')
+      } catch (error) {
+        log(`could not note that a Hermes tool ran: ${error.message}`)
+      }
+    }
     if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
@@ -1305,8 +1418,12 @@ export function runShim({
         sessionId,
         message.params.toolCall,
       ).then((toolCall) => write({ ...message, params: { ...message.params, toolCall } }))
-    if (kind === 'config_option_update')
-      rememberModel(sessionId, message.params.update.configOptions)
+    if (kind === 'config_option_update') {
+      const { update } = message.params
+      if (heldModels.has(sessionId))
+        update.configOptions = heldView(sessionId, update.configOptions)
+      rememberModel(sessionId, update.configOptions)
+    }
     const timing = message.method === 'session/update' && timings.get(sessionId)
     if (timing && kind && !SESSION_UPDATES.has(kind)) {
       const now = Date.now()
@@ -1368,6 +1485,18 @@ export function runShim({
         since: timings.get(promptSession)?.sentAt,
         cancelled: true,
       }).then(() => fromAgent(message))
+    }
+    if (
+      recoversHermes &&
+      message.error?.data?.details === 'admitted_turn_failed' &&
+      prompts.has(message.id) &&
+      !ranTool &&
+      !existsSync(ranToolNote()) &&
+      !stoppedFor.delete(message.id)
+    ) {
+      stoppedFor.add(message.id)
+      // Answered once it has stopped, so the next turn cannot reach the old one.
+      return void stopHermesDaemon().then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
@@ -1446,8 +1575,8 @@ export function runShim({
       const later = held.get(promptSession)
       if (later)
         setTimeout(() => {
-          held.delete(promptSession)
-          for (const update of later) fromAgent(update)
+          // A newer prompt may have released it already and started its own.
+          if (held.get(promptSession) === later) release(promptSession)
         }, settleMs)
       return
     }
@@ -1503,7 +1632,13 @@ export function runShim({
         write(message)
         return write(sessionState(sessionId, 'idle'))
       }
-      if (kind === 'turn_completed' && prompting(sessionId)) held.set(sessionId, [])
+      // Only the prompt's own turn: one the agent started itself can end while the
+      // prompt waits behind it, and holding then would keep back the whole answer.
+      if (kind === 'turn_completed') {
+        const promptId = message.params.update.prompt_id
+        if (prompts.get(promptIds.get(promptId)) === sessionId) held.set(sessionId, [])
+        promptIds.delete(promptId)
+      }
       // Output no prompt asked for opens a turn the agent started on its own: a
       // wakeup's reminder, its first thought or text, or a new tool. A tool update
       // alone is a background command reporting, not a turn.
@@ -1666,7 +1801,9 @@ export function runShim({
       )
     }
     if (params.sessionId) opening.add(params.sessionId)
+    const withdrawMcp = spec.offerMcp?.(agentEnvironment, params.mcpServers)
     const finishOpen = async (reply) => {
+      withdrawMcp?.()
       // Opened again without each failed server in turn, which the instructions then name. Every
       // open drops one custom server, so there are at most as many as the session has.
       const dropped = []
@@ -1721,7 +1858,22 @@ export function runShim({
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)
-      if (opened && !given?.model)
+      heldModels.delete(sessionId)
+      // A model nobody picked is not held: OpenCode records which one that was.
+      const picked =
+        given?.model !== spec.unchosenModel?.(agentHome(runtimeEnv), sessionId)
+          ? given?.model
+          : undefined
+      const model = result?.configOptions?.find(isModel)
+      if (
+        message.method !== 'session/new' &&
+        picked &&
+        model &&
+        model.currentValue !== picked &&
+        !model.options?.some((choice) => choice.value === picked)
+      )
+        heldModels.set(sessionId, { value: picked })
+      if (opened && !picked)
         spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
       if (opened)
         folders.set(sessionId, {
@@ -1731,7 +1883,8 @@ export function runShim({
           chosen: folders.get(sessionId)?.chosen ?? new Map(),
           prompts: [],
         })
-      return { ...reply, result }
+      const configOptions = heldView(sessionId, result?.configOptions)
+      return { ...reply, result: configOptions ? { ...result, configOptions } : result }
     }
     if (settle) internal.set(message.id, (reply) => void finishOpen(reply).then(settle))
     else transforms.set(message.id, finishOpen)
@@ -1800,12 +1953,15 @@ export function runShim({
     if (reply.error) throw new Error(reply.error.message)
     let { configOptions } = reply.result
     // A new process starts from its own defaults, not from what this conversation chose.
-    for (const [configId, value] of chosen)
-      ({ configOptions } = await request('session/set_config_option', {
+    for (const [configId, value] of chosen) {
+      ;({ configOptions } = await request('session/set_config_option', {
         sessionId,
         configId,
         value,
       }))
+      releaseModel(sessionId, { configId }, { result: { configOptions } })
+      configOptions = heldView(sessionId, configOptions)
+    }
     rememberModel(sessionId, configOptions)
     // The folder's settings can change what there is to choose from.
     if (configOptions)
@@ -1974,7 +2130,9 @@ export function runShim({
             }
         }
         rememberModel(sessionId, reply.result?.configOptions)
-        return reply
+        releaseModel(sessionId, message.params, reply)
+        const configOptions = heldView(sessionId, reply.result?.configOptions)
+        return configOptions ? { ...reply, result: { ...reply.result, configOptions } } : reply
       })
     if (message.method !== 'session/prompt') return send(message)
     let folder = folders.get(sessionId)
@@ -1999,7 +2157,7 @@ export function runShim({
     const blocks = failed && promptBlocks(message)
     if (failed?.blocks.every((block) => blocks.includes(block)))
       await forgetPrompt(sessionId, failed)
-    sendPrompt(message)
+    await sendPrompt(message)
   }
   const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
   const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
@@ -2018,9 +2176,43 @@ export function runShim({
     if (used === undefined) contextUsed.delete(sessionId)
     else contextUsed.set(sessionId, used)
   }
-  const sendPrompt = (message) => {
+  const sendPrompt = async (message) => {
     const sessionId = message.params.sessionId
+    const held = heldModels.get(sessionId)
+    // The agent may have the chosen model by now, so ask for it before refusing. Its answer
+    // ends the hold only if the session really is on that model.
+    if (modelGone(held)) {
+      const params = { sessionId, configId: held.configId, value: held.value }
+      const reply = await call('session/set_config_option', params)
+      const configOptions = heldView(sessionId, reply.result?.configOptions)
+      // Back on the chosen model: its other settings are no longer the default model's.
+      if (!heldModels.has(sessionId)) {
+        rememberModel(sessionId, configOptions)
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { sessionId, update: { sessionUpdate: 'config_option_update', configOptions } },
+        })
+      }
+    }
+    if (modelGone(heldModels.get(sessionId))) {
+      // A folder approval may have left the session active.
+      write(sessionState(sessionId, 'idle'))
+      write({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32603,
+          message: `The model ${held.value} is not available on this computer, so the message was not sent. Choose another model, or make this one available again and restart the runtime.`,
+        },
+      })
+      // A refused prompt never finishes, so it sends the one queued behind it itself.
+      const next = queued.get(sessionId)?.shift()
+      return next && sendPrompt(next)
+    }
     failedPrompts.delete(sessionId)
+    // The client has the last answer by now; holding on would catch this prompt's turn.
+    if (!prompting(sessionId)) release(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)
       turns.set(sessionId, {
@@ -2044,17 +2236,15 @@ export function runShim({
       text,
       used: contextUsed.get(sessionId),
     })
-    send(
-      text
-        ? {
-            ...message,
-            params: {
-              ...message.params,
-              prompt: [instructionsBlock(text), ...message.params.prompt],
-            },
-          }
-        : message,
-    )
+    const params = text
+      ? { ...message.params, prompt: [instructionsBlock(text), ...message.params.prompt] }
+      : { ...message.params }
+    if (spec.autonomousTurns) {
+      const promptId = `nuphos-${randomBytes(8).toString('hex')}`
+      promptIds.set(promptId, message.id)
+      params._meta = { ...params._meta, promptId }
+    }
+    send({ ...message, params })
   }
 
   // A prompt the agent has said nothing about for `stallLogMs`: what it was last doing.

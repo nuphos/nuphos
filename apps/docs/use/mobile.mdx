@@ -70,8 +70,8 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   subscription and shares your team's monthly voice minutes (an Admin can
   [subscribe from iPhone or iPad](/billing#subscribe-from-iphone-or-ipad)). On a
   [self-hosted server](/developers/self-host#operate-and-upgrade), the call
-  button appears once the server's admin configures live voice. On iPhone and iPad,
-  the call keeps going when you connect or remove a headset, and after you remove
+  button appears once the server's admin configures live voice. The call
+  keeps going when you connect or remove a headset, and after you remove
   one the Bot speaks through the loudspeaker. On Android, the
   call ends when you leave the chat or the app goes to the background, and a
   team without a subscription is told so instead of being offered one in the app.
@@ -89,7 +89,8 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   from a phone or another computer signed in to the same account. It needs no
   Mac password. macOS
   asks once for Screen Recording and Accessibility access, and your Mac shows a
-  notice while your phone has control. Choosing **Stop Sharing** in the Mac's
+  notice while your phone has control. While someone watches a locked Mac, its
+  display stays on. Choosing **Stop Sharing** in the Mac's
   menu bar closes the screen for everyone watching; to open it again, wait two
   minutes first. If the computer shows no picture within 8 seconds, for example
   because it is off or offline, the viewer says so and offers **Try again**
@@ -140,6 +141,11 @@ what is on your screen.
 
 Your [Inbox](/concepts#inbox) collects questions, choices and approval requests
 from your Bots and Tasks.
+
+On iPhone, iPad and Android, the Inbox also lists messages that mention you, above
+the questions. Tap one to open the conversation at that message. A mention leaves
+your Inbox once you reply. In a group chat, it also leaves once you read down to
+the newest message.
 
 <Steps>
   <Step title="Open the Inbox">
@@ -235,6 +241,21 @@ removes a saved key or Google Cloud choice.
 See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
 more on Antigravity sign-in options.
 
+### Use an API key or your own endpoint
+
+- **Claude Code and Codex with an API key.** On the sign-in page, tap
+  **Use an API key instead** and paste the key into the hidden field. API usage
+  billing applies.
+- **Claude Code, Codex and OpenCode with your own endpoint.** On the runtime's
+  page, tap **Use a Custom Endpoint** and enter the **Base URL**, **API key** and
+  **Model IDs** of a gateway or compatible API. Codex and OpenCode also take
+  Azure OpenAI. **Test Connection** sends one request from that computer before
+  you save. The computer needs a version of Nuphos that supports this; otherwise
+  the option does not show.
+
+A key is kept on that computer and never shown again.
+To give a runtime another name, open its page and change its name there.
+
 ## Connect an AI subscription
 
 After you claim your free cloud computer in the app, it asks you to connect an AI
@@ -289,9 +310,15 @@ the address, sign in to that server again before you enable sync.
 On your phone, tap your profile picture to open **Account**, then choose
 **What's New** to read the latest news about Nuphos. A dot on your profile
 picture and on the row means there is something you haven't seen yet; it goes
-away once you open the list. Articles are written in English.
+away once you open the list. Articles open in the app's language when
+translated, otherwise in English.
 
 If your account is on a server you host yourself, this row isn't shown.
+
+## Change the language (Android)
+
+On your phone, tap your profile picture to open **Account**, then choose
+**Language**. Pick a language, or **System** to follow your phone.
 
 ## Switch teams
 
@@ -329,8 +356,9 @@ Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
 See [Review and revoke](/developers/cli#review-and-revoke).
 
 Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
-or Codex, aren't on this list either. Signing out a device, or all other
-devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
+or Codex, aren't on this list either. Signing out one device doesn't disconnect
+them. **Sign out all other devices**, offered while another device is listed,
+does. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

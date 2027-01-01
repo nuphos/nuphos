@@ -26,9 +26,11 @@ export async function archCreateDiagram(teamId: string, name: string): Promise<u
 export async function archSaveDiagram(
   teamId: string,
   diagramId: string,
-  patch: unknown,
+  patch: { updatedAt?: string },
 ): Promise<unknown> {
-  return call('PUT', diagram(teamId, diagramId), patch)
+  const { updatedAt, ...body } = patch
+
+  return call('PUT', appendQuery(diagram(teamId, diagramId), { updatedAt }), body)
 }
 export async function archDeleteDiagram(teamId: string, diagramId: string): Promise<void> {
   await call('DELETE', diagram(teamId, diagramId))

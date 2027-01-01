@@ -8,12 +8,11 @@ import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
 
+import { badge } from './styles'
+
 import type { VaultDevice } from '../../types/vault'
 
 export const vaultCard = 'rounded-lg border border-line-control/70 bg-surface px-4 py-3'
-
-export const badge =
-  'shrink-0 rounded bg-state-selected px-1.5 py-0.5 text-[11px] font-normal text-secondary'
 
 type Action = { device: VaultDevice; action: 'approve' | 'remove' }
 

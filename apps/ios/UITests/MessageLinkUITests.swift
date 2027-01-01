@@ -66,6 +66,30 @@ final class MessageLinkUITests: XCTestCase {
         }
     }
 
+    /// An object that question names, which no post does, opens once the question has closed.
+    func testAnObjectInAQuestionOpenedFromAPostOpens() throws {
+        continueAfterFailure = false
+        var asking = post("asking", text: "One question is open.")
+        asking["parts"] = [["type": "text", "text": "One question is open."],
+                           ["type": "entity-ref", "kind": "decision", "id": "setup-question"]]
+        try launch(fixture: "channel-responses.json", conversation: "chat-release", extra: ["-page", "agent"], messages: [asking], responses: [
+            "POST /teams/\(team)/entity-refs/resolve": ["refs": [
+                ["kind": "decision", "id": "setup-question", "accessible": true, "title": "Follow the setup notes?",
+                 "status": "pending", "target": ["sessionId": "task-setup"]],
+                ["kind": "todo", "id": "todo-setup", "accessible": true, "title": "Write the setup notes", "status": "open",
+                 "target": ["sessionId": "task-setup"]],
+            ]],
+            "GET /agent/conversations?pendingDecision=true":
+                question(in: "task-setup", body: "[The to-do](nuphos://todo/todo-setup) tracks the notes."),
+        ])
+        tap(app.buttons["entity.decision.setup-question"].firstMatch)
+        tap(app.buttons["Background"])
+        tapLink(in: "tracks the notes.")
+        XCTAssertTrue(app.navigationBars["Todo"].waitForExistence(timeout: 15), "The linked to-do did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["entity.todo.todo-setup"].exists)
+        shot(app, "linked to-do")
+    }
+
     /// The same question opened from the Task's summary.
     func testLinksInAQuestionOpenedFromTheSummaryOpen() throws {
         try checkPanel(closedBy: "Close question") { text in

@@ -4,8 +4,6 @@ import ai.nuphos.android.ui.components.NuphosTextButton
 import ai.nuphos.android.ui.components.NuphosFilledButton
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import android.app.LocaleManager
-import android.os.LocaleList
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -96,7 +94,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.R
 import ai.nuphos.android.data.BackendOrigin
-import ai.nuphos.android.data.OnboardingLanguage
+import ai.nuphos.android.data.AppLanguage
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.session.SignedOutGate
@@ -222,18 +220,11 @@ private fun Actions(onSignIn: () -> Unit, onUseOwnServer: () -> Unit) {
     }
 }
 
-/** The nine languages the app ships, as iOS `OnboardingLanguage.options`, with the tag Android applies. */
-private val languages = listOf(
-    Triple("en", "English", "en"), Triple("zh-Hant", "繁體中文", "zh-TW"), Triple("zh-Hans", "简体中文", "zh-CN"),
-    Triple("ja", "日本語", "ja"), Triple("ko", "한국어", "ko"), Triple("th", "ไทย", "th"),
-    Triple("id", "Bahasa Indonesia", "id"), Triple("es", "Español", "es"), Triple("fr", "Français", "fr"),
-)
-
 /** Picks the app's language before signing in; Android restarts the screen in it. */
 @Composable
 private fun LanguageMenu() {
     val context = LocalContext.current
-    val current = OnboardingLanguage.code(LocalConfiguration.current.locales[0])
+    val current = AppLanguage.option(LocalConfiguration.current.locales[0])
     val label = stringResource(R.string.welcome_language)
     var open by remember { mutableStateOf(false) }
     Box {
@@ -245,17 +236,17 @@ private fun LanguageMenu() {
         ) {
             Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.width(6.dp))
-            Text(languages.first { it.first == current }.second, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            Text(current.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurface)
         }
         NuphosMenu(open, onDismissRequest = { open = false }) {
-            languages.forEach { (code, name, tag) ->
+            AppLanguage.options.forEach { option ->
                 NuphosMenuItem(
-                    text = name,
-                    selected = code == current,
+                    text = option.name,
+                    selected = option == current,
                     onClick = {
                         open = false
-                        context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag)
+                        AppLanguage.pick(context, option)
                     },
                 )
             }

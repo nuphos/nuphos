@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { encryptedTurn, plaintextRefused, updateNuphos } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
 import { dispatchLocalExec } from '../devices/dispatch'
 import { isActiveTeamMember } from '../devices/store'
 
-import { clientToolWithLabel, withLabel } from './labeling'
+import { clientToolWithLabel, sealedCallField, withLabel } from './labeling'
 import { createLocalExecAudit } from './local-tools-audit'
 import { explainUnavailable, noTerminal, wakeRefusal } from './local-unavailable'
 
@@ -114,6 +115,8 @@ export function createLocalTools(localToolsEnabled: boolean): Record<string, unk
   return localTools
 }
 
+export type LocalExecInput = { command: string; device?: string; call?: string }
+
 /** The requested device when available, else the only available one. */
 export function pickDevice(
   devices: LocalExecDevice[],
@@ -151,13 +154,11 @@ export function createLocalExecTool(
         'Send commands directly. NEVER use this tool to launch or drive Terminal, iTerm, Windows Terminal or another terminal app to execute commands (including open -a Terminal, AppleScript/osascript do script or GUI keyboard automation). Use local_terminal for a terminal/dock request; if unavailable, report it rather than launching another app. ' +
         "For cloud operations, use sandbox bash when Nuphos-managed credentials work; use local_exec when the fix requires the user's locally authenticated cloud CLI, including scoped connector permission changes on a device already signed in to the matching CLI with administration access. Verify the local cloud account and identity first. " +
         "IMPORTANT: do NOT use this to run `kubectl port-forward`. Use the typed `port_forward_start` tool instead — `kubectl port-forward` via shell leaves no UI state, the user can't see or stop the forward, and a forward opened inside the sandbox is unreachable from the user's machine.",
-      execute: async ({
-        command,
-        device,
-      }: {
-        command: string
-        device?: string
-      }): Promise<LocalExecToolResult> => {
+      execute: async ({ command, device, call }: LocalExecInput): Promise<LocalExecToolResult> => {
+        // A terminal's request is checked before it is wrapped.
+        const unsealed = purpose === 'exec' && (await plaintextRefused(turn.teamId, command, call))
+
+        if (unsealed) return { error: unsealed }
         const requestedAt = new Date()
         // Why a selected computer is not offered: the named one, else all of them.
         const why = (turn.unavailable ?? []).filter((d) => !device || d.deviceId === device)
@@ -225,6 +226,8 @@ export function createLocalExecTool(
 
         await audit(deviceId, command, requestedAt, { operationId, outcome: 'unknown' })
         const dispatchedAt = new Date()
+        const { teamId, sessionId: conversationId } = turn
+        const e2e = await encryptedTurn({ teamId, conversationId, call })
         let outcome: Awaited<ReturnType<typeof dispatchLocalExec>>
 
         try {
@@ -232,10 +235,7 @@ export function createLocalExecTool(
             turn.conversationOwnerUserId ?? turn.userId,
             deviceId,
             command,
-            {
-              teamId: turn.teamId,
-              ...(purpose === 'terminal' ? { purpose } : {}),
-            },
+            { teamId: turn.teamId, purpose, e2e },
           )
         } catch (err) {
           await audit(deviceId, command, requestedAt, {
@@ -265,8 +265,9 @@ export function createLocalExecTool(
           unsupported: {
             outcome: 'rejected' as const,
             reason: 'unsupported',
-            error:
-              purpose === 'terminal'
+            error: e2e
+              ? updateNuphos(deviceId)
+              : purpose === 'terminal'
                 ? `Device ${deviceId} does not support terminals; use local_exec there instead.`
                 : `Device ${deviceId} does not support local commands.`,
           },
@@ -289,6 +290,7 @@ export function createLocalExecTool(
         .describe(
           'deviceId to run on. Omit it when only one device is available; otherwise the error lists the current device ids.',
         ),
+      call: sealedCallField,
     },
   )
 }

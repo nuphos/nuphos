@@ -3,7 +3,13 @@ import { expect, spyOn, test } from 'bun:test'
 import { setLocalMemoryProtection } from '@/lib/claude-code-preview/computer-app-update'
 
 import { createLocalTunnelBus } from './bus'
+import { setLocalCustomAgent } from './custom-agent'
 import { attachRuntimeTunnel } from './holder'
+import {
+  checkLocalCustomProvider,
+  readLocalCustomProvider,
+  setLocalCustomProvider,
+} from './custom-provider'
 import {
   commitLocalAgentInstance,
   createLocalAgentInstance,
@@ -138,6 +144,7 @@ test('the holder forwards the selected instance id and never opens an unknown on
       instanceId: instance.instanceId,
       provider: instance.provider,
       purpose: 'control',
+      teamId: target.teamId,
     })
     expect(missing.readyState).toBe(3)
   } finally {
@@ -266,6 +273,34 @@ test('reset surfaces the host refusal and an unanswered reset times out', async 
   ).rejects.toMatchObject({ code: 'agent_instance_timeout' })
 })
 
+test('a Custom ACP reaches the host whole, and a refusal logs nothing of it', async () => {
+  const agent = {
+    command: '/opt/secret-agent',
+    args: ['--secret-arg'],
+    env: { KEY: 'secret-value' },
+  }
+  let refuse = false
+  const { deps, requests } = await answering(() =>
+    refuse ? { ok: false, error: 'This computer can’t run that program.' } : { ok: true },
+  )
+  const logs = (['log', 'info', 'warn', 'error'] as const).map((level) => spyOn(console, level))
+
+  try {
+    await setLocalCustomAgent(target, agent, { deps })
+    expect(requests).toEqual([{ method: 'setCustomAgent', agent }])
+    refuse = true
+    await expect(setLocalCustomAgent(target, agent, { deps })).rejects.toMatchObject({
+      code: 'agent_instance_failed',
+    })
+    const logged = JSON.stringify(logs.map((log) => log.mock.calls))
+
+    expect(logged).toContain('setCustomAgent')
+    expect(logged).not.toContain('secret')
+  } finally {
+    for (const log of logs) log.mockRestore()
+  }
+})
+
 test('a host that can reset agents says so in its status', () => {
   expect(localRuntimeStatusSchema.parse({ agents: {}, agentReset: true }).agentReset).toBe(true)
   expect(localRuntimeStatusSchema.parse({ agents: {} }).agentReset).toBeUndefined()
@@ -372,4 +407,55 @@ test('an older computer refuses the Vault methods, and the agent reads its words
   await expect(
     readLocalVaultItem(target, { owner: 'alice', item: 'note' }, { deps: empty.deps }),
   ).rejects.toMatchObject({ code: 'agent_instance_invalid_response' })
+})
+
+test('a custom provider is read, saved and tested on the computer, which never answers its key', async () => {
+  const agent = { instanceId: instance.instanceId }
+  const value = { baseUrl: 'https://gw.example.com/v1', models: ['glm-4.6'], apiKey: 'sk-fake' }
+  const saved = { baseUrl: value.baseUrl, models: value.models, hasKey: true }
+  const check = { host: 'gw.example.com', reached: true as const, ms: 12 }
+  const { deps, requests } = await answering((request) => ({
+    ok: true,
+    ...(request.method === 'customProvider'
+      ? // Dropped here even from a computer that sent it.
+        { customProvider: { ...saved, apiKey: 'sk-fake' } }
+      : {}),
+    ...(request.method === 'checkCustomProvider' ? { check } : {}),
+  }))
+
+  expect(await readLocalCustomProvider(target, agent, { deps })).toEqual(saved)
+  await setLocalCustomProvider(target, agent, value, { deps })
+  await setLocalCustomProvider(target, { provider: 'codex' }, null, { deps })
+  expect(await checkLocalCustomProvider(target, agent, value, { deps })).toEqual(check)
+  expect(requests).toEqual([
+    { method: 'customProvider', ...agent },
+    { method: 'setCustomProvider', ...agent, value },
+    { method: 'setCustomProvider', provider: 'codex', value: null },
+    { method: 'checkCustomProvider', ...agent, value },
+  ])
+
+  const none = await answering(() => ({ ok: true, customProvider: null }))
+
+  expect(await readLocalCustomProvider(target, agent, { deps: none.deps })).toBeNull()
+})
+
+test('the computer’s refusals an app tells apart keep their code; any other code does not pass', async () => {
+  for (const [code, status, answered] of [
+    ['custom_provider_invalid', 400, 'custom_provider_invalid'],
+    ['agent_not_found', 404, 'agent_not_found'],
+    ['custom_provider_key_required', 409, 'custom_provider_key_required'],
+    ['custom_provider_not_saved', 409, 'custom_provider_not_saved'],
+    ['something_else', 409, 'agent_instance_failed'],
+  ] as const) {
+    const { deps } = await answering(() => ({ ok: false, error: 'No.', code }))
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+    try {
+      await expect(
+        setLocalCustomProvider(target, { provider: 'codex' }, null, { deps }),
+      ).rejects.toMatchObject({ status, code: answered, message: 'No.' })
+    } finally {
+      warn.mockRestore()
+    }
+  }
 })

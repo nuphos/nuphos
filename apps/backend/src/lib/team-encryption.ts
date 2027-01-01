@@ -2,11 +2,13 @@
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { agentConversations } from '@/lib/agent/db/shared'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
+import { eraseTransfers } from '@/lib/file-transfer/erase'
 import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
-import { knownSealedParts } from '@/lib/sealed-transcript-parts'
+import { FIELD, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
@@ -46,6 +48,12 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
       { ...live, 'encryption.state': { $nin: ['enabling', 'on'] } },
       { $set: { encryption: { state: 'enabling', since: new Date() }, updatedAt: new Date() } },
     )
+    // Files cannot be sealed. After the state, so none that is still being added stays.
+    await eraseTransfers(teamId)
+    await agentConversations().updateMany(
+      { teamId, forgottenFailure: { $exists: true } },
+      { $unset: { forgottenFailure: '' } },
+    )
     const team = await teams().findOne(live)
 
     if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
@@ -65,7 +73,12 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   return capabilities(team?.encryption?.state, team?.memoryOff)
 }
 
-export type EncryptedTurn = { teamId: string; conversationId: string }
+export type EncryptedTurn = {
+  teamId: string
+  conversationId: string
+  /** A computer tool's whole call, as the agent's computer sealed it for the one that runs it. */
+  call?: string
+}
 
 /**
  * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
@@ -74,9 +87,16 @@ export type EncryptedTurn = { teamId: string; conversationId: string }
 export async function encryptedTurn({
   teamId,
   conversationId,
+  call,
 }: EncryptedTurn): Promise<EncryptedTurn | undefined> {
-  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+  return (await teamCapabilities(teamId)).plaintextTurns
+    ? undefined
+    : { teamId, conversationId, ...(call && { call }) }
 }
+
+/** What an agent is told of a computer whose Nuphos cannot open a sealed call yet. */
+export const updateNuphos = (deviceId: string) =>
+  `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
 
 /**
  * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
@@ -96,16 +116,28 @@ export async function plaintextRefused(
 
 /** Part types that carry no words, or whose words the server wrote. */
 const WORDLESS = /^(step-start|memory-provenance)$/
-const TOOL = /^(dynamic-tool|tool(-.+)?)$/
 /** The words a tool's answer is read by before it is opened, which computers leave as they are. */
 const SHAPE = /^(type:(text|content|diff)|ai\.nuphos\/toolPresentation:runtime)$/
 
-/** Every text in what a tool answered, but for its shape. */
-const answerTexts = (value: unknown, key = ''): unknown[] => {
+/** Every text in what a tool was given or answered, but for its shape and its fields' names. */
+export const answerTexts = (value: unknown, key = ''): unknown[] => {
   if (typeof value === 'string') return !value || SHAPE.test(`${key}:${value}`) ? [] : [value]
   if (Array.isArray(value)) return value.flatMap((item) => answerTexts(item))
 
-  return Object.entries(value ?? {}).flatMap(([name, one]) => answerTexts(one, name))
+  return Object.entries(value ?? {}).flatMap(([name, one]) => [
+    ...(FIELD.test(name) ? [] : [name]),
+    ...answerTexts(one, name),
+  ])
+}
+
+/** Every text in what a tool was given, but for the ids and names the server reads. */
+const givenTexts = (value: unknown): unknown[] => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return answerTexts(value)
+  const { wrapped, stays } = readable(value as Record<string, unknown>)
+
+  return Object.entries(value).flatMap(([name, one]) =>
+    name === wrapped ? givenTexts(one) : stays(name) ? [] : answerTexts({ [name]: one }),
+  )
 }
 
 /**
@@ -113,11 +145,12 @@ const answerTexts = (value: unknown, key = ''): unknown[] => {
  * an attachment among them, cannot be sealed yet and counts whole.
  */
 const unsealedContent = (part: unknown) => {
-  const { type, text, data, message, path, output, errorText } = (part ?? {}) as {
+  const { type, text, data, message, path, input, output, errorText } = (part ?? {}) as {
     type?: unknown
     text?: unknown
     message?: unknown
     path?: unknown
+    input?: unknown
     output?: unknown
     errorText?: unknown
     data?: { text?: unknown; upload?: unknown }
@@ -133,7 +166,7 @@ const unsealedContent = (part: unknown) => {
 
   const kind = typeof type === 'string' ? type : ''
 
-  if (TOOL.test(kind)) return answerTexts([output, errorText])
+  if (TOOL.test(kind)) return [...givenTexts(input), ...answerTexts([output, errorText])]
 
   return WORDLESS.test(kind) ? undefined : part
 }
@@ -153,7 +186,7 @@ export async function assertTranscriptSealed(
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes message text, tool results, local file paths and notices only when sealed, and no attachments yet.',
+      'This team is end-to-end encrypted, so it takes message text, tool inputs and results, local file paths and notices only when sealed, and no attachments yet.',
     )
   for (const message of messages) message.parts = knownSealedParts(message.parts)
 }

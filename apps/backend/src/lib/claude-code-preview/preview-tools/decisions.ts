@@ -7,8 +7,8 @@
 // never parks on an answer that is not coming.
 import { randomUUID } from 'node:crypto'
 
-import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
-import { addInputRequest } from '@/lib/agent/db/pending-decision'
+import { ownCredentialsUsable } from '@/lib/agent/usable-credentials'
+import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { entityLink } from '@/lib/agent/entity-link'
 import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
 import {
@@ -28,13 +28,13 @@ import { previewRunStreamId, publishPreviewFrame } from '../run-frame-bridge'
 import { presentedByRuntime, toolInputJsonSchema } from './ai-sdk-adapter'
 import {
   aboutRefs,
+  addRequest,
   askInChannel,
   checkedCall,
   followUpHandler,
   inFullAccess,
   isRequestFollowUp,
   questionFiles,
-  requestOwner,
 } from './decision-requests'
 import { CLIENT_TOOL_INSTRUCTION, CLIENT_TOOL_UNREACHABLE_INSTRUCTION } from './decision-specs'
 import { awaitDecisionOnce } from './decision-wait'
@@ -146,13 +146,12 @@ function requestHandler(
     // Written out in the body too, for clients that draw only question and body.
     const written = withQuestionsInBody(raw)
     const args = written === undefined ? raw : { ...raw, body: written }
-    // What the agent is told it asked: the Desktop app draws the Connect and secure input
-    // cards and a phone the secure input card; elsewhere (Slack, Discord, Lark) the question
-    // goes out as plain text.
+    // What the agent is told it asked: the Desktop app draws the Connect and secure input cards,
+    // a phone the secure input card; elsewhere (Slack, Discord, Lark) the question is plain text.
     const { providers: _providers, credentials: _credentials, ...phone } = args
     const shown =
       ctx.localTools === true ? args : ctx.secretCard === true ? phone : withoutSecretCard(phone)
-    const target = cardProblem(args)
+    const target = (await unsealedCard(ctx.teamId, raw)) ?? cardProblem(args)
 
     if (target) return toolError(target)
     if (args.category === 'approval' && (await inFullAccess(ctx)))
@@ -167,7 +166,7 @@ function requestHandler(
     if (own && (await ownCredentialsUsable(ctx.sessionId, own)))
       return toolError(
         'Not asked: this conversation already has the credential you named selected and connected. ' +
-          "Call list_credentials and use it; your own credential only works in the conversation owner's turns. If calls with it keep failing, tell the user to sign in to it again under Connectors.",
+          "Call list_credentials and use it. Only when the user wants to add one more account, ask again with `another: true` on it. Your own credential only works in the conversation owner's turns. If calls with it keep failing, tell the user to sign in to it again under Connectors.",
       )
     const about = await aboutRefs(ctx, args.about)
 
@@ -191,7 +190,7 @@ function requestHandler(
       })) as ExplicitUserDecision & Record<string, unknown>
       const { category, question, body, options: choices, multiSelect, questions } = output
 
-      await addInputRequest(ctx.sessionId, requestOwner(ctx), {
+      await addRequest(ctx, {
         id: toolCallId,
         ...(await askInChannel(ctx, category, question)),
         category,

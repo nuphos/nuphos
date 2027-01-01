@@ -1,26 +1,23 @@
 import { beforeEach, expect, test } from 'bun:test'
 
+import { nudgeDeps } from '@/lib/agent/sign-in-request'
+import { unavailableReason } from '@/lib/agent/thread-runtime'
 import { useDb } from '@/lib/test/doubles/db'
 
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import { authRefusedRuntimes, forgetAuthRefusal, noteTurnSignIn } from './runtime-auth-refusal'
 
-import { nudgeDeps } from '@/lib/agent/sign-in-request'
-import { unavailableReason } from '@/lib/agent/thread-runtime'
-
 type Row = { teamId: string; runtimeId: string }
 const rows: Row[] = []
 const key = (row: Row) => `${row.teamId}/${row.runtimeId}`
 const collection = {
-  updateOne: (filter: Row) => {
+  findOneAndUpdate: (filter: Row) => {
     if (!rows.some((row) => key(row) === key(filter))) rows.push({ ...filter })
 
-    return Promise.resolve()
+    return Promise.resolve(null)
   },
-  deleteOne: (filter: Row) => {
-    const at = rows.findIndex((row) => key(row) === key(filter))
-
-    if (at >= 0) rows.splice(at, 1)
+  deleteMany: (filter: { runtimeId: string }) => {
+    rows.splice(0, rows.length, ...rows.filter((row) => row.runtimeId !== filter.runtimeId))
 
     return Promise.resolve()
   },
@@ -77,7 +74,7 @@ test('a completed sign-in clears the refusal', async () => {
   )
   expect(await ready(CODEX, 'codex')).toBe(false)
 
-  await forgetAuthRefusal(TEAM, CODEX)
+  await forgetAuthRefusal(CODEX)
   expect(await ready(CODEX, 'codex')).toBe(true)
 })
 

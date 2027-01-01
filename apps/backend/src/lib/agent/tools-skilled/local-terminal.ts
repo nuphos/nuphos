@@ -1,9 +1,17 @@
 import { z } from 'zod'
 
-import { withLabel } from './labeling'
+import { isEnvelope } from '@/lib/identity/encryption'
+import { plaintextRefused } from '@/lib/team-encryption'
+
+import { sealedCallField, withLabel } from './labeling'
 import { createLocalExecTool } from './local-tools'
 
-import type { LocalExecDevice, LocalExecTurn, LocalExecToolResult } from './local-tools'
+import type {
+  LocalExecDevice,
+  LocalExecInput,
+  LocalExecTurn,
+  LocalExecToolResult,
+} from './local-tools'
 
 /** write always submits: any trailing line ending, real or escaped, becomes exactly one Enter. */
 const lineEnding = /(?:[\r\n]|\\[rn])$/
@@ -19,11 +27,7 @@ function submitted(data: string): string {
 /** Shares local_exec's device selection, ownership, membership and audit boundary. */
 export function createLocalTerminalTool(devices: LocalExecDevice[], turn: LocalExecTurn): unknown {
   const exec = createLocalExecTool(devices, turn, 'terminal') as {
-    execute: (input: {
-      label: string
-      command: string
-      device?: string
-    }) => Promise<LocalExecToolResult>
+    execute: (input: LocalExecInput & { label: string }) => Promise<LocalExecToolResult>
   }
 
   return withLabel(
@@ -43,28 +47,41 @@ export function createLocalTerminalTool(devices: LocalExecDevice[], turn: LocalE
         data?: string
         cwd?: string
         device?: string
+        call?: string
       }) => {
-        const { device, ...request } = input
+        const { device, call, ...request } = input
+        const unsealed = await plaintextRefused(
+          turn.teamId,
+          request.data || undefined,
+          request.cwd,
+          call,
+        )
 
+        if (unsealed) return { error: unsealed }
         if (request.data !== undefined) request.data = submitted(request.data)
         const result = await exec.execute({
           label: 'Desktop terminal',
           device,
+          call,
           command: JSON.stringify({ ...request, teamId: turn.teamId, sessionId: turn.sessionId }),
         })
 
         if ('error' in result) return result
         if (result.exitCode !== 0) return { error: result.stderr }
 
-        return JSON.parse(result.stdout) as unknown
+        return isEnvelope(result.stdout)
+          ? { result: result.stdout }
+          : (JSON.parse(result.stdout) as unknown)
       },
     },
     {
       action: z.enum(['list', 'open', 'read', 'write', 'interrupt']),
       terminalId: z.string().min(1).max(200).optional(),
-      data: z.string().max(65536).optional(),
-      cwd: z.string().min(1).max(4096).optional(),
+      // 65536 and 4096 characters of any script, sealed.
+      data: z.string().max(265_000).optional(),
+      cwd: z.string().min(1).max(17_000).optional(),
       device: z.string().optional(),
+      call: sealedCallField,
     },
   )
 }

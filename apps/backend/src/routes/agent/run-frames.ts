@@ -48,7 +48,7 @@ export function appendAgentRunFrame(run: AgentRun, frame: string) {
   const frameIndex = run.frames.length
 
   run.frames.push(kept)
-  mirrorAgentRunFrame(run.userId, run.streamId, kept)
+  mirrorAgentRunFrame(run.userId, run.sessionId, run.streamId, kept)
 
   // A turn a channel woke answers in the channel; its own conversation has nothing
   // new for its owner. A pause can still need the owner, so it counts.
@@ -180,8 +180,9 @@ export function finishAgentRun(run: AgentRun, terminalPauseReason = 'stream-ende
     durationMs,
     now,
   )
-  run.releaseOwnership()
+  // First: it sends the frames still unsent, which must be in Redis before the owner is gone.
   expireAgentRunMirror(run.userId, run.streamId)
+  run.releaseOwnership()
   traceAgentChatEvent('info', 'agent.chat.run.finished', run.trace, {
     frame_count: run.frames.length,
     last_finish_reason: run.lastFinishReason,

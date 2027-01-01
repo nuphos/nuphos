@@ -6,6 +6,8 @@
     <!-- The phone's own runtime reconnects as soon as a network is back (#6328). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Without it the system ignores a voice call's audio mode, and the volume keys change the media volume. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>

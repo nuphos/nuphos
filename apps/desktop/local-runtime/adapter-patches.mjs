@@ -36,14 +36,22 @@ export function patchDesktopBridge(source) {
  * adapters (in its own module), and the desktop's skills sync.
  */
 export function patchDesktopShim(source) {
-  const patched = replaceOnce(
+  let patched = replaceOnce(
     source,
     'await nuphosSyncRuntimeSkills(message.params)',
     'await nuphosLocalSyncSkills(message.params)',
   )
 
+  // The same `nuphos-desktop` server as Claude's and Codex's, only for the runtimes verified
+  // with it. Added before the provider's own hooks read the list, so its rules cover it too.
+  patched = replaceOnce(
+    patched,
+    'const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
+    'if (provider === "opencode" && message.params?.mcpServers)\n      message = { ...message, params: { ...message.params, mcpServers: nuphosBoxDesktopMcpServers(message.params.mcpServers, context?.env, runtimeEnv) } }\n    const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
+  )
+
   // Appended: a declaration hoists, and the shim's #! line has to stay first.
-  return `${patched}\n${nuphosLocalSyncSkills.toString()}\n`
+  return `${patched}\n${nuphosLocalSyncSkills.toString()}\n${nuphosBoxDesktopMcpServers.toString()}\n`
 }
 
 export function patchDesktopAdapter(source, provider) {
@@ -75,8 +83,8 @@ export function patchDesktopAdapter(source, provider) {
     // ends, not only once the next prompt re-syncs.
     patched = replaceOnce(
       patched,
-      'async prompt(params) {\n        await globalThis.nuphosRefreshSkills?.(this, params);',
-      'async prompt(params) {\n        try {\n            return await this.nuphos_promptTurn(params);\n        } finally {\n            void globalThis.nuphosRefreshSkills?.(this, params, true);\n        }\n    }\n    async nuphos_promptTurn(params) {\n        await globalThis.nuphosRefreshSkills?.(this, params);',
+      'async prompt(params) {\n        if (!params.nuphosSteer) await globalThis.nuphosRefreshSkills?.(this, params);',
+      'async prompt(params) {\n        try {\n            return await this.nuphos_promptTurn(params);\n        } finally {\n            void globalThis.nuphosRefreshSkills?.(this, params, true);\n        }\n    }\n    async nuphos_promptTurn(params) {\n        if (!params.nuphosSteer) await globalThis.nuphosRefreshSkills?.(this, params);',
     )
   }
   if (provider === 'codex') {

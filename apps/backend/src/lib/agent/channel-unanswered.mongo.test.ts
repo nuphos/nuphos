@@ -46,7 +46,13 @@ async function silentTurnsFrom(
   }
 }
 
-async function say(channelId: string, text: string, index: number, requestId?: string) {
+async function say(
+  channelId: string,
+  text: string,
+  index: number,
+  requestId?: string,
+  askedBy?: string,
+) {
   await agentMessages().insertOne({
     sessionId: channelId,
     userId: owner,
@@ -54,7 +60,14 @@ async function say(channelId: string, text: string, index: number, requestId?: s
     messageId: `m${String(index)}`,
     role: 'user',
     parts: [{ type: 'text', text }],
-    metadata: { version: 1, sender, source: 'nuphos', sentAt: new Date().toISOString(), requestId },
+    metadata: {
+      version: 1,
+      sender,
+      source: 'nuphos',
+      sentAt: new Date().toISOString(),
+      requestId,
+      askedBy,
+    },
   } as never)
   await agentConversations().updateOne(
     { sessionId: channelId },
@@ -157,6 +170,17 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('reminders against a real MongoDB
     await silentTurnsFrom(bot, [await wakeNotice(channels[0]!)])
     expect(started[0]?.text).toContain(long)
     expect(started[0]?.text).not.toContain('call channel_read')
+  })
+
+  test("an answer to a Task's question neither wakes a reminder nor hides a waiting post", async () => {
+    const bot = (await agentConversations().findOne({ sessionId: bots[0] }))!
+
+    started = []
+    await say(channels[0]!, 'And the changelog?', 5)
+    await say(channels[0]!, 'us-east', 6, 'task-card', 'task-1')
+    await silentTurnsFrom(bot, [await wakeNotice(channels[0]!)])
+    expect(started).toHaveLength(MAX_REMINDERS)
+    expect(started.every((s) => s.text.includes('And the changelog?'))).toBe(true)
   })
 
   test('lead-less group: every silent Bot is reminded, up to the cap, independently', async () => {

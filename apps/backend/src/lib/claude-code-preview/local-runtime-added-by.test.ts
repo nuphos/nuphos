@@ -18,8 +18,12 @@ const box: AgentDevice = {
     { provider: 'claude-code', signedIn: true },
     { provider: 'claude-code', instanceId: work, signedIn: true },
     { provider: 'codex', instanceId: older, signedIn: true },
+    { provider: 'custom', signedIn: true },
   ] as RegisteredAgent[],
-  addedAgents: [{ instanceId: work, userId: 'teammate', at }],
+  addedAgents: [
+    { instanceId: work, userId: 'teammate', at },
+    { instanceId: 'custom', userId: 'owner', at },
+  ],
   createdAt: new Date('2026-09-01T00:00:00Z'),
   updatedAt: new Date('2026-09-01T00:00:00Z'),
 }
@@ -36,11 +40,13 @@ test('an added agent says who added it and when; older and default agents say no
     },
     isMember: () => Promise.resolve(true),
     getPresence: () => Promise.resolve(null),
+    signInRefused: () => Promise.resolve(new Set()),
   })
 
   expect(listed.map(({ local }) => [local.instanceId, local.addedBy])).toEqual([
     [undefined, undefined],
     [work, { userId: 'teammate', at: at.toISOString() }],
     [older, undefined],
+    [undefined, { userId: 'owner', at: at.toISOString() }],
   ])
 })

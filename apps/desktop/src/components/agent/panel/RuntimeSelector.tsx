@@ -41,7 +41,8 @@ export type RuntimeControl = {
   sessionId?: string
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
-  /** The model the selected agent answers with, once known: a Box's free one is warned about. */
+  /** The model the selected agent answers with, once known: its usage is the one shown, and a
+   *  Box's free one is warned about. */
   model?: string
   /** Picks the agent: the one a new conversation starts on, or — for an open
    *  conversation — the one it moves to. Absent, the list still shows each agent's
@@ -92,6 +93,7 @@ export function RuntimeSelector({
   value,
   options = [],
   quotas,
+  model,
   onSelect,
   selectDisabled,
   unavailable,
@@ -143,6 +145,10 @@ export function RuntimeSelector({
   const [closedList, setClosedList] = useState(devices.list)
 
   if (!open && closedList !== devices.list) setClosedList(devices.list)
+  // On the list or a submenu opened from it (React counts both), its meters stay as they are.
+  const [pointerOn, setPointerOn] = useState(false)
+
+  if (!open && pointerOn) setPointerOn(false)
   const groups = selectorBoxes(options, devices.list?.devices)
   const label = value
     ? agentName(selected ?? { ...(value.id ? { id: value.id } : {}), label: value.label }, owner)
@@ -174,7 +180,7 @@ export function RuntimeSelector({
           {label}
         </span>
       )}
-      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
+      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} model={model} chip />}
       {dot && (
         <span
           role="img"
@@ -241,7 +247,11 @@ export function RuntimeSelector({
               {t('Connect a runtime in Settings → Computers to get started.')}
             </p>
           )}
-          <div className="max-h-96 overflow-auto">
+          <div
+            className="max-h-96 overflow-auto"
+            onPointerEnter={() => setPointerOn(true)}
+            onPointerLeave={() => setPointerOn(false)}
+          >
             {onClear && (
               <MenuItem disabled={selectDisabled} onClick={onClear}>
                 {emptyLabel ?? t('None')}
@@ -254,6 +264,7 @@ export function RuntimeSelector({
                 selectedId={value?.id}
                 metricsUnavailable={devices.error}
                 metricsLeftOver={devices.list === closedList}
+                metricsHeld={pointerOn}
                 quotas={quotas}
                 updates={updates}
                 fixes={fixes}

@@ -4,8 +4,20 @@ import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models/personal-credentials'
 
 /** The member's own credential, named as list_credentials names it: only its selection answers. */
 export const PERSONAL_CREDENTIAL_REF = z
-  .object({ provider: z.literal('personal'), id: z.enum(PERSONAL_CREDENTIAL_PROVIDERS) })
+  .object({
+    provider: z.literal('personal'),
+    id: z.enum(PERSONAL_CREDENTIAL_PROVIDERS),
+    another: z
+      .boolean()
+      .optional()
+      .describe(
+        'Only to add one more account of a provider that is already connected, when the user wants another one.',
+      ),
+  })
   .strict()
+  .refine(({ id, another }) => !another || id !== 'robinhood', {
+    message: 'Robinhood takes one account.',
+  })
 
 /** A custom remote MCP server that uses per-user browser sign-in, named by its 24-hex id. */
 export const CUSTOM_MCP_CREDENTIAL_REF = z

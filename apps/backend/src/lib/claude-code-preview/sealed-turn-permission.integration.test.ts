@@ -1,9 +1,13 @@
 // An approval request as an encrypted team's computer sends it, sealed and under another title,
 // is never allowed on its own where the runtime's own request would have been asked about.
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 
 import { expect, test } from 'bun:test'
 
+import { sealedTeams } from '../../../../desktop/electron/vault/sealed-teams.ts'
 import { sealingTurns } from '../../../../desktop/electron/vault/turns.ts'
 
 import { answerPermissionRequest } from './openab-acp-permission'
@@ -37,10 +41,9 @@ async function sealed(call: Call): Promise<[Call, Call]> {
     close: () => {},
     addEventListener: (type, hear) => type === 'message' && heard.push(hear),
   }
-  const socket = sealingTurns(
-    async () => new Map([[1, key]]),
-    () => runtime,
-  )()!
+  const keys = async () => new Map([[1, key]])
+  const dir = mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime)
   const says = (method: string, params: Params) =>
     heard.forEach((hear) =>
       hear({ data: JSON.stringify({ method, params: { sessionId: 's', ...params } }) }),

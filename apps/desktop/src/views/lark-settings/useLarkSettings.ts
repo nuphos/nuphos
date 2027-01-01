@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n/index.ts'
+import { larkPlatformPolicyMessage } from '../bind-lark/platformPolicy'
 import { useResetOnKey } from '../useResetOnKey'
 
 import type {
@@ -17,18 +18,23 @@ import type {
 // Prefer the live picker (groups the bot is in). If the app hasn't been granted
 // the chat-read scope yet, fall back to the mappings that auto-linked on
 // @mention so the admin still sees something actionable.
-async function loadChats(tid: string): Promise<LarkAvailableChat[]> {
+// `refusal` is what to tell the admin when Lark turned the app away.
+async function loadChats(
+  tid: string,
+): Promise<{ chats: LarkAvailableChat[]; refusal: string | null }> {
   try {
-    return await api.atlasListLarkAvailableChats(tid)
-  } catch {
+    return { chats: await api.atlasListLarkAvailableChats(tid), refusal: null }
+  } catch (err) {
     const mappings = await api.atlasListLarkChatMappings(tid).catch(() => [])
 
-    return mappings.map((m) => ({
+    const chats = mappings.map((m) => ({
       chatId: m.chatId,
       name: m.name || m.chatId,
       linked: true,
       enabled: m.enabled,
     }))
+
+    return { chats, refusal: larkPlatformPolicyMessage(err) }
   }
 }
 
@@ -73,14 +79,14 @@ export function useLarkSettings(
     const isAdmin =
       teamMembers.find((member) => member.id === currentUserId)?.role === 'ADMINISTRATOR'
 
-    const [installInfo, connectionStatus, chats] = await Promise.all([
+    const [installInfo, connectionStatus, { chats, refusal }] = await Promise.all([
       api.atlasGetLarkInstallation(id),
       api.atlasGetLarkConnectionStatus(id),
-      isAdmin ? loadChats(id) : Promise.resolve<LarkAvailableChat[]>([]),
+      isAdmin ? loadChats(id) : Promise.resolve({ chats: [], refusal: null }),
     ])
     const users = isAdmin ? await api.atlasListLarkUserMappings(id) : []
 
-    return { teamMembers, installInfo, connectionStatus, chats, users }
+    return { teamMembers, installInfo, connectionStatus, chats, refusal, users }
   }
 
   function load() {
@@ -95,6 +101,7 @@ export function useLarkSettings(
         setStatus(next.connectionStatus)
         setAvailableChats(next.chats)
         setUserMappings(next.users)
+        if (next.refusal) toast.error(t('Could not load Lark settings'), next.refusal)
       })
       .catch((err: unknown) => {
         if (gen !== loadGeneration.current) return

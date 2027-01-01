@@ -1,7 +1,15 @@
+import { plainTool, sealedTool } from '../../vault/tool-streams.ts'
+
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { RuntimeTaskActivity } from './sleep-prevention.ts'
-import type { LocalRuntimeTunnelStatus, StreamPurpose, TunnelPurpose } from './tunnel-protocol.ts'
+import type {
+  LocalRuntimeTunnelStatus,
+  OpenFrame,
+  StreamPurpose,
+  TunnelPurpose,
+} from './tunnel-protocol.ts'
 import type { DeviceMetrics } from '../../../src/api/device-types.ts'
+import type { SealedTeams } from '../../vault/sealed-teams.ts'
 
 export type SocketEvent = { data?: unknown; code?: number }
 export type SocketLike = {
@@ -9,6 +17,8 @@ export type SocketLike = {
   send(data: string | Uint8Array): void
   close(code?: number, reason?: string): void
   terminate?(): void
+  /** Counts bytes as they arrive, where the socket can tell; a message raises no event until complete. */
+  bytesReceived?(): number | undefined
   addEventListener(type: string, listener: (event: SocketEvent) => void): void
 }
 export type TunnelClientDeps = {
@@ -19,7 +29,11 @@ export type TunnelClientDeps = {
     purpose: TunnelPurpose,
     provider: LocalAgentProvider,
     instanceId?: string,
+    /** The team the backend opens it for. */
+    teamId?: string,
   ) => SocketLike | null
+  /** The encrypted teams this computer works for, whose tool calls it opens. */
+  sealedTeams?: SealedTeams
   instances?: (request: unknown) => Promise<unknown>
   connectFile?: (instanceId?: string) => SocketLike | null
   connectAttachments?: (instanceId?: string) => SocketLike | null
@@ -49,8 +63,9 @@ export type TunnelClientDeps = {
 export function connectLocalStream(
   deps: TunnelClientDeps,
   purpose: Exclude<StreamPurpose, 'transport' | 'control' | 'instances'>,
-  instanceId?: string,
+  { instanceId, teamId, e2e }: Pick<OpenFrame, 'instanceId' | 'teamId' | 'e2e'>,
 ) {
+  if (e2e && !deps.sealedTeams) return undefined
   const connectors = {
     terminal: deps.connectTerminal,
     file: deps.connectFile,
@@ -64,7 +79,13 @@ export function connectLocalStream(
     vnc: deps.connectVnc,
   }
 
-  return connectors[purpose]?.(instanceId)
+  const stream = connectors[purpose]?.(instanceId)
+
+  if (!stream) return undefined
+
+  return e2e && deps.sealedTeams
+    ? sealedTool(stream, purpose, e2e, deps.sealedTeams)
+    : plainTool(stream, purpose, teamId, deps.sealedTeams)
 }
 
 /**

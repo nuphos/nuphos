@@ -33,7 +33,7 @@ export type ThreadTurn = ThreadActor & {
   prompt: string
 }
 
-export async function authorizeThreadActor(actor: ThreadActor): Promise<AgentConversation> {
+export async function authorizeThreadActor(actor: Omit<ThreadActor, 'locale'>) {
   const source = await getConversationBySessionId(actor.sessionId)
 
   if (

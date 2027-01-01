@@ -28,7 +28,7 @@ process.env.MONGODB_URI ??= 'mongodb://localhost:27017'
 type Entry =
   | { type: 'string'; value: string; expireAt: number | null }
   | { type: 'hash'; value: Map<string, string>; expireAt: number | null }
-  | { type: 'stream'; value: string[]; expireAt: number | null }
+  | { type: 'stream'; value: string[][]; expireAt: number | null }
 
 class FakeRedis {
   private store = new Map<string, Entry>()
@@ -83,7 +83,7 @@ class FakeRedis {
     return Promise.resolve(this.live(key) ? 1 : 0)
   }
 
-  // Only what the mirror writes: one `f` field per entry, no trimming.
+  // Only what the mirror writes, no trimming.
   xadd(key: string, ...args: string[]): Promise<string> {
     let e = this.live(key)
 
@@ -91,17 +91,32 @@ class FakeRedis {
       e = { type: 'stream', value: [], expireAt: null }
       this.store.set(key, e)
     }
-    e.value.push(args[args.length - 1]!)
+    e.value.push(args.slice(args.indexOf('*') + 1))
 
     return Promise.resolve(`${String(e.value.length)}-0`)
   }
 
-  xrange(key: string, _start: string, _end: string): Promise<[string, string[]][]> {
+  xrange(
+    key: string,
+    start: string,
+    _end: string,
+    _count?: 'COUNT',
+    count = Infinity,
+  ): Promise<[string, string[]][]> {
     const e = this.live(key)
 
     if (!e || e.type !== 'stream') return Promise.resolve([])
+    const from = Number(start.split('-')[0]) || 1
 
-    return Promise.resolve(e.value.map((frame, i) => [`${String(i + 1)}-0`, ['f', frame]]))
+    return Promise.resolve(
+      e.value
+        .map((fields, i): [string, string[]] => [`${String(i + 1)}-0`, fields])
+        .slice(from - 1, from - 1 + count),
+    )
+  }
+
+  async xrevrange(key: string, end: string, start: string): Promise<[string, string[]][]> {
+    return (await this.xrange(key, start, end)).reverse()
   }
 
   del(key: string): Promise<number> {
@@ -195,6 +210,18 @@ class FakeRedis {
     const key = keys[0]!
     // A guard deleted by a script leaves the index in the same script.
     const unindex = () => void this.srem(keys.at(-1)!, argv.at(-1)!)
+
+    // The mirror's batch append.
+    if (script.includes("redis.call('XADD'")) {
+      const [batch, , , ...pairs] = argv
+
+      if (Number(this.live(keys[1]!)?.value ?? 0) >= Number(batch)) return Promise.resolve(0)
+      for (let i = 0; i < pairs.length; i += 2)
+        void this.xadd(key, '*', 'f', pairs[i]!, 's', pairs[i + 1]!)
+      this.store.set(keys[1]!, { type: 'string', value: String(batch), expireAt: null })
+
+      return this.expire(key, Number(argv[2]))
+    }
 
     if (script.startsWith("if redis.call('EXISTS'")) {
       return this.live(key) ? Promise.resolve(0) : this.srem(keys[1]!, argv[0]!)
@@ -332,6 +359,8 @@ const {
   mirrorAgentRunFrame,
   getActiveAgentRunForSession,
   getActiveAgentRunsForSessions,
+  readAgentRunFrames,
+  readAgentRunFramesAfter,
   requestAgentRunCancellation,
   reserveActiveAgentRunForSession,
   startAgentRunOwnership,
@@ -656,7 +685,7 @@ describe('agent run release signalling', () => {
 describe('redis resume orphan fast-fail', () => {
   test('a resume for a never-registered run fails fast instead of riding the 30s grace', async () => {
     const startedAt = Date.now()
-    const res = await streamAgentRunFromRedis(USER, 'ghost-stream', 0)
+    const res = await streamAgentRunFromRedis(USER, SESSION, 'ghost-stream', 0)
 
     expect(res).not.toBeNull()
     const body = await res!.text()
@@ -670,7 +699,7 @@ describe('redis resume orphan fast-fail', () => {
 
   test('an owner lease keeps the full attach grace (no orphan fast-fail)', async () => {
     await redis.set(`atlas:agentrun:${USER}:handoff-stream:owner`, 'other-replica', 'EX', '60')
-    const res = await streamAgentRunFromRedis(USER, 'handoff-stream', 0)
+    const res = await streamAgentRunFromRedis(USER, SESSION, 'handoff-stream', 0)
 
     expect(res).not.toBeNull()
     const reader = res!.body!.getReader()
@@ -695,7 +724,7 @@ describe('redis resume orphan fast-fail', () => {
 
 const frame = (payload: object) => `data: ${JSON.stringify(payload)}\n\n`
 const replay = async (streamId: string, from: number) =>
-  (await streamAgentRunFromRedis(USER, streamId, from))!.text()
+  (await streamAgentRunFromRedis(USER, SESSION, streamId, from))!.text()
 
 describe('run stream buffer', () => {
   const image = 'A'.repeat(200_000)
@@ -707,7 +736,7 @@ describe('run stream buffer', () => {
   ]
 
   test('a finished run still replays to a reconnecting client, then leaves Redis', async () => {
-    for (const f of frames) mirrorAgentRunFrame(USER, 'finished', f)
+    for (const f of frames) mirrorAgentRunFrame(USER, SESSION, 'finished', f)
     expireAgentRunMirror(USER, 'finished')
     await flush()
 
@@ -731,11 +760,82 @@ describe('run stream buffer', () => {
   }, 15_000)
 
   test('a live run keeps its buffer for the full attach window', async () => {
-    mirrorAgentRunFrame(USER, 'live', frames[0]!)
+    mirrorAgentRunFrame(USER, SESSION, 'live', frames[0]!)
     await flush()
     redis.advance(5 * 60 * 1000 + 1)
 
     expect(await redis.exists('atlas:agentrun:u1:live')).toBe(1)
+  })
+})
+
+describe('run stream replay', () => {
+  const reply = [
+    frame({ type: 'text-delta', id: 't', delta: 'a reply in the first chat' }),
+    frame({ type: 'atlas-stream-done' }),
+  ]
+
+  test('holds only the frames of the conversation that asks', async () => {
+    for (const f of reply) mirrorAgentRunFrame(USER, 'first-chat', 'one-stream', f)
+    await flush()
+
+    const own = await streamAgentRunFromRedis(USER, 'first-chat', 'one-stream', 0)
+    const other = await streamAgentRunFromRedis(USER, 'second-chat', 'one-stream', 0)
+    const seen = await other!.text()
+
+    expect(await own!.text()).toContain('a reply in the first chat')
+    expect(seen).not.toContain('a reply in the first chat')
+    expect(seen).toContain('stream_unresumable')
+  }, 15_000)
+
+  test('the other readers of the buffer hold to it too', async () => {
+    for (const f of reply) mirrorAgentRunFrame(USER, 'first-chat', 'shared-stream', f)
+    await flush()
+
+    expect(
+      (await readAgentRunFramesAfter(USER, 'first-chat', 'shared-stream', '-', 9))?.length,
+    ).toBe(2)
+    expect(
+      (await readAgentRunFramesAfter(USER, 'second-chat', 'shared-stream', '-', 9))?.map(
+        (entry) => entry.frame,
+      ),
+    ).toEqual(['', ''])
+    expect((await readAgentRunFrames(USER, 'first-chat', 'shared-stream', 9))?.frames.length).toBe(
+      2,
+    )
+    expect((await readAgentRunFrames(USER, 'second-chat', 'shared-stream', 9))?.frames).toEqual([])
+  })
+
+  test('a page of skipped entries still moves the reader on', async () => {
+    for (const f of reply) mirrorAgentRunFrame(USER, 'first-chat', 'paged-stream', f)
+    await flush()
+    mirrorAgentRunFrame(USER, 'second-chat', 'paged-stream', reply[0]!)
+    await flush()
+    const seen: string[] = []
+    let after = '-'
+
+    // Read one entry at a time, resuming from the last one, as the events tool does.
+    for (let page = 0; page < 3; page++) {
+      const entries = (await readAgentRunFramesAfter(
+        USER,
+        'second-chat',
+        'paged-stream',
+        after,
+        1,
+      ))!
+
+      seen.push(...entries.map((entry) => entry.frame).filter(Boolean))
+      after = entries.at(-1)?.id ?? after
+    }
+
+    expect(seen).toEqual([reply[0]!])
+  })
+
+  test('still replays a buffer written without a conversation', async () => {
+    for (const f of reply) await redis.xadd('atlas:agentrun:u1:unlabelled', '*', 'f', f)
+
+    const response = await streamAgentRunFromRedis(USER, SESSION, 'unlabelled', 0)
+
+    expect(await response!.text()).toContain('a reply in the first chat')
   })
 })
 

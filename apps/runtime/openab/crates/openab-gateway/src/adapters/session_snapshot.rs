@@ -211,20 +211,6 @@ impl SessionSnapshots {
             == Some("cancelled")
         {
             ("cancelled", "Stopped".to_string())
-        } else if let Some(reason) = provider
-            .pointer("/gateway/lastOutcome/result/stopReason")
-            .and_then(Value::as_str)
-            .filter(|reason| *reason != "end_turn")
-        {
-            (
-                "stopped",
-                match reason {
-                    "max_tokens" => "Stopped at the output limit".to_string(),
-                    "max_turn_requests" => "Stopped at the turn limit".to_string(),
-                    "refusal" => "The agent declined the request".to_string(),
-                    _ => format!("Stopped: {reason}"),
-                },
-            )
         } else if provider_state == "interrupted"
             || provider_state == "systemError"
             || provider_state == "notLoaded"
@@ -310,6 +296,19 @@ mod tests {
         assert_eq!(phase("running"), "background_tools");
         for over in ["completed", "failed", "cancelled", "stopped"] {
             assert_eq!(phase(over), "idle", "{over}");
+        }
+    }
+    #[test]
+    fn a_turn_the_agent_ended_early_is_not_an_error() {
+        for reason in ["max_tokens", "max_turn_requests", "refusal"] {
+            let phase = |tasks: Value| {
+                let provider = json!({"state":"idle","asyncTasks":tasks,
+                    "gateway":{"lastOutcome":{"result":{"stopReason":reason}}}});
+                SessionSnapshots::default().project("s", provider, false)["phase"].clone()
+            };
+            assert_eq!(phase(json!({})), "idle", "{reason}");
+            let running = json!({"t":{"id":"t","state":"running"}});
+            assert_eq!(phase(running), "background_tools", "{reason}");
         }
     }
     #[test]

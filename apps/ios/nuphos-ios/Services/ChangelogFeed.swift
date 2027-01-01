@@ -10,12 +10,17 @@ nonisolated struct ChangelogEntry: Equatable, Identifiable, Sendable {
     var id: String { slug }
 }
 
-/// The public changelog on nuphos.ai. Its text is English; only the page around an article is translated.
+/// The public changelog on nuphos.ai, in the website's languages; an entry not translated yet stays in English.
 nonisolated enum ChangelogFeed {
-    static let url = URL(string: "https://nuphos.ai/changelog/feed.json")!
+    private static let website = URL(string: "https://nuphos.ai")!
     static let maxBytes = 1 << 20
     /// The website's languages other than English, which has no prefix.
     private static let sitePrefixes: Set<String> = ["zh-TW", "zh-CN", "ja", "ko", "th", "id", "es"]
+
+    /// The feed in `prefix`'s language; without a prefix, in English. `site` is another host in previews.
+    static func feedURL(prefix: String, site: URL = website) -> URL {
+        (prefix.isEmpty ? site : site.appending(path: prefix)).appending(path: "changelog/feed.json")
+    }
 
     /// The same rules as Desktop's changelog-feed.ts: nil for a feed this app can't read; a broken entry is left out.
     static func parse(_ data: Data) -> [ChangelogEntry]? {
@@ -47,8 +52,9 @@ nonisolated enum ChangelogFeed {
     }
 
     /// The page the app opens for a changelog address: without the site's header and footer, and in `prefix`'s
-    /// language when given. Nil for any other address, which belongs in the browser.
-    static func articleURL(_ address: URL, prefix: String? = nil) -> URL? {
+    /// language when given. Not `embedded`, the same page for the browser. Nil for any other address.
+    /// Without `lang`, the site may switch the page to a language it remembers.
+    static func articleURL(_ address: URL, prefix: String? = nil, embedded: Bool = true) -> URL? {
         guard var parts = URLComponents(url: address, resolvingAgainstBaseURL: true),
               parts.scheme?.lowercased() == "https", parts.host?.lowercased() == "nuphos.ai", (parts.port ?? 443) == 443,
               parts.user == nil, parts.password == nil else { return nil }
@@ -58,7 +64,9 @@ nonisolated enum ChangelogFeed {
         guard path.count >= 2, path[0] == "changelog", !path.contains(".."), !path.contains(".") else { return nil }
         if let prefix { language = prefix }
         parts.path = "/" + ((language.isEmpty ? [] : [language]) + path).joined(separator: "/")
-        parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "embed" } + [URLQueryItem(name: "embed", value: "1")]
+        parts.queryItems = (parts.queryItems ?? []).filter { !["embed", "lang"].contains($0.name) }
+            + (embedded ? [URLQueryItem(name: "embed", value: "1")] : [])
+            + [URLQueryItem(name: "lang", value: language.isEmpty ? "en" : language)]
         return parts.url
     }
 

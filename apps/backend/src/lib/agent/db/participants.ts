@@ -86,19 +86,20 @@ export async function clearSpent(agentId: string) {
  * Bring teammates in on someone's behalf, record who did it, and give each an
  * entry kept like an @mention's, which their desktop announces. Each id is a
  * separate conditional write, so only a person who was actually absent gets an
- * "invited" event and an entry — re-inviting a participant, the owner, or
+ * "invited" event and an entry, and is in `added` — re-inviting a participant, the owner, or
  * racing another invite of the same person adds nothing twice.
  */
 export async function inviteConversationParticipants(
   sessionId: string,
   actor: { id: string; name: string },
   userIds: readonly string[],
-): Promise<AgentConversation | null> {
+): Promise<{ conversation: AgentConversation | null; added: string[] }> {
+  const added: string[] = []
+
   for (const id of new Set(userIds)) {
     const at = new Date()
     const entry = { messageId: `invite:${randomUUID()}`, at, by: actor }
-
-    await agentConversations().updateOne(
+    const { modifiedCount } = await agentConversations().updateOne(
       { sessionId, userId: { $ne: id }, participantIds: { $ne: id } },
       {
         $push: {
@@ -113,9 +114,11 @@ export async function inviteConversationParticipants(
         $set: { [`mentions.${id}`]: entry },
       },
     )
+
+    if (modifiedCount > 0) added.push(id)
   }
 
-  return await agentConversations().findOne({ sessionId })
+  return { conversation: await agentConversations().findOne({ sessionId }), added }
 }
 
 export async function setGeneralAccess(

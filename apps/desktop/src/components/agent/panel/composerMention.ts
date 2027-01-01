@@ -7,11 +7,30 @@ import type { TeamMember } from '../../../types'
 
 /** The `@query` being typed right before the caret, or null when there is none.
  *  An `@` only starts a mention at the start of a line or after whitespace, so
- *  an email address being typed never opens the picker. */
+ *  an email address being typed never opens the picker. The query may hold
+ *  spaces, so a full name narrows the menu; it closes once nothing matches. */
 export function mentionQuery(textBeforeCaret: string): string | null {
-  const match = /(?:^|\s)@([^\s@]{0,40})$/.exec(textBeforeCaret)
+  const match = /(?:^|\s)@(?!\s)([^@\n]{0,60})$/.exec(textBeforeCaret)
 
   return match ? match[1] : null
+}
+
+/** Case and the editor's non-breaking spaces do not tell names apart. */
+const fold = (value: string) => value.replace(/\s+/g, ' ').toLowerCase()
+
+/** One word matches anywhere in any value. With a space, only words of a name, from the start of
+ *  one, so a sentence written after a mention does not match by accident. */
+function mentionMatches(
+  query: string,
+  names: readonly (string | null | undefined)[],
+  others: readonly (string | null | undefined)[] = [],
+): boolean {
+  const needle = fold(query)
+
+  if (!needle.includes(' '))
+    return [...names, ...others].some((value) => value && fold(value).includes(needle))
+
+  return names.some((value) => value && ` ${fold(value)}`.includes(` ${needle}`))
 }
 
 /** Current members whose name, username or email contains the query. */
@@ -20,15 +39,10 @@ export function matchMembers(
   query: string,
   limit = 6,
 ): TeamMember[] {
-  const needle = query.toLowerCase()
-
   return members
     .filter(
       (member) =>
-        !member.removedAt &&
-        [member.name, member.username, member.email].some((value) =>
-          value?.toLowerCase().includes(needle),
-        ),
+        !member.removedAt && mentionMatches(query, [member.name], [member.username, member.email]),
     )
     .slice(0, limit)
 }
@@ -49,18 +63,16 @@ export function matchSessions(
   except?: string,
   limit = 5,
 ): MentionSession[] {
-  const needle = query.toLowerCase()
-
   return sessions
     .filter(
       (session) =>
         session.kind !== 'channel' &&
         session.sessionId !== except &&
-        [
-          session.title,
-          session.firstMessage,
-          ...(session.linkedResources ?? []).map((r) => r.title),
-        ].some((value) => value?.toLowerCase().includes(needle)),
+        mentionMatches(
+          query,
+          [session.title || session.firstMessage],
+          [session.firstMessage, ...(session.linkedResources ?? []).map((r) => r.title)],
+        ),
     )
     .slice(0, limit)
 }
@@ -77,9 +89,7 @@ export function matchDevices(
   query: string,
   limit = 3,
 ): AgentCredentialOptions['devices'] {
-  const needle = query.toLowerCase()
-
-  return devices.filter((device) => device.label.toLowerCase().includes(needle)).slice(0, limit)
+  return devices.filter((device) => mentionMatches(query, [device.label])).slice(0, limit)
 }
 
 /** What tells a device apart in the @ menu: nothing when its label is unique,

@@ -7,7 +7,9 @@ import Observation
 @Observable
 final class ChannelSession {
     static let pollInterval: Duration = .seconds(4)
-    private static let tail = 200
+    private static let usualTail = 200
+    /// The most messages the server gives in one read.
+    private static let longestTail = 1_000
 
     let channelId: String
     let teamId: String
@@ -146,6 +148,22 @@ final class ChannelSession {
         }
     }
 
+    /// How many of the newest messages a read asks for: more once a jump went further back.
+    private var tail = ChannelSession.usualTail
+    /// The server holds messages older than the ones read.
+    private var hasEarlier = false
+
+    /// Reads the chat again for a post not among the ones read, then further back. One that is gone
+    /// or cannot be read leaves the chat as it was.
+    func loadBack(to postId: String) async {
+        func found() -> Bool { stored.contains { $0.id == postId } }
+        if !found() { await refresh(force: true) }
+        guard !found(), hasEarlier else { return }
+        tail = Self.longestTail
+        await refresh(force: true)
+        if !found() { tail = Self.usualTail }
+    }
+
     private var readsStarted = 0
     private var lastApplied = 0
 
@@ -166,7 +184,7 @@ final class ChannelSession {
                 changed = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: 1).channelRevision != revision
             }
             if changed {
-                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: tail)
                 // A post this device sent replaces its sending row with its files read, so they
                 // never drop out and come back; the rest show first and read theirs after.
                 await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
@@ -194,6 +212,7 @@ final class ChannelSession {
         stored = detail.messages.compactMap(ChannelPost.init)
         sending = ChannelPost.stillSending(stored: stored, sending: sending)
         sendingUploads = sendingUploads.filter { id, _ in sending.contains { $0.id == id } }
+        hasEarlier = (detail.messagesFirstIndex ?? 0) > 0
         events = detail.timelineEvents
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
@@ -273,21 +292,15 @@ final class ChannelSession {
         entitiesRead = .now
         for start in stride(from: 0, to: refs.count, by: 50) {
             let batch = Array(refs[start..<min(start + 50, refs.count)])
-            let body = JSONValue.object(["refs": .array(batch.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
-            guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
-                                                                     token: token, method: "POST", body: body) else {
+            guard let read = await questions.resolve(batch) else {
                 // A failed read keeps what was read before; one never read shows as unavailable, as on the
                 // desktop, until the read 30 s on.
                 if !Task.isCancelled { for ref in batch where entities[ref] == nil { entities[ref] = .unavailable(ref) } }
                 continue
             }
-            let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
-            // One the answer leaves out is one the viewer cannot see.
-            for ref in batch { entities[ref] = found[ref] ?? .unavailable(ref) }
+            entities.merge(read) { $1 }
         }
     }
-
-    private struct Resolved: Decodable { let refs: [ResolvedEntity] }
 
     /// A file posted here, with fresh links, for anyone who can read the chat.
     func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {

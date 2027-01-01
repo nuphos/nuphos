@@ -4,15 +4,16 @@
 import { randomUUID } from 'node:crypto'
 
 import { AppError } from '@/lib/errors'
-import { sealedFor } from '@/lib/identity/encryption'
+import { cutUnsealed, sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { DECISION_SENDER, tellAbout } from './decision-about'
-import { assertSealedWords, ownWords } from './decision-answer-sealed'
-import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
+import { assertSealedWords, offered, ownWords } from './decision-answer-sealed'
+import { answerChat, answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
-import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
+import { ownBody } from './tools-skilled/decision-tools'
+import { COMPUTER_OPTIONS } from './tools-skilled/server-options'
 
 import type { AgentConversation } from './db'
 import type { InputRequest } from './db/pending-decision'
@@ -86,7 +87,7 @@ export function answerNotice(
   who: Answerer,
   asker?: Asker,
 ): string {
-  const body = ownBody(request.body, request.questions)?.slice(0, BODY_EXCERPT)
+  const body = cutUnsealed(ownBody(request.body, request.questions) ?? '', BODY_EXCERPT)
   const askedBy = asker?.title
     ? `${asker.sessionId} (${JSON.stringify(asker.title)})`
     : asker?.sessionId
@@ -159,7 +160,14 @@ export async function answerDecision(args: {
       ? asked.questions.map((q) => q.options ?? [])
       : [asked.options ?? []],
   })
-  if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
+  // The asker already has the answer and this is a copy for the chat, so failing it fails nothing.
+  try {
+    const chat = asked.channelId ?? (await answerChat(conversation))
+
+    if (chat) await recordInChannel(chat, conversation, asked, answer, actor)
+  } catch (error) {
+    logError('agent.decision.answer_record_failed', error, { session_id: conversation.sessionId })
+  }
   await tellAbout(conversation, asked, actor, teamId, (asker) =>
     answerNotice(asked, answer, who, asker),
   )
@@ -268,5 +276,5 @@ function credentialChoice(request: InputRequest, answer: DecisionAnswer): boolea
 
   if (answer.text !== undefined) return picked.length === 0 && answer.text.trim() !== ''
 
-  return picked.length > 0 && picked.every((choice) => request.options?.includes(choice))
+  return picked.length > 0 && picked.every((choice) => offered(request.options, choice))
 }

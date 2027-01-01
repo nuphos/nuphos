@@ -11,7 +11,7 @@ import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
-import { requeueTurnQueue } from '@/lib/agent/session-released'
+import { requeueAsk } from '@/lib/agent/requeue-report'
 import { resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
@@ -50,7 +50,7 @@ async function maySendTo(
 
 /** The caller, or their Bot when they signed in with its agent token. */
 const attribute = (ctx: McpCallContext) =>
-  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal)
+  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal, 'mcp')
 
 /**
  * An answer to an open question is not a message: the question is resolved and
@@ -64,13 +64,13 @@ async function answerQuestion(
   ctx: McpCallContext,
 ): Promise<ToolResult> {
   try {
-    const { sender } = await attribute(ctx)
+    const sent = await attribute(ctx)
 
     await answerWithSameScreen({
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
+      actor: { id: ctx.userId, displayName: sent.sender.displayName, sent },
       byAgent: !ctx.principal.person,
       teamId,
     })
@@ -255,9 +255,7 @@ export async function nuphosAsk(
       // The runtime takes no message yet, as while it loads the session: like any queued
       // turn, the messages wait at the head of the session's queue, which sends them again.
       if (!existing || !resentAfter(error, { clientResendsRefusal: true })) throw error
-      const [first, ...rest] = [...claim.carried, own]
-
-      await requeueTurnQueue(ownerUserId, sessionId, rest, first)
+      await requeueAsk(ownerUserId, teamId, sessionId, claim.carried, own)
 
       return false
     } finally {

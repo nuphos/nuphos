@@ -91,7 +91,9 @@ export const TOOL_APPROVAL: Readonly<Record<string, ToolApproval>> = {
   meeting_leave: MEETINGS,
 
   save_memory: { none: "Saves for its person, or for the team if that person's role allows it." },
-  create_bot: { none: 'Makes a Bot for its person, with no more access than this conversation.' },
+  create_bot: {
+    none: 'Makes a Bot for its person, with no more access than this conversation, on an agent create_thread could use.',
+  },
   skill_create: SKILLS,
   skill_upsert: SKILLS,
   skill_delete: SKILLS,

@@ -7,13 +7,8 @@ import { test } from 'node:test'
 
 import { prepareIsolatedAgentHome } from './agent-home.ts'
 import { antigravitySettings, applyAntigravityProvider } from './custom-provider-antigravity.ts'
-import {
-  checkCustomProvider,
-  customProviderLaunch,
-  parseCustomProvider,
-  providerAccount,
-  saveCustomProvider,
-} from './custom-provider.ts'
+import { checkCustomProvider, saveCustomProvider } from './custom-provider-save.ts'
+import { customProviderLaunch, parseCustomProvider, providerAccount } from './custom-provider.ts'
 
 import type { KeyStore } from './custom-provider.ts'
 import type { AddressInfo } from 'node:net'

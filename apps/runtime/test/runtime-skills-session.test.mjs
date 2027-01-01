@@ -269,7 +269,7 @@ test('both adapters re-sync skills before a prompt', () => {
 
     assert.match(
       patched,
-      /async prompt\(params(, signal)?\) \{\n\s+await globalThis\.nuphosRefreshSkills\?\.\(this, params\);/u,
+      /async prompt\(params(, signal)?\) \{\n\s+if \(!params\.nuphosSteer\) await globalThis\.nuphosRefreshSkills\?\.\(this, params\);/u,
     )
   }
   assert.throws(
@@ -660,4 +660,106 @@ class Agent {
       'https://resume',
     ])
   })
+})
+
+test('after a failed refresh one prompt goes ahead on the synced skills, and the next waits', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nuphos-workspace-'))
+  // Answers after the given seconds, installing the named skill for the named member.
+  const body = [
+    'read -r seconds skill < "$NUPHOS_TEST_ANSWER"',
+    'sleep "$seconds"',
+    'if [ -n "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" ]; then',
+    '  dir="$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR/.claude/skills"',
+    '  rm -rf "$dir"; mkdir -p "$dir/$skill"',
+    'fi',
+  ].join('\n')
+
+  try {
+    await withFakeScript(body, async ({ script, directory }) => {
+      const answerFile = join(directory, 'answer')
+      const answer = (seconds, skill) => writeFile(answerFile, `${seconds} ${skill}\n`)
+      const credential = (member) =>
+        writeFile(join(directory, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
+      const personal = join(directory, 'personal-skills/.claude/skills')
+      const open = () =>
+        nuphosSyncRuntimeSkills(structuredClone(bundleSession), {
+          script,
+          sessionHome: directory,
+          credentialsDir: directory,
+          timeoutMs: 20_000,
+          env: { NUPHOS_RUNTIME_WORKSPACE: workspace, NUPHOS_TEST_ANSWER: answerFile },
+        })
+      const seconds = async (run) => {
+        const started = Date.now()
+
+        await run()
+
+        return Math.round((Date.now() - started) / 1_000)
+      }
+      const prompt = () => globalThis.nuphosRefreshSkills()
+
+      await credential('alice')
+      await answer(0, 'deploy')
+      await open()
+      await answer(60, 'deploy')
+      assert.equal(await seconds(prompt), 5)
+      assert.equal(await seconds(prompt), 0)
+      assert.equal(await seconds(prompt), 5)
+
+      // Removed while the last refresh failed: one more turn has it, the next one does not.
+      await answer(3, 'review')
+      assert.equal(await seconds(prompt), 0)
+      assert.deepEqual(await readdir(personal), ['deploy'])
+      assert.equal(await seconds(prompt), 3)
+      assert.deepEqual(await readdir(personal), ['review'])
+
+      // Another member waits, and never starts on the previous member's skills.
+      await answer(60, 'review')
+      assert.equal(await seconds(prompt), 5)
+      await credential('bob')
+      assert.equal(await seconds(prompt), 5)
+      assert.deepEqual(await readdir(personal), [])
+
+      // A sync left behind a turn never writes over what a newer open installed.
+      await credential('alice')
+      await answer(3, 'older')
+      assert.equal(await seconds(prompt), 0)
+      await answer(0, 'newer')
+      await credential('bob')
+      await open()
+      await new Promise((resolve) => setTimeout(resolve, 3_500))
+      assert.deepEqual(await readdir(personal), ['newer'])
+      assert.equal(
+        await readFile(join(directory, 'personal-skills/.claude/.skills-holder'), 'utf8'),
+        'bob',
+      )
+
+      // Two syncs both waited for: the older one answers late and the newer one not at all.
+      await credential('alice')
+      await answer(1, 'late')
+      const older = prompt()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await credential('bob')
+      await answer(60, 'none')
+      await Promise.all([older, prompt()])
+      assert.deepEqual(await readdir(personal), [])
+
+      // The older one answers late and the newer one right away: the newer one still wins.
+      await answer(0, 'own')
+      await prompt()
+      await answer(1, 'slow')
+      const slow = prompt()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await answer(0, 'fast')
+      await Promise.all([slow, prompt()])
+      assert.deepEqual(await readdir(personal), ['fast'])
+
+      // Overlapping prompts on storage that does not answer wait once, not one after another.
+      await answer(60, 'none')
+      assert.equal(await seconds(() => Promise.all([prompt(), prompt(), prompt(), prompt()])), 5)
+      delete globalThis.nuphosRefreshSkills
+    })
+  } finally {
+    await rm(workspace, { recursive: true, force: true })
+  }
 })

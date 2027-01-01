@@ -50,8 +50,9 @@ Play app signing and CI upload keys remain separate from this development key.
 
 The app follows the system language, using the eight languages Desktop ships
 (`zh-rTW`, `zh-rCN`, `ja`, `ko`, `th`, `in` for Indonesian, `es`, `fr`) with English as
-the fallback. Android 13 and later list them in the app's language setting; there
-is no in-app picker.
+the fallback. Android 13 and later list them in the app's language setting.
+People can also pick one on the welcome screen or in Account → Language; both set
+that same setting.
 
 Put user-facing text in `res/values/strings_<area>.xml` and read it with
 `stringResource` in Compose. Code outside Compose, such as a store's error
@@ -191,6 +192,11 @@ recreation, checks current-account membership and conversation access, then
 switches to the authorized workspace. It never submits a message or approves a
 computer permission from a link. Invalid links are ignored. Inaccessible destinations show
 a generic unavailable/access-denied state without displaying another account's data.
+
+A Board link, `https://nuphos.ai/teams/{teamId}/boards/{boardId}`, opens that Board
+when it is tapped in a chat or handed over by the website as `nuphos://open`. Its
+query and fragment are ignored. The app does not claim Board addresses from other
+apps.
 
 The website verification endpoint is maintained by `zeabur/nuphos-landingpage`.
 Its approved certificate list must match the actual installed APK signer; the

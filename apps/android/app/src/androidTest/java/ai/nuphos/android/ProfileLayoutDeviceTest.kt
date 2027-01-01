@@ -49,6 +49,7 @@ class ProfileLayoutDeviceTest {
                         ) else ProfileContent(
                             onDevices = { calls += "devices" }, onTwoFactor = { calls += "twoFactor" },
                             onAppearance = { calls += "appearance" }, onVoice = { calls += "voice" },
+                            language = "English", onLanguage = { calls += "language" },
                             onDataSharing = { calls += "data-sharing" }, onAccount = { calls += "account" },
                             user = ai.nuphos.android.model.NuphosUser(id = "u", email = "synthetic@example.invalid", name = "Synthetic Person"),
                         )
@@ -68,12 +69,12 @@ class ProfileLayoutDeviceTest {
         assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().positionInRoot.y })
         assertTrue(compose.onNodeWithTag("account-card").fetchSemanticsNode().positionInRoot.y <
             compose.onNodeWithTag("profile-group-Preferences").fetchSemanticsNode().positionInRoot.y)
-        for ((labelText, call) in listOf("Synthetic Person" to "account", "Appearance" to "appearance", "Voice input" to "voice",
+        for ((labelText, call) in listOf("Synthetic Person" to "account", "Appearance" to "appearance", "Language" to "language", "Voice input" to "voice",
             "Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "Data sharing" to "data-sharing")) {
             compose.onNodeWithText(labelText).performScrollTo().assertIsDisplayed().performClick()
             assertTrue(calls.contains(call))
         }
-        assertEquals(listOf("account", "appearance", "voice", "devices", "twoFactor", "data-sharing"), calls)
+        assertEquals(listOf("account", "appearance", "language", "voice", "devices", "twoFactor", "data-sharing"), calls)
         capture("profile-bottom")
     }
     @Test fun dataSharingPageHoldsUsageSwitchPolicyAndWithdraw() {

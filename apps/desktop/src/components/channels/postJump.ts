@@ -68,10 +68,8 @@ export function useOpenAtPost(
 
     if (!ready || jump?.postId !== postId) return
     jumps.delete(channelId)
-    // At once: a glide has not left the bottom yet when the posts just drawn change the chat's
-    // size, and a chat still at its bottom is kept there (useStickToBottom).
     requestAnimationFrame(() => {
-      jumpTo(jump.postId, 'instant')
+      jumpTo(jump.postId)
       if (!behind.has(channelId)) return
       behind.set(channelId, 'reading')
       notify()

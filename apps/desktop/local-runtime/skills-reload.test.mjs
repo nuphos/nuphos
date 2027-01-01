@@ -204,7 +204,7 @@ test('the Claude adapter re-syncs the skills after every turn, as well as before
     '    const isolated = nuphosSessionHomeEnv(sessionEnv, runtimeEnv)',
     '    ...nuphosSessionHomeEnv(userProvidedOptions?.env),',
     '    async prompt(params) {',
-    '        await globalThis.nuphosRefreshSkills?.(this, params);',
+    '        if (!params.nuphosSteer) await globalThis.nuphosRefreshSkills?.(this, params);',
     '        return run(params)',
     '    }',
   ].join('\n')
@@ -222,6 +222,22 @@ test('the Claude adapter re-syncs the skills after every turn, as well as before
   )
   assert.match(
     patched,
-    /async nuphos_promptTurn\(params\) \{\n\s+await globalThis\.nuphosRefreshSkills\?\.\(this, params\);\n\s+return run\(params\)/u,
+    /async nuphos_promptTurn\(params\) \{\n\s+if \(!params\.nuphosSteer\) await globalThis\.nuphosRefreshSkills\?\.\(this, params\);\n\s+return run\(params\)/u,
   )
+})
+
+test('a session opens while an after-turn reload is still unanswered', async (t) => {
+  const session = await openSession(t, [file('deploy/SKILL.md', '# Deploy')])
+  let asked
+  const reloading = new Promise((resolve) => (asked = resolve))
+
+  session.agent.sessions.s1.query.reloadPlugins = () => {
+    asked()
+
+    return new Promise(() => {})
+  }
+  session.publish([file('report/SKILL.md', '# Report')])
+  void session.refresh(true)
+  await reloading
+  await openSession(t, [file('deploy/SKILL.md', '# Deploy')])
 })

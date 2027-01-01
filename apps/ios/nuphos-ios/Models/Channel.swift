@@ -84,6 +84,14 @@ struct ChannelReply: Equatable, Sendable {
     let text: String
 }
 
+/// The card a recorded answer answered, as the server reads it for the chat's owner: its bubble
+/// stays where it was asked after the card is gone.
+struct AskedCard: Equatable, Sendable {
+    let requestId: String
+    let question: String
+    let at: Date
+}
+
 /// One post in a chat, read from the stored message as the desktop's
 /// `ChannelMessage` reads it: who sent it, its words, and its files.
 struct ChannelPost: Equatable, Identifiable, Sendable {
@@ -101,19 +109,25 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
     let downloads: [String]
     let sentAt: Date?
     /// The post this one replies to.
-    let replyTo: ChannelReply?
+    private(set) var replyTo: ChannelReply?
     /// Shown at once, before the chat returns it.
     var sending = false
+    /// An answer given here that the chat has not returned: nothing to reply or react to yet.
+    var unstored = false
+    var stored: Bool { !sending && !unstored }
     /// The record an answer to an agent's question leaves here: a line from Nuphos, not a post.
     var isRecord = false
     /// The question card this post answers, when its answer was given in the Inbox (#3548).
     var inboxRequest: String?
     /// The question card this post answers, when its answer was given in the chat.
     var chatRequest: String?
+    var askedCard: AskedCard?
     /// The emoji people and agents reacted with, under the post.
     var reactions: [MessageReaction] = []
     /// The Nuphos objects it names, shown under it as live cards (#6602).
     var refs: [EntityRef] = []
+    /// The artifacts an agent passed to the post, each shown under it as a card that opens (#9029).
+    var artifacts: [ToolCard] = []
 
     init(id: String, senderId: String, isAgent: Bool, name: String, avatar: URL? = nil, runtime: String? = nil,
          text: String, uploads: [TransferUpload] = [], downloads: [String] = [], sentAt: Date?,
@@ -155,7 +169,12 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
             guard case .other(let json) = part else { return nil }
             return EntityRef(part: json)
         }
-        guard !text.isEmpty || !uploads.isEmpty || !downloads.isEmpty || !refs.isEmpty else { return nil }
+        // Only an agent's post carries artifacts, as on the desktop.
+        let artifacts = type == "agent" ? message.parts.compactMap { part -> ToolCard? in
+            guard case .tool(let tool) = part, tool.toolName == "render_artifact" else { return nil }
+            return ToolCard(tool)
+        } : []
+        guard !text.isEmpty || !uploads.isEmpty || !downloads.isEmpty || !refs.isEmpty || !artifacts.isEmpty else { return nil }
         let sentAt = metadata?["sentAt"]?.stringValue.flatMap(NuphosAPI.parseDate) ?? message.createdAt
         let reply = metadata?["replyTo"]
         let replyTo = reply?["authorName"]?.stringValue.flatMap { name in
@@ -169,8 +188,19 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
         let inInbox = metadata?["answeredIn"]?.stringValue == "inbox"
         inboxRequest = inInbox ? request : nil
         chatRequest = inInbox || replyTo == nil ? nil : request
+        // The question is no post here: its quote goes to the question's bubble, by request.
+        if let chatRequest, let replyTo, replyTo.id == nil {
+            self.replyTo = ChannelReply(id: chatRequest, authorName: replyTo.authorName, text: replyTo.text)
+        }
+        let card = metadata?["askedCard"]
+        if let request, let replyTo, replyTo.id == nil, let question = card?["question"]?.stringValue,
+           let at = card?["at"]?.stringValue.flatMap(NuphosAPI.parseDate) {
+            askedCard = AskedCard(requestId: request, question: question, at: at)
+            self.replyTo = ChannelReply(id: request, authorName: replyTo.authorName, text: replyTo.text)
+        }
         reactions = message.reactions
         self.refs = refs
+        self.artifacts = artifacts
     }
 
     /// The senders of the records Nuphos leaves in a chat: an answer to a
@@ -198,12 +228,14 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
-    /// The viewer's own answer to a question card, on one line that opens to what was asked.
+    /// A question's saved secret, on one line.
     case submitted(SubmittedAnswer)
     /// Agents in a turn right now, or a 1:1 Bot's compact fallback working line.
     case typing([ChannelAgent], fallback: Bool = false)
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
     case question(BotQuestion)
+    /// The bubble an answered question leaves where it was asked.
+    case answeredQuestion(String)
     /// In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it.
     case card(ToolCard)
     /// Quiet indicator while live voice call messages stay deferred until the call ends.
@@ -220,9 +252,9 @@ extension ChannelPost {
     /// Posts, the loop guard's lines and the typing bubble, as rows. `submitted`, answers given here
     /// that the chat has not returned yet, stand in for their posts.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
-                      typing: [ChannelAgent], questions: [BotQuestion] = [],
+                      typing: [ChannelAgent], questions: [BotQuestion] = [], answered: [BotQuestion] = [],
                       cards: [(at: Date, card: ToolCard)] = [],
-                      submitted: [SubmittedAnswer] = [],
+                      submitted: [SubmittedAnswer] = [], viewerId: String? = nil,
                       fallback: ChannelAgent? = nil) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?
@@ -245,17 +277,34 @@ extension ChannelPost {
         }
         let recorded = Set(posts.compactMap { $0.chatRequest ?? $0.inboxRequest })
         for answer in submitted where !recorded.contains(answer.id) {
-            rows.append((at: answer.at ?? .distantPast, id: "submitted.\(answer.id)", item: ChannelItem.submitted(answer)))
+            let at = answer.at ?? .distantPast
+            if answer.note != nil { rows.append((at: at, id: "submitted.\(answer.id)", item: ChannelItem.submitted(answer))) }
+            for (index, reply) in answer.replies(by: viewerId ?? "").enumerated() {
+                rows.append((at: at, id: "post.\(reply.id)", item: ChannelItem.post(reply, first: index == 0)))
+            }
         }
         for event in events where event.kind == "agents_paused" {
             rows.append((at: event.at, id: "paused.\(event.at.timeIntervalSince1970)", item: ChannelItem.paused(event.text)))
         }
         // A question sits where it was asked, as on the desktop.
-        for question in questions {
+        // Once answered, one bubble a card: from the answer given here until the chat's records say it.
+        var resolved: [String: (at: Date, question: String)] = [:]
+        for question in answered {
+            resolved[question.request.id] = (question.request.askedAt.flatMap(NuphosAPI.parseDate) ?? .distantPast,
+                                             question.request.question)
+        }
+        for card in posts.compactMap(\.askedCard) { resolved[card.requestId] = (card.at, card.question) }
+        for question in questions where resolved[question.request.id] == nil {
             let at = question.request.askedAt.flatMap(NuphosAPI.parseDate) ?? .distantPast
             rows.append((at: at, id: "question.\(question.id)", item: ChannelItem.question(question)))
         }
-        for (at, card) in cards { rows.append((at: at, id: "card.\(card.id)", item: ChannelItem.card(card))) }
+        for (request, card) in resolved.sorted(by: { $0.key < $1.key }) {
+            let title = AgentConversation.DecisionQuestion(question: card.question).asked.title
+            rows.append((at: card.at, id: "resolved.\(request)", item: ChannelItem.answeredQuestion(title)))
+        }
+        // A post that carries a call shows it once, under its own words.
+        let carried = Set(posts.flatMap { $0.artifacts.map(\.id) })
+        for (at, card) in cards where !carried.contains(card.id) { rows.append((at: at, id: "card.\(card.id)", item: ChannelItem.card(card))) }
         // Stable: posts keep their order where their times tie.
         var sorted: [(id: String, item: ChannelItem)] = rows.enumerated().sorted { a, b in
             a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at

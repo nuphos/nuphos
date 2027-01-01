@@ -23,6 +23,34 @@ The sidebar shows this in three tabs: **Bots**, **Tasks** and **Inbox**. The
   <img className="hidden dark:block" src="/images/shots/sidebar-overview-dark.avif" alt="The Nuphos desktop sidebar showing the Bots list, bottom Bots, Tasks, and Inbox tabs, and the Connectors button" />
 </Frame>
 
+## Bot, Task and Project
+
+- A **Bot** is *who* you work with. Give it an ongoing responsibility, such as
+  watching alerts or keeping release notes, and come back to the same chat.
+- A **Task** is *one job*, with its own chat. You can start one yourself without
+  a Bot, and a Bot can start Tasks to split up a larger job.
+- A **Project** is *a folder* on your computer that groups Tasks in the desktop
+  app. It is optional, and it is not where Bots live.
+
+If you're not sure where to begin, start a Task. Create a Bot when you find
+yourself handing over the same kind of work again and again.
+
+### Coming from Codex or Claude Code
+
+| What you're used to | In Nuphos |
+| --- | --- |
+| Starting a new session or thread for a job | **New task** |
+| The folder you work in | A **Project** |
+| `CLAUDE.md` or `AGENTS.md` rules you want every time | [Instructions](/agent/instructions) |
+| Your skills | [Skills](/agent/skills) |
+| Waiting at the screen to answer the agent | The **Inbox** |
+| No direct match | A **Bot**, which keeps the same role over many jobs |
+
+Codex and Claude Code still do the work: in Nuphos they are
+[runtimes](#runtime) that you pick. To bring your computer's skill folders and
+`~/.claude/CLAUDE.md` with you, see
+[Sync my setup](/agent/instructions#sync-my-setup).
+
 ## Glossary
 
 ### Team
@@ -49,6 +77,16 @@ test" or "summarize yesterday's alerts". Start one with **New task** on the
 own messages, tool calls and results, and teammates you share it with can
 follow and steer it.
 
+### Project
+
+A **Project** is a folder on your computer that keeps related Tasks together on
+the **Tasks** tab of the desktop app. Click the folder button next to **Tasks**,
+then **Choose folder**. To start a Task in it, click the **+** on the project's
+row. A new Task uses that folder when it runs on this computer. Your list of
+Projects is saved on this computer; it is not a shared team space. A folder
+that already has Tasks also shows up on your other computers, without the **+**
+until you add the folder there.
+
 ### Group Chat
 
 A **Group Chat** is a chat with teammates and Bots together. Everyone in it
@@ -60,8 +98,9 @@ the Group Chats that Bot is in.
 
 Your **Inbox** collects everything that needs you: a question from a Bot, a
 choice to make, or an approval before a risky change (not in Full Access). Open the **Inbox** tab in
-the sidebar to answer. If you turn on notifications, Nuphos also tells you
-when something new arrives.
+the sidebar to answer. Messages where a teammate mentions you show up there
+too. If you turn on notifications, Nuphos also tells you when something new
+arrives. See [Inbox](/use/inbox).
 
 ### Computer
 
@@ -93,6 +132,24 @@ and manage items inside connected tools such as uptime monitors. Some tools also
 only to you and lets your Bots and Tasks act as you: GitHub, Linear, Google and
 Microsoft 365. Open **Connectors** at the bottom of the sidebar to add one. See
 [Connectors overview](/connectors/overview).
+
+## Stats, Boards, Architecture and Designs
+
+These pages hold things that last beyond one chat. You don't need any of them to
+get started.
+
+| Page | Use it when you want to | How to open it on desktop |
+| --- | --- | --- |
+| **Stats** | See how much of your subscriptions you've used, and follow charts and numbers that a Bot builds from your connected accounts (**Custom boards**) | The chart button at the top of the sidebar |
+| **Boards** | Keep a page your team fills in together, such as a checklist or tracker | The **Boards** button at the top of the sidebar |
+| **Architecture** | Draw how your systems connect | Press **⌘K** (**Ctrl+K** on Windows and Linux) and search for **Architecture** |
+| **Designs** | Lay out a product's screens and the flow between them before building | Press **⌘K** (**Ctrl+K**) and search for **Designs** |
+
+On a phone, **Boards** is in the bottom tab bar.
+
+In **Architecture** and **Designs**, Admins and Editors can start from a blank
+page, or ask Nuphos to make the first draft. Viewers cannot create new ones. See
+[Boards](/use/boards) for more about Boards.
 
 ## Who can see and use what
 

@@ -41,6 +41,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
     [
+      'Internal error: turn failed: DeepSeek Messages transport failed',
+      'Couldn’t reach the model provider',
+    ],
+    [
       '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery failed',
       'Codex couldn’t check the ChatGPT account',
     ],
@@ -107,13 +111,16 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     [
       '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses',
-      'The API key or sign-in was rejected',
+      'Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.',
     ],
-    ['Authentication required', 'The API key or sign-in was rejected'],
+    [
+      'Authentication required',
+      'Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.',
+    ],
     // DeepSeek Harness with no API key for the provider route it was set to use.
     [
       '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
-      'The API key or sign-in was rejected',
+      'Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.',
     ],
     // Claude Code signed in with a Claude subscription it can no longer use.
     [

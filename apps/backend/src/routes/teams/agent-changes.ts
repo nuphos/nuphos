@@ -23,6 +23,7 @@ export const teamAgentChanges: Handler<{
   const body = conversationChangesBody({
     teamId,
     viewerId: userId,
+    viewerRole: c.get('teamRole'),
     ...(agent ? {} : { subscribe: onConversationChange }),
     subscribeBoards: onBoardChange,
     subscribeBoardFolders: onBoardFolderChange,

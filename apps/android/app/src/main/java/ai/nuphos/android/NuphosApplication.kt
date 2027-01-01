@@ -15,12 +15,16 @@ class NuphosApplication : Application() {
         private set
     val incomingShareScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
 
-    val whatsNew by lazy { ai.nuphos.android.session.WhatsNew(getSharedPreferences("nuphos.whats-new", MODE_PRIVATE)) }
+    val whatsNew by lazy {
+        ai.nuphos.android.session.WhatsNew(getSharedPreferences("nuphos.whats-new", MODE_PRIVATE),
+            sitePrefix = { ai.nuphos.android.data.ChangelogFeed.sitePrefix(resources.configuration.locales) })
+    }
 
     /** The system's assist gesture, answered by the signed-in home screen. */
     val assistRequests = ai.nuphos.android.session.AssistRequests()
 
     val conversationLinks = ai.nuphos.android.session.PendingConversationLink()
+    val computersLink = kotlinx.coroutines.flow.MutableStateFlow<ai.nuphos.android.session.ComputersLink?>(null)
     lateinit var localNotifications: ai.nuphos.android.notifications.LocalNotifications
         private set
     lateinit var tokenStore: TokenStore
@@ -110,6 +114,9 @@ class NuphosApplication : Application() {
             // The phone's own runtime never keeps serving the previous account (#6328).
             ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
+            // A link waiting to open belongs to the account that received it.
+            // Signing in starts an identity too; a link waiting for that sign-in is kept.
+            if (authSession.user != null) computersLink.value = null
             // An unfinished Archive Bot is the account's own business.
             ai.nuphos.android.session.BotArchiveIssues.clearAll()
             incomingShares.identityReset()

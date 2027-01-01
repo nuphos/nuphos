@@ -31,15 +31,16 @@ test('e2e in full mode has a group of its own', () => {
   )
 })
 
-// Nightly and the run before each release cover every shard; main does not run e2e again.
-test('a push to main does not run e2e', () => {
+// Nightly and the run before each release cover every shard. A push to a pull request does not run
+// e2e; the merge queue checks that the approval's run passed instead (e2e-merge-gate.test.mjs).
+test('of the events, only an approval runs the e2e a change reaches', () => {
   const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
 
   assert.match(
     condition,
-    /\(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\) && needs\.changes\.outputs\.e2e == 'true'/u,
+    /github\.event_name == 'pull_request_review' && needs\.changes\.outputs\.e2e == 'true'/u,
   )
-  assert.doesNotMatch(condition, /'push'/u)
+  assert.doesNotMatch(condition, /'push'|'merge_group'|'pull_request'/u)
 })
 
 // main's run saves the ESLint caches, so a merge that lands right after must not cancel it.
@@ -60,55 +61,37 @@ test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
   )
 })
 
-// The merge queue runs the shards a group reaches in groups of its own, not in a pull request lane.
-test('e2e in the merge queue has a group of its own', () => {
-  assert.match(
-    group,
-    /github\.event_name == 'merge_group' && format\('queue-\{0\}', github\.run_id\)/u,
-  )
-})
-
-// On a pull request e2e only advises; a merge group must pass the shards it reaches (#5695).
-test('ok needs e2e in a merge group but not on a pull request', () => {
+// An approved pull request that reaches e2e must run it and pass. The merge queue skips e2e and
+// must pass the e2e and iOS UI gates, which only run there.
+test('ok needs e2e and the merge queue gates wherever they run', () => {
   const ok = job('ok')
-  const value = (name) =>
-    ok.match(new RegExp(`^ {10}${name}: >-\\n((?: {12}.+\\n)+)`, 'mu'))?.[1] ??
-    ok.match(new RegExp(`^ {10}${name}: '(.+)'$`, 'mu'))?.[1]
-  const script = ok.match(/bad="\$\(jq -r ([\s\S]+?) <<< "\$NEEDS"\)"/u)?.[1]
+  const required = ok.match(/^ {10}REQUIRED: >-\n((?: {12}.+\n)+)/mu)?.[1].replace(/\s+/gu, ' ')
+  const filter = ok.match(/bad="\$\(jq -r [\s\S]+?'\n([\s\S]+?)' <<< "\$NEEDS"\)"/u)?.[1]
 
-  assert.ok(script, 'the jq in ok has moved')
+  assert.ok(required && filter, 'the check in ok has moved')
   assert.match(
     ok,
-    /^ {10}QUEUE: \$\{\{ github\.event_name == 'merge_group' && 'true' \|\| 'false' \}\}$/mu,
+    /^ {10}E2E: \$\{\{ github\.event_name == 'pull_request_review' && needs\.changes\.outputs\.e2e == 'true' \}\}$/mu,
   )
-  assert.deepEqual(JSON.parse(value('QUEUE_REQUIRED')), ['e2e', 'ios-ui-gate'])
-  assert.ok(!JSON.parse(value('REQUIRED')).includes('e2e'))
-  assert.ok(!JSON.parse(value('REQUIRED')).includes('ios-ui-gate'))
 
-  const filter = script.match(/'\n([\s\S]+)'$/u)[1]
-  const bad = (queue, e2e) => {
-    const args = {
-      full: 'false',
-      required: value('REQUIRED').replace(/\s+/gu, ' '),
-      queue: String(queue),
-      queued: value('QUEUE_REQUIRED'),
-    }
-    const needs = {
-      format: { result: 'success' },
-      e2e: { result: e2e },
-      'ios-ui-gate': { result: 'success' },
-    }
+  const bad = (e2e, name, result) => {
+    const args = { full: 'false', required, e2e: String(e2e) }
 
     return execFileSync(
       'jq',
       ['-r', ...Object.entries(args).flatMap((arg) => ['--argjson', ...arg]), filter],
-      { encoding: 'utf8', input: JSON.stringify(needs) },
+      { encoding: 'utf8', input: JSON.stringify({ [name]: { result } }) },
     ).trim()
   }
 
-  for (const result of ['failure', 'cancelled']) {
-    assert.equal(bad(false, result), '', `a pull request fails ok on e2e ${result}`)
-    assert.equal(bad(true, result), `e2e: ${result}`)
+  for (const name of ['e2e', 'e2e-gate', 'ios-ui-gate']) {
+    for (const result of ['failure', 'cancelled']) {
+      assert.equal(bad(false, name, result), `${name}: ${result}`)
+    }
+    for (const result of ['success', 'skipped']) assert.equal(bad(false, name, result), '')
   }
-  for (const result of ['success', 'skipped']) assert.equal(bad(true, result), '')
+
+  assert.equal(bad(true, 'e2e', 'skipped'), 'e2e: skipped')
+  assert.equal(bad(true, 'e2e', 'success'), '')
+  assert.equal(bad(true, 'ios-ui-gate', 'skipped'), '')
 })

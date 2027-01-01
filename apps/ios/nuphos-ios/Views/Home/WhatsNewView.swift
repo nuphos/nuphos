@@ -78,9 +78,9 @@ struct WhatsNewView: View {
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + halfCapital }
                 .accessibilityElement().accessibilityLabel(String(localized: "whats-new.new-post", defaultValue: "New post")).accessibilityHidden(!isNew)
             VStack(alignment: .leading, spacing: 3) {
-                Text(english(entry.title)).font(.body.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(lines)
+                Text(spoken(entry.title)).font(.body.weight(.semibold)).foregroundStyle(Theme.heading).lineLimit(lines)
                 if !entry.summary.isEmpty {
-                    Text(english(entry.summary)).font(.subheadline).foregroundStyle(Theme.body).lineLimit(lines)
+                    Text(spoken(entry.summary)).font(.subheadline).foregroundStyle(Theme.body).lineLimit(lines)
                 }
                 Text(entry.date, format: Self.day).font(.footnote).foregroundStyle(Theme.muted).padding(.top, 2)
             }
@@ -94,18 +94,19 @@ struct WhatsNewView: View {
         Date.FormatStyle(date: .abbreviated, time: .omitted, locale: HistoryTime.appLanguage, timeZone: .gmt)
     }
 
-    /// Articles are written in English, so VoiceOver set to another language reads them as English.
-    private func english(_ text: String) -> AttributedString {
+    /// Marked with the language of the feed, so VoiceOver set to another one still reads it right.
+    private func spoken(_ text: String) -> AttributedString {
         var text = AttributedString(text)
-        text.languageIdentifier = "en"
+        text.languageIdentifier = store.entriesPrefix.isEmpty ? "en" : store.entriesPrefix
         return text
     }
 }
 
 /// One article from the website, without its header and footer.
 struct ChangelogArticleView: View {
+    /// The article for the browser, in the language the app shows.
     let address: URL
-    /// The page loaded for `address`. Nil when the app can't show it.
+    /// The same article for the app. Nil when the app can't show it.
     private let page: URL?
     @State private var state: LoadState
     @Environment(\.openURL) private var openURL
@@ -114,10 +115,10 @@ struct ChangelogArticleView: View {
     enum LoadState { case loading, shown, failed }
 
     /// A test gives its own `page`, to stay off the network.
-    init(address: URL, page: URL? = nil, state: LoadState = .loading) {
-        self.address = address
-        self.page = page ?? ChangelogFeed.articleURL(
-            address, prefix: ChangelogFeed.sitePrefix(language: Bundle.main.preferredLocalizations.first ?? "en"))
+    init(address: URL, page: URL? = nil, language: String = AgentChatAPI.appLanguage, state: LoadState = .loading) {
+        let prefix = ChangelogFeed.sitePrefix(language: language)
+        self.address = ChangelogFeed.articleURL(address, prefix: prefix, embedded: false) ?? address
+        self.page = page ?? ChangelogFeed.articleURL(address, prefix: prefix)
         _state = State(initialValue: state)
     }
 

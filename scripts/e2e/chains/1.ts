@@ -22,6 +22,7 @@ import { memberInviteScenarios } from '../member-invite-scenarios.ts'
 import { mentionScenarios } from '../mention-scenarios.ts'
 import { newGroupChatScenarios } from '../new-group-chat-scenarios.ts'
 import { personalAccountScenarios } from '../personal-accounts-scenarios.ts'
+import { anotherAccountScenarios } from '../another-account-scenarios.ts'
 import { personalConnectScenarios } from '../personal-connect-scenarios.ts'
 import { personalCredentialScenarios } from '../personal-credential-scenarios.ts'
 import { until } from '../processes.ts'
@@ -89,6 +90,7 @@ chain('1', [
   ...voiceScenarios,
   ...personalCredentialScenarios,
   ...personalConnectScenarios,
+  ...anotherAccountScenarios,
   ...personalAccountScenarios,
   ...mentionScenarios,
   ...sessionResourceScenarios,
