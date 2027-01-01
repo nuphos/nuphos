@@ -90,6 +90,8 @@ export const PARTLY_UNREACHABLE_RUNTIME_MESSAGE =
   "Some of this team's runtimes could not be reached, and the reachable ones run a version that cannot run dashboard panels. Bring a runtime online or update one to the latest version in Settings → Computers, then refresh."
 export const OUTDATED_RUNTIME_MESSAGE =
   "This team's runtimes run a version that cannot run dashboard panels. Update a runtime to the latest version in Settings → Computers, then refresh."
+export const WINDOWS_RUNTIME_MESSAGE =
+  "Windows computers can't run dashboard panels or Board runners yet. Bring a macOS or Linux computer, or a computer from Nuphos, online in Settings → Computers, then refresh."
 
 export async function selectPanelRuntime(
   context: PanelRuntimeContext,
@@ -100,9 +102,11 @@ export async function selectPanelRuntime(
 
   if (candidates.length === 0) throw new PanelExecError('no_runtime', NO_RUNTIME_MESSAGE)
   let unreachable = 0
+  let windows = 0
 
   for (const endpoint of strategy(candidates, context)) {
     let reason: string
+    let reached = true
 
     try {
       const client = await deps.acquire(context.teamId, endpoint)
@@ -110,9 +114,13 @@ export async function selectPanelRuntime(
       if (client.supportsRuntimeJob(PANEL_JOB)) return { endpoint, client }
       reason = `runtime does not advertise the ${PANEL_JOB} job`
     } catch (err) {
-      if (!(err instanceof RuntimeCapabilityError)) unreachable++
+      if (!(err instanceof RuntimeCapabilityError)) {
+        reached = false
+        unreachable++
+      }
       reason = err instanceof Error ? err.message : String(err)
     }
+    if (reached && endpoint.local?.windows) windows++
     logEvent('warn', 'dashboard.panel.runtime_unusable', {
       team_id: context.teamId,
       runtime_id: endpoint.runtimeId ?? null,
@@ -120,6 +128,9 @@ export async function selectPanelRuntime(
     })
   }
 
+  // Every computer that answered runs Windows, so no update can help.
+  if (windows > 0 && windows + unreachable === candidates.length)
+    throw new PanelExecError('runtime_outdated', WINDOWS_RUNTIME_MESSAGE, false, 'warn')
   if (unreachable === 0) throw new PanelExecError('runtime_outdated', OUTDATED_RUNTIME_MESSAGE)
   throw new PanelExecError(
     'runtime_unavailable',

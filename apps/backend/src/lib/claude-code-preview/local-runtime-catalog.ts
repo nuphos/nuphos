@@ -291,7 +291,7 @@ export async function resolveLocalRuntimeEndpoint(
     authKey: purpose === 'transport' ? 'transport' : 'control',
     runtimeId,
     external: true,
-    local: { userId: ref.userId, deviceId: ref.deviceId },
+    local: { userId: ref.userId, deviceId: ref.deviceId, windows: device.platform === 'win32' },
     ...(host ? { host } : {}),
     ...(ref.provider === 'claude-code' ? {} : { provider: ref.provider }),
     ...(presence.status?.backendUrl ? { backendUrl: presence.status.backendUrl } : {}),

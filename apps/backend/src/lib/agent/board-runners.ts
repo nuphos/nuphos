@@ -194,11 +194,16 @@ async function run(claimed: Claimed): Promise<void> {
 
     dataJson = result?.output ?? failureData(previous, null)
   } catch (err) {
-    logError('board.runner.exec_failed', err, {
-      board_id: boardId.toHexString(),
-      runner_id: runner.id,
-      kind: err instanceof PanelExecError ? err.kind : 'internal',
-    })
+    logError(
+      'board.runner.exec_failed',
+      err,
+      {
+        board_id: boardId.toHexString(),
+        runner_id: runner.id,
+        kind: err instanceof PanelExecError ? err.kind : 'internal',
+      },
+      err instanceof PanelExecError ? err.level : 'error',
+    )
     dataJson = failureData(previous, err)
   }
   try {
