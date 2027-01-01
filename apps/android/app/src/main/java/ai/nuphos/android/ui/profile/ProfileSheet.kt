@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import ai.nuphos.android.data.AppLanguage
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.ui.components.NuphosAvatar
 import androidx.compose.foundation.clickable
@@ -92,6 +94,8 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
     var withdraw by remember(user.id) { mutableStateOf(false) }
     var accountPage by remember(user.id) { mutableStateOf(false) }
     var appearancePage by remember(user.id) { mutableStateOf(false) }
+    // Saved: Android restarts the screen in the picked language, back on this page.
+    var languagePage by rememberSaveable(user.id) { mutableStateOf(false) }
     var voicePage by remember(user.id) { mutableStateOf(false) }
     var dataSharingPage by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
@@ -132,6 +136,8 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
                 user = auth.user ?: user,
                 onAccount = { accountPage = true },
                 onAppearance = { appearancePage = true },
+                language = AppLanguage.picked(context)?.name ?: stringResource(R.string.account_theme_system),
+                onLanguage = { languagePage = true },
                 onVoice = { voicePage = true },
                 onDataSharing = { dataSharingPage = true },
                 onDevices = { devices = true },
@@ -207,6 +213,9 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
         if (appearancePage) PushedPage(stringResource(R.string.account_appearance), { appearancePage = false }, titleTag = "appearance-title") {
             AppearanceContent(appearanceSettings, onAppIcon = { appIcon = true })
         }
+        if (languagePage) PushedPage(stringResource(R.string.welcome_language), { languagePage = false }, titleTag = "language-title") {
+            LanguageContent(AppLanguage.picked(context), onPick = { AppLanguage.pick(context, it) })
+        }
         if (voicePage) PushedPage(stringResource(R.string.shell_voice_input), { voicePage = false }, titleTag = "voice-title") {
             VoiceInputContent { ai.nuphos.android.voice.VoiceSettingsField(voiceServices) }
         }
@@ -254,6 +263,9 @@ internal fun ProfileContent(
     user: NuphosUser? = null,
     onAccount: () -> Unit = {},
     onAppearance: () -> Unit = {},
+    /** The language Account shows as picked, under the Language row. */
+    language: String? = null,
+    onLanguage: () -> Unit = {},
     onVoice: () -> Unit = {},
     onDataSharing: () -> Unit = {},
     teamSection: (@Composable () -> Unit)? = null,
@@ -293,6 +305,8 @@ internal fun ProfileContent(
                 ProfileDivider()
             }
             ProfileAction(stringResource(R.string.account_appearance), disclosure = true, icon = R.drawable.account_lucide_contrast, onClick = onAppearance)
+            ProfileDivider()
+            ProfileAction(stringResource(R.string.welcome_language), subtitle = language, disclosure = true, icon = R.drawable.dock_lucide_globe, onClick = onLanguage)
             ProfileDivider()
             ProfileAction(stringResource(R.string.shell_voice_input), disclosure = true, icon = R.drawable.composer_lucide_mic, onClick = onVoice)
         }
@@ -355,18 +369,7 @@ internal fun AppearanceContent(appearanceSettings: (@Composable () -> Unit)?, on
                 ThemeMode.Light to stringResource(R.string.account_theme_light),
                 ThemeMode.Dark to stringResource(R.string.account_theme_dark),
             )
-            options.forEachIndexed { index, (mode, label) ->
-                if (index > 0) ProfileDivider()
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = RowMinHeight)
-                        .selectable(selected = app.themeMode == mode, role = androidx.compose.ui.semantics.Role.RadioButton) { app.updateThemeMode(mode) }
-                        .padding(horizontal = 16.dp).testTag("account-theme-${mode.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    if (app.themeMode == mode) Icon(painterResource(R.drawable.team_lucide_check), contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            }
+            ProfileChoices(options, selected = app.themeMode, tag = { "account-theme-${it.name.lowercase()}" }, onPick = app::updateThemeMode)
         }
         ProfileGroup(tag = "appearance", footer = if (appearanceSettings != null) stringResource(R.string.account_bot_avatars_help) else null) {
             if (appearanceSettings != null) {
@@ -374,6 +377,34 @@ internal fun AppearanceContent(appearanceSettings: (@Composable () -> Unit)?, on
                 ProfileDivider()
             }
             ProfileAction(stringResource(R.string.profile_group_app_icon), disclosure = true, icon = R.drawable.account_lucide_app_window, onClick = onAppIcon)
+        }
+    }
+}
+
+/** System, then the languages the welcome screen lists; null is System. */
+@Composable
+internal fun LanguageContent(picked: AppLanguage.Option?, onPick: (AppLanguage.Option?) -> Unit) {
+    ProfilePageColumn {
+        ProfileGroup(tag = "language") {
+            ProfileChoices(listOf(null to stringResource(R.string.account_theme_system)) + AppLanguage.options.map { it to it.name },
+                selected = picked, tag = { "account-language-${it?.code ?: "system"}" }, onPick = onPick)
+        }
+    }
+}
+
+/** One row per option, with a check on the selected one. */
+@Composable
+private fun <T> ProfileChoices(options: List<Pair<T, String>>, selected: T, tag: (T) -> String, onPick: (T) -> Unit) {
+    options.forEachIndexed { index, (option, label) ->
+        if (index > 0) ProfileDivider()
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = RowMinHeight)
+                .selectable(selected = option == selected, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(option) }
+                .padding(horizontal = 16.dp).testTag(tag(option)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (option == selected) Icon(painterResource(R.drawable.team_lucide_check), contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }

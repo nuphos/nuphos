@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.data.AppLanguage
 import ai.nuphos.android.data.NubieOnboardingImport
 import ai.nuphos.android.data.OnboardingLanguage
 import ai.nuphos.android.model.OnboardingConnectors
@@ -98,5 +99,10 @@ class NubieOnboardingImportTest {
         assertEquals("fr", OnboardingLanguage.code(Locale.CANADA_FRENCH))
         assertEquals("en", OnboardingLanguage.code(Locale.GERMANY))
         assertEquals("Chinese, Traditional", OnboardingLanguage.englishName("zh-Hant"))
+    }
+
+    @Test fun everyListedLanguageIsAnOnboardingCodeAndItsTagMapsBack() {
+        assertEquals(OnboardingLanguage.codes, AppLanguage.options.map { it.code })
+        for (option in AppLanguage.options) assertEquals(option, AppLanguage.option(Locale.forLanguageTag(option.tag)))
     }
 }
