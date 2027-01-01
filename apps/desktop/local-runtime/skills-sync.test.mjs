@@ -675,6 +675,23 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
   delay = 60_000
   await Promise.all([older, prompt()])
   assert.deepEqual(readdirSync(personal), [])
+
+  // The older one answers late and the newer one right away: the newer one still wins.
+  delay = 0
+  await prompt()
+  delay = 1_000
+  skill = 'slow'
+  const slow = prompt()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  delay = 0
+  skill = 'fast'
+  await Promise.all([slow, prompt()])
+  assert.deepEqual(team(), ['fast'])
+  assert.deepEqual(readdirSync(personal), ['fast'])
+
+  // Overlapping prompts on storage that does not answer wait once, not one after another.
+  delay = 60_000
+  assert.equal(await seconds(() => Promise.all([prompt(), prompt(), prompt(), prompt()])), 5)
   delete globalThis.nuphosRefreshSkills
 })
 

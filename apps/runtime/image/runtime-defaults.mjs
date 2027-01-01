@@ -103,34 +103,32 @@ export async function nuphosSyncRuntimeSkills(params, run) {
 
   // Storage that does not answer must not hold every prompt (#8716). After a sync that
   // ran out its time limit, the next prompt starts on the skills on disk and syncs behind its turn. The
-  // prompt after that waits again, so a removed skill lasts one extra turn at most. A
-  // sync nobody waits for is stopped, and has ended, before a newer one in this process
-  // starts, so it never writes over the newer result.
+  // prompt after that waits again, so a removed skill lasts one extra turn at most.
+  // A newer sync stops the one before it and starts once that has ended, so an older one
+  // never writes over a newer result. Whoever waited for a stopped sync waits for the
+  // newest one instead, so waits do not add up.
   let failed = false
   // Set by a fetch that ran out its time limit. A quick error costs no wait.
   let unanswered = false
   let skipped = false
-  const refresh = (clear, sync, { prompt, afterTurn } = {}) => {
+  const refresh = (clear, sync, { prompt } = {}) => {
     const previous = globalThis.nuphosSkillSync
 
-    if (previous?.unawaited) previous.stop.abort()
-    // Kept on each entry, so a sync that starts after this one waits for it too.
-    const older = previous?.unawaited ? previous.done : previous?.older
+    previous?.stop.abort()
     const stop = new AbortController()
-    const entry = { stop, older, unawaited: afterTurn }
+    const entry = { stop }
     let start
 
     // Resolves once it is known whether this caller waits.
     const started = new Promise((resolve) => (start = resolve))
 
     entry.done = (async () => {
-      await older
+      await previous?.done
       const found = await clear()
       // A member whose skills were just cleared waits for their own.
       const skip = Boolean(prompt) && failed && !skipped && !found?.switched
 
       if (prompt) skipped = skip
-      if (skip) entry.unawaited = true
       start(skip)
       if (stop.signal.aborted) return
       unanswered = false
@@ -141,7 +139,11 @@ export async function nuphosSyncRuntimeSkills(params, run) {
       .finally(() => start(false))
     globalThis.nuphosSkillSync = entry
 
-    return started.then((skip) => (skip ? undefined : entry.done))
+    return started.then(async (skip) => {
+      if (skip) return
+      for (let last; last !== globalThis.nuphosSkillSync;)
+        await (last = globalThis.nuphosSkillSync).done
+    })
   }
   // A live session reads skill files as they change on disk, so a prompt re-syncs the
   // team bundle too (#3365): one round trip, answered 304 when nothing changed.
