@@ -365,4 +365,40 @@ let answer = 42
         waitFor("Preview unavailable")
         compose.onNodeWithContentDescription("Save large.md").assertExists()
     }
+
+    /** One Markdown file that read when the chat opened, so its chip can be tapped. */
+    private fun renderGuide() {
+        groups["docs"] = listOf(file("guide", "guide.MD", "text/markdown"))
+        render(listOf(post("docs", 0, "Files", downloads = listOf("docs"))))
+        compose.waitUntil(10_000) { count("guide.MD") == 1 }
+    }
+
+    @Test fun aMarkdownFileGoneSinceTheChatOpenedSaysSoWithNoRetry() {
+        renderGuide()
+        listOf("transfer_expired", "transfer_not_found").forEach { code ->
+            gone["docs"] = code
+            compose.onNodeWithText("guide.MD").performClick()
+            compose.waitUntil(10_000) { count(expired) + count("Attachments unavailable") == 1 }
+            assertEquals("Retry after $code", 0, count("Retry"))
+            assertEquals(1, count(expired))
+            assertEquals(0, count("Save guide.MD"))
+            compose.onAllNodesWithContentDescription("Save guide.MD").assertCountEquals(0)
+            compose.onNodeWithContentDescription("Close").performClick()
+        }
+    }
+
+    @Test fun aMarkdownFileThatFailedToReadOpensAfterRetry() {
+        renderGuide()
+        unread += "docs"
+        compose.onNodeWithText("guide.MD").performClick()
+        compose.waitUntil(10_000) { count("Attachments unavailable") == 1 }
+        assertEquals(1, count("Retry")); assertEquals(0, count(expired))
+        compose.onNodeWithContentDescription("Save guide.MD").assertExists()
+        val before = reads.getValue("docs")
+        unread -= "docs"
+        compose.onNodeWithText("Retry").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Project notes", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(before + 1, reads["docs"])
+        assertEquals(0, count("Attachments unavailable"))
+    }
 }
