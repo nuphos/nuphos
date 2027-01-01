@@ -3,9 +3,12 @@
 // A conversation's text is bound to its team and session, as computers seal agent replies: it
 // opens in no other team or conversation, though nothing stops reordering within one.
 
+import path from 'node:path'
+
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
+import { DESKTOP_CONFIG_PATH } from '../cli-config-path.ts'
 import { openNamesWith } from '../conditional-get.ts'
 
 import {
@@ -18,6 +21,7 @@ import {
   sealField,
   sealName,
 } from './envelope.ts'
+import { notes } from './sealed-teams.ts'
 import { teamKeys } from './team.ts'
 import { sealMessage } from './turn-seal.ts'
 
@@ -29,8 +33,9 @@ const place = (teamId: string, sessionId: string, key?: string): Place =>
     ? { teamId, kind: 'title', recordId: sessionId, field: 'title' }
     : { teamId, kind: 'message', recordId: sessionId, field: 'text' }
 
-// Teams known to encrypt: turning it on is one way, so that answer is kept.
+// Teams known to encrypt: turning it on is one way, so that is kept, also for the next start.
 const encrypted = new Set<string>()
+const kept = notes(path.join(path.dirname(DESKTOP_CONFIG_PATH), 'encrypted-teams'))
 const keys = new Map<string, Promise<Map<number, Buffer>>>()
 const watched = new WeakSet<AbortSignal>()
 
@@ -58,21 +63,46 @@ export async function keysFor(teamId: string, version?: number) {
   return version === undefined || held.has(version) ? held : load(teamId)
 }
 
+/** Whether this app knows that `teamId` encrypts; without one, whether any team does. */
+export function encrypts(teamId?: string): boolean {
+  if (teamId ? encrypted.has(teamId) : encrypted.size) return true
+  try {
+    return teamId ? kept.has(teamId) : kept.all().length > 0
+  } catch {
+    // The folder also holds this device's own key, so no text could be sealed without it.
+    return false
+  }
+}
+
+function remember(teamId: string) {
+  if (encrypted.has(teamId)) return
+  encrypted.add(teamId)
+  try {
+    kept.add(teamId)
+  } catch {
+    // Known until the app quits, and learned again after.
+  }
+}
+
 async function sealsIn(teamId: string): Promise<boolean> {
-  if (encrypted.has(teamId)) return true
+  if (encrypts(teamId)) return true
   const team = await call<{ encryption?: { state: string } }>(
     'GET',
     `/teams/${encodeURIComponent(teamId)}`,
   )
 
   if ((team.encryption?.state ?? 'off') === 'off') return false
-  encrypted.add(teamId)
+  remember(teamId)
 
   return true
 }
 
 /** The team's newest key, if the team encrypts; without the team key it throws. */
 async function sealingKey(teamId: string | undefined) {
+  if (!teamId && encrypts())
+    throw new Error(
+      'Nuphos could not tell which team this belongs to. Open the team and try again.',
+    )
   if (!teamId || !(await sealsIn(teamId))) return undefined
   const held = await keysFor(teamId)
   const version = Math.max(...held.keys())
@@ -208,9 +238,13 @@ async function openPlaces<T>(
 
   const opened = (at: Place, run: string) => {
     try {
-      return envelopes(run)
+      const text = envelopes(run)
         .map((one) => openField(open, at, one))
         .join('')
+
+      remember(at.teamId)
+
+      return text
     } catch (error) {
       return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
     }
