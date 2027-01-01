@@ -78,13 +78,12 @@ export function encrypts(teamId?: string): boolean {
 /** Whether a team encrypts by what the backend just gave of it, which is kept when it does. */
 export function learn(team: { id: string; encryption?: { state: string } }): boolean {
   if ((team.encryption?.state ?? 'off') === 'off') return false
-  if (!encrypted.has(team.id)) {
-    encrypted.add(team.id)
-    try {
-      kept.add(team.id)
-    } catch {
-      // Known until the app quits, and learned again after.
-    }
+  encrypted.add(team.id)
+  try {
+    kept.add(team.id)
+  } catch (error) {
+    // Known until the app quits, and kept the next time this team is read.
+    console.warn('[vault] an encrypted team could not be kept', (error as Error).message)
   }
 
   return true

@@ -410,6 +410,9 @@ test('a team known to encrypt is still known after a restart, and after a full d
   assert.doesNotMatch(await unkept.sealText(TEAM, SESSION, 'steer'), /steer/)
   assert.equal(unkept.encrypts(TEAM), true)
   rmSync(kept)
+  unkept.learn({ id: TEAM, encryption: { state: 'on' } })
+  assert.equal(readdirSync(kept).length, 1, 'kept once the folder can be written')
+  rmSync(kept, { recursive: true })
 })
 
 test('streamed envelopes open as one text, and a title opens as a title', async () => {
