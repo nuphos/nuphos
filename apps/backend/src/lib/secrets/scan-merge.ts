@@ -41,6 +41,8 @@ const SHAPELESS = new Set([
 ])
 /** The shortest text the entropy sweep reads. */
 const RANDOM_MIN = 32
+/** What is part of a value, and not the quotes, commas and brackets around one. */
+const OF_A_VALUE = /[^\s"'`\\,.:;()[\]{}<>]/u
 
 // Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design, so the entropy
 // sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
@@ -79,10 +81,11 @@ function besideSealed(text: string, all: SecretFinding[], sealed: Bounds[]): Sec
       from = Math.max(from, end)
     }
 
-    // Quotes and commas are no value.
     return parts
       .filter(([start, end]) =>
-        kind === 'high-entropy' ? end - start >= RANDOM_MIN : /\w/u.test(text.slice(start, end)),
+        kind === 'high-entropy'
+          ? end - start >= RANDOM_MIN
+          : OF_A_VALUE.test(text.slice(start, end)),
       )
       .map((part) => ({ kind, range: part }))
   })

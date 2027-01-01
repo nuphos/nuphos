@@ -2,10 +2,8 @@
 // server and the apps tell an expired sign-in, a spent usage limit or a full disk apart by words in
 // the message, so those stay, and everything around them leaves sealed.
 
-import {
-  aroundFailureWords,
-  sanitizeUpstreamErrorText,
-} from '../../../backend/src/lib/claude-code-preview/failure-words.ts'
+import { aroundFailureWords } from '../../../backend/src/lib/claude-code-preview/failure-words.ts'
+import { sanitizeUpstreamErrorText } from '../../../backend/src/lib/claude-code-preview/provider-links.ts'
 import { redactSentenceSync } from '../../../backend/src/lib/secrets/sentence.ts'
 
 import { only, record } from './turn-seal.ts'

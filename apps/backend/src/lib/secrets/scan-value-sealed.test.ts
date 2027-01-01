@@ -62,20 +62,24 @@ test.each([
 })
 
 test('what stands beside a sealed value is still redacted', () => {
-  const words = 'hunter22'
+  for (const words of ['hunter22', '密碼很長', '!@#$%^&*']) {
+    for (const text of [
+      `"password":"${words} ${PLAIN} ${words}"`,
+      `password="${PLAIN}/${words}"`,
+      `password=${PLAIN}.${words}`,
+      `password=${PLAIN}, token=hunter22${words}`,
+    ]) {
+      const shown = redactSecretsSync(text)
 
-  for (const text of [
-    `"password":"${words} ${PLAIN} ${words}"`,
-    `password=${PLAIN}.${words}`,
-    `password=${PLAIN}, token=${words}`,
-    `${PLAIN}/${RANDOM.slice(8, 48)}`,
-  ]) {
-    const shown = redactSecretsSync(text)
-
-    expect(shown).toContain(PLAIN)
-    expect(shown.replace(PLAIN, '')).not.toContain(words)
-    expect(shown.replace(PLAIN, '')).not.toContain(RANDOM.slice(8, 48))
+      expect(shown).toContain(PLAIN)
+      expect(shown.replace(PLAIN, '')).not.toContain(words)
+    }
   }
+  const random = RANDOM.slice(8, 48)
+  const shown = redactSecretsSync(`${PLAIN}/${random}`)
+
+  expect(shown).toContain(PLAIN)
+  expect(shown.replace(PLAIN, '')).not.toContain(random)
 })
 
 test('a team without encryption has the same strings redacted', () => {

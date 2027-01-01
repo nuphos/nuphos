@@ -79,6 +79,8 @@ const NOTICES = [
   'workspace routing discovery unauthorized',
   'spawn EINVAL',
   'Error: spawn /Users/me/codex-darwin-arm64/vendor/codex/codex ENOENT',
+  'Error: spawn C:\\Users\\me\\AppData\\Local\\claude.exe UNKNOWN',
+  'open /Users/me/work/codex ENOENT',
   'Error: Missing optional dependency @openai/codex-darwin-arm64. Reinstall Codex: npm install -g @openai/codex@latest',
   'Claude Code native binary at /home/me/.local/bin/claude exists but failed to launch.',
   'Autocompact is thrashing: the context refilled three times. Set CLAUDE_CODE_AUTO_COMPACT_WINDOW',
@@ -218,6 +220,7 @@ test('a long text is read about as fast as its length', () => {
 
   for (const words of [
     ...['timeout-', 'cancelled_', 'ENOSPC-', 'timeout ', 'spawn /', 'not_found_error'],
+    ...['spawn /codex ENOENT ', '/codex ENOENT '],
     ...['API Error: Connection refused ', 'The Example subscription for ', '\n'],
   ])
     expect({ words, slow: read(32_000, words) > 500 }).toEqual({ words, slow: false })
