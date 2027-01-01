@@ -3,6 +3,7 @@ import { beforeEach, expect, setSystemTime, test } from 'bun:test'
 import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 
+import { OpenAbRpcError } from './openab-acp-errors'
 import { cancelRuntimeLogin, performRuntimeLogin } from './runtime-login'
 
 import type { RuntimeLoginDeps } from './runtime-login'
@@ -196,6 +197,36 @@ test('a pasted Claude code reaches the runtime once, and no copy of it outlives 
   expect(docs[0]?.state).toBe('connected')
   expect(JSON.stringify(docs[0])).not.toContain('the-code')
   expect(docs[0]?.authorizationUrl).toBeUndefined()
+})
+
+test('a sign-in whose computer refuses the answer ends with what the computer said', async () => {
+  const said = 'Sign-in answer refused: do this in Nuphos on the computer.'
+
+  for (const [error, shown] of [
+    [new OpenAbRpcError(said, -32602), said],
+    [new Error('socket detail'), 'Sign-in could not complete.'],
+  ] as const) {
+    docs = []
+    const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+    const { deps } = dependencies()
+
+    deps.exec = async (_target, emit, signal) => {
+      emit({ type: 'authorize', url: 'https://claude.com/cai/oauth/authorize?code=true&state=s' })
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      throw new Error('Runtime login cancelled')
+    }
+    deps.input = () => Promise.reject(error)
+    const login = performRuntimeLogin(doc, deps)
+
+    while (!docs[0]?.authorizationUrl) await Bun.sleep(5)
+    await submitLoginCode(docs[0], 'the-code#the-state')
+    await login
+
+    expect(publicLogin(docs[0])).toMatchObject({
+      state: 'failed',
+      error: expect.stringContaining(shown),
+    })
+  }
 })
 
 test('a code is refused once the sign-in stops waiting for one', async () => {

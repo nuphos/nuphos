@@ -29,6 +29,7 @@ mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
 })
 const { sealingTurns } = await import('./turns.ts')
 const { sealedCall } = await import('./computer-call.ts')
+const { noteAnswer } = await import('./device-settings.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -1668,4 +1669,10 @@ test('a sign-in’s answer opens for the agent it was given to, once; a refused 
     ['plain', /not sealed/],
   ] as const)
     assert.match(String(await given(text)), why)
+  // One given in this app for this computer's agent is taken as it is, once.
+  noteAnswer('mac', 'claude-code', 'plain')
+  assert.match(String(await given('plain')), /not sealed/)
+  noteAnswer('mac', 'codex', 'plain')
+  assert.deepEqual(await given('plain'), { jsonrpc: '2.0', ...input('plain') })
+  assert.match(String(await given('plain')), /^Sign-in answer refused: .*not sealed/)
 })

@@ -3,6 +3,8 @@
 // as one sealed call (computer-call.ts) for this computer, request and agent, and are used once.
 // So does what a person answers an agent's sign-in with, such as an API key.
 
+import { createHash } from 'node:crypto'
+
 import { buildAtlasError } from '../atlas/error.ts'
 
 import { openedCall } from './computer-call.ts'
@@ -24,6 +26,16 @@ const FIELD = new Map<unknown, string>([
 /** The request that brings the running sign-in of a computer's agent its answer. */
 export const SIGN_IN = '_openab/runtime/login/input'
 
+// Answers given in this app, until the computer they were given for takes them.
+const given = new Set<string>()
+const noted = (...answer: [deviceId: string, agent: string, code: string]) =>
+  createHash('sha256').update(JSON.stringify(answer)).digest('hex')
+
+/** Notes an answer given in this app: this computer takes its own as it is, in any team. */
+export function noteAnswer(deviceId: string, agent: string, code: string): void {
+  given.add(noted(deviceId, agent, code))
+}
+
 /** That request with the answer as the person gave it, for `agent` of this computer. */
 export async function openedAnswer(
   message: Rpc,
@@ -33,9 +45,11 @@ export async function openedAnswer(
 ): Promise<Rpc> {
   const { params } = message
   const text = String((params as Fields | undefined)?.text)
-  const given = isEnvelope(text) ? { sealed: text } : { code: text }
+
+  if (given.delete(noted(teams.deviceId(), String(agent), text))) return message
+  const answer = isEnvelope(text) ? { sealed: text } : { code: text }
   const request = { method: 'answerSignIn', teamId, instanceId: agent }
-  const { code } = (await opened(request, given, teams)) as Fields
+  const { code } = (await opened(request, answer, teams)) as Fields
 
   return { ...message, params: { ...params, text: code } }
 }
@@ -72,8 +86,8 @@ async function opened(request: Fields, given: Fields, teams: SealedTeams): Promi
     if (teams.takesPlain()) return given
     throw new Error(
       teams.takesPlain(teamId)
-        ? 'This computer also works for an end-to-end encrypted team: give them on the computer.'
-        : 'They are not sealed: update Nuphos where they were sent from.',
+        ? 'The computer was used with an end-to-end encrypted team: do this from that team, or in Nuphos on the computer.'
+        : 'This is not sealed: update Nuphos where it was sent from.',
     )
   }
   const held = await teams.keys(teamId, newestVersion(given.sealed))
@@ -81,7 +95,7 @@ async function opened(request: Fields, given: Fields, teams: SealedTeams): Promi
   const { agent, value } = openedCall(keyIn(held), bound, String(request.method), teams)
 
   if (agent !== (request.instanceId ?? request.provider ?? 'custom'))
-    throw new Error('They were made for another agent.')
+    throw new Error('This was made for another agent.')
 
   return value
 }

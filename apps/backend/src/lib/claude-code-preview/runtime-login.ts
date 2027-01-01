@@ -8,6 +8,7 @@ import { isEnvelope } from '@/lib/identity/encryption'
 import { assertOpensSettings } from '@/lib/team-encryption'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
+import { OpenAbRpcError, shownErrorText } from './openab-acp-errors'
 import { requireRuntimeInstance } from './runtime-catalog'
 import { controlLoginTransport } from './runtime-login-control'
 import { noteSignIn, resetBeforeSignIn } from './runtime-login-signer'
@@ -125,8 +126,8 @@ export async function performRuntimeLogin<Target>(
         if (!current || current.state === 'cancelled') controller.abort()
         else if (current.pendingCode) await deliverCode(current.pendingCode)
       })
-      .catch(() => {
-        controller.abort()
+      .catch((error: unknown) => {
+        controller.abort(error)
       })
   }, 2_000)
 
@@ -208,6 +209,7 @@ export async function performRuntimeLogin<Target>(
     // Whoever asked for this sign-in gets their held message run.
     if (connected.matchedCount && !signedOut) await settleSignInRequests(doc.teamId, doc.runtimeId)
   } catch (error) {
+    // A computer that did not take the answer ended the sign-in, and said why.
     await runtimeLogins().updateOne(
       { ...filter, state: { $in: ['starting', 'awaiting_authorization'] } },
       {
@@ -216,7 +218,9 @@ export async function performRuntimeLogin<Target>(
           error:
             error instanceof AppError
               ? error.message
-              : 'Sign-in could not complete. Retry, and check that the agent is running.',
+              : controller.signal.reason instanceof OpenAbRpcError
+                ? shownErrorText(controller.signal.reason.message)
+                : 'Sign-in could not complete. Retry, and check that the agent is running.',
         },
         $unset: AUTHORIZATION_FIELDS,
       },

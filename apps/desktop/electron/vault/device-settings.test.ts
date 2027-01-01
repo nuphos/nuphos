@@ -101,7 +101,10 @@ test('plain settings are taken until a team was seen to encrypt; a removal alway
   await handle({ ...set, value: sealed })
   assert.match((await refusal(plain)).message, /update Nuphos where/)
   assert.match((await refusal({ ...plain, teamId: undefined })).message, /update Nuphos where/)
-  assert.match((await refusal({ ...plain, teamId: 'team-2' })).message, /give them on the computer/)
+  assert.match(
+    (await refusal({ ...plain, teamId: 'team-2' })).message,
+    /do this from that team, or in Nuphos on the/,
+  )
   await handle(removal)
   await handle({ method: 'customProvider', provider: 'codex' })
   assert.deepEqual(got.slice(2), [removal, { method: 'customProvider', provider: 'codex' }])

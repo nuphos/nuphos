@@ -1,4 +1,5 @@
 import { sealSettings } from '../vault/conversation.ts'
+import { noteAnswer } from '../vault/device-settings.ts'
 
 import { call } from './client.ts'
 
@@ -94,6 +95,8 @@ export async function submitRuntimeLoginCode(
   // `local_<owner>_<device>[_<provider>[_<instance>]]`; without a provider it is Claude Code.
   const [, , deviceId = '', provider = 'claude-code', added = provider] = runtimeId.split('_')
   const answer = await sealSettings(teamId, deviceId, 'answerSignIn', added, { code })
+
+  if ('code' in answer) noteAnswer(deviceId, added, code)
 
   return call(
     'POST',
