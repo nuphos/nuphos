@@ -1,3 +1,4 @@
+import { isServerOption } from '../../../backend/src/lib/agent/tools-skilled/server-options.ts'
 import { sealText } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http.ts'
@@ -53,15 +54,24 @@ export type DecisionAnswer = {
   answeredIn?: 'inbox'
 }
 
-/** Typed words leave an encrypted team's device sealed for the conversation that asked. */
+/**
+ * What was typed or picked leaves an encrypted team's device sealed for the conversation that asked.
+ * The server records picks as one text, so they leave as one.
+ */
 export async function answerDecision(
   sessionId: string,
   requestId: string,
   teamId: string | undefined,
   answer: DecisionAnswer,
 ): Promise<{ ok: boolean }> {
-  const seal = async <T extends { text?: string }>(said: T): Promise<T> =>
-    said.text ? { ...said, text: await sealText(teamId, sessionId, said.text) } : said
+  const seal = async <T extends DecisionAnswer>(said: T): Promise<T> => {
+    const { choices = [], ...rest } = said
+    const own = choices.length === 1 && isServerOption(choices[0]!)
+    const words = said.text || (own ? '' : choices.join(', '))
+    const text = await sealText(teamId, sessionId, words)
+
+    return text === words ? said : ({ ...rest, text } as T)
+  }
   const questions = answer.questions && (await Promise.all(answer.questions.map(seal)))
 
   return callJson(

@@ -1,6 +1,8 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import { isSealedName } from '@/lib/identity/encryption'
+
 import { contextFields } from './decision-about'
 import { CREDENTIAL_REF, integrationTargetProblem } from './decision-credentials'
 import {
@@ -16,6 +18,7 @@ import {
 } from './decision-fields'
 import { secretFieldsProblem, secretInstruction, secretSchema } from './decision-secrets'
 import { labelField, withLabel } from './labeling'
+import { COMPUTER_OPTIONS } from './server-options'
 
 import type { WrittenQuestion } from './decision-fields'
 import type { ExplicitUserDecision } from './types'
@@ -65,9 +68,6 @@ export const CONNECTABLE_PROVIDERS = {
 
 export type ConnectableProvider = keyof typeof CONNECTABLE_PROVIDERS
 
-/** A `computer` card's answers, which its clients draw as its own buttons. */
-export const COMPUTER_OPTIONS = ["I'm done", 'Skip'] as const
-
 /** Whether agents are offered `computer` cards, now that its clients show the desktop live (#4977). */
 export const COMPUTER_CARDS = true
 
@@ -100,12 +100,12 @@ export function cardProblem(input: Record<string, unknown>): string | null {
   return integrationTargetProblem(input) ?? secretFieldsProblem(input)
 }
 
-/** A card's body with its `questions` written out after it. */
+/** A card's body with its `questions` written out after it. An app that opens sealed ones draws them itself. */
 export function withQuestionsInBody(input: {
   body?: string
   questions?: readonly WrittenQuestion[]
 }): string | undefined {
-  if (!input.questions?.length) return input.body
+  if (!input.questions?.length || isSealedName(input.questions[0]?.question)) return input.body
 
   return `${input.body ?? ''}${writtenQuestions(input.questions)}`
 }
@@ -144,7 +144,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'For an API key, password or other secret only the user can type, use category `credential` with `secretName`: in the Desktop app the user then gets a masked input that writes the value to a file on this runtime, never into the conversation. Never ask the user to paste a secret into chat. ' +
         "When you are filling in a form on a website and it needs the user's own details (an ID number, a date of birth, a booking reference), ask for all of them in one such card: add `fields`, one per detail, and `site`, the host they will be entered on. Decide the page's other options yourself, then enter the saved values with local_browser `fill`. " +
         (COMPUTER_CARDS
-          ? "For a step only the person can do on a computer, such as a sign-in whose password you do not have, a QR code or a human check, use category `computer` for the computer where that page is open: you are not tied to one computer, and any computer selected for this conversation can be handed over. Open the page there first (local_browser on that device, or the nuphos-desktop tools on your own desktop), then pass its deviceId in `device`; omit `device` for the computer you run on. The user gets a card with a live view of that computer's desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
+          ? "For a step only the person can do on a computer, such as a sign-in whose password you do not have, a QR code or a human check, or when the user asks to see or operate your cloud computer’s screen, use category `computer` for the computer where that page is open: you are not tied to one computer, and any computer selected for this conversation can be handed over. Open the page there first (local_browser on a device that can show it, or the nuphos-desktop tools on your own desktop), then pass its deviceId in `device`; omit `device` for the computer you run on. The user gets a card with a live view of that computer's desktop and Take over, I'm done and Skip, and your input tools on it wait while they hold it. Say in `body` what they need to do there. Do not set `options`; the card has its own. "
           : '') +
         'Put choices in `options`, never in the question text. The user can always answer in their own words instead. ' +
         'Ask related questions together in one call through `questions` rather than one card after another. ' +

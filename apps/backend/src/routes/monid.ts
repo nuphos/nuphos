@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
+import { accountUnavailable, blockedRun } from '@/lib/monid/alert'
 import { isReadOnlyMonidEndpoint } from '@/lib/monid/catalog'
 import {
   MICRO_USD,
@@ -151,8 +152,14 @@ async function run(url: string, headers: Headers, teamId: string, body: unknown)
     throw error
   })
   const text = await res.text()
-  const created = parseJson(text) as { runId?: unknown } | null
+  const created = parseJson(text) as { runId?: unknown; status?: unknown } | null
 
+  // A workspace control refuses a run with a 200. Its reason is written for the
+  // workspace's members, which the team is not.
+  if (created?.status === 'BLOCKED') {
+    await releaseMonidHold(hold)
+    throw await blockedRun(created, teamId)
+  }
   if (typeof created?.runId === 'string') {
     await track(created.runId, hold, teamId, created)
   } else {
@@ -186,15 +193,10 @@ async function upstream(url: string, init: RequestInit): Promise<Response> {
   // team is stopped until the operator fixes the account, which is not theirs to see.
   if (res.status === 401 || res.status === 402) {
     await res.body?.cancel()
-    alertAccount(res.status === 401 ? 'key_rejected' : 'wallet_exhausted')
-    throw new AppError(503, 'monid_unavailable', 'Monid is unavailable on this server right now.')
+    throw accountUnavailable(res.status === 401 ? 'key_rejected' : 'wallet_exhausted')
   }
 
   return res
-}
-
-function alertAccount(reason: 'key_rejected' | 'wallet_exhausted') {
-  logEvent('error', 'monid.account_unavailable', { reason })
 }
 
 const TEAM_ID = /^[a-f\d]{24}$/u
@@ -226,13 +228,19 @@ webhookRouter.handle('monid.webhook.create', async (c) => {
   if (!signed) {
     throw new AppError(401, 'invalid_signature', 'Monid webhook signature verification failed')
   }
-  const event = parseJson(body) as { type?: unknown; data?: { tenantId?: unknown } } | null
+  const { type, data } = (parseJson(body) ?? {}) as {
+    type?: unknown
+    data?: { tenantId?: unknown; runId?: unknown; status?: unknown }
+  }
 
-  if (event?.type === 'wallet.balance_exhausted') alertAccount('wallet_exhausted')
-  const finished = finishedMonidRun(event?.data)
-  const teamId = event?.data?.tenantId
+  logEvent('info', 'monid.webhook_received', { type, runId: data?.runId, status: data?.status })
+  if (type === 'wallet.balance_exhausted') accountUnavailable('wallet_exhausted')
+  const finished = finishedMonidRun(data)
+  const tenant = data?.tenantId
+  const teamId = typeof tenant === 'string' && TEAM_ID.test(tenant) ? tenant : undefined
 
-  if (finished && typeof teamId === 'string' && TEAM_ID.test(teamId)) {
+  if (type === 'run.blocked') await blockedRun(data, teamId)
+  if (finished && teamId) {
     await chargeMonidRun(teamId, finished.runId, finished.costMicroUsd)
   }
 

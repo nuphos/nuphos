@@ -25,3 +25,10 @@ export const CODEX_WORKSPACE_NOTE = [
   '',
   "This is the Codex runtime, and `/workspace` is your working directory inside this team's sandbox. It is per-pod scratch space: keep credentials, CLI config, and anything that must survive a restart under `~` instead. The skill trees mounted under `/workspace` are read-only.",
 ].join('\n')
+
+export const BACKGROUND_MONITOR_NOTE = [
+  '## Background monitoring',
+  '',
+  'Nothing you leave running inside this process survives it. The runtime process is replaced routinely — on an update, restart, or idle timeout — and every background task, watcher, monitor, and open shell goes with it. Nobody re-arms them and no wakeup arrives, so a turn that ends "I am watching this in the background" ends with nothing watching.',
+  'A terminal tool returning a running process/session ID or an external API accepting async work (for example, returning a pending or queued status) does not register a durable monitor or future wakeup. Do not use shell &, nohup, or disown as a substitute for runtime-managed work.',
+].join('\n')

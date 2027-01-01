@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { getConversationBySessionId, unstoreRequeuedMessages } from '@/lib/agent/db'
 import { takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { usageResetsAtOf } from '@/lib/agent/reply-failed'
-import { requeueTurnQueue } from '@/lib/agent/session-released'
+import { requeueOrReport } from '@/lib/agent/requeue-report'
 import { lostSendSince } from '@/lib/agent/turn-offline'
 import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-bridge'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
@@ -146,10 +146,13 @@ export async function requeueUnsent(
 
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
+  const held = { usage, waiting, offlineSince: lostSendSince(error, queued) }
 
-  const offlineSince = lostSendSince(error, queued)
-
-  await requeueTurnQueue(userId, turn.sessionId, carried, queued, { usage, waiting, offlineSince })
+  if (!(await requeueOrReport(userId, turn.sessionId, carried, queued, held, turn.direct))) {
+    // A head that never left still waits. What was reported keeps its stored copy.
+    if (!waiting) return false
+    carried = []
+  }
   steered.length = 0
   // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
   await unstoreRequeuedMessages({

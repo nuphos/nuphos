@@ -4,6 +4,7 @@ import * as agent from '../agent'
 
 import type {
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   StarterBotOptions,
@@ -30,7 +31,8 @@ export const agentChannelChannels = {
     id: string,
     selection: BotImportSelection,
   ) => agent.applyBotImport(target, id, selection),
-  'agent:saveGrokExportSkill': () => agent.saveGrokExportSkill(),
+  'agent:saveBotExportSkill': (_e: unknown, source: BotImportSource) =>
+    agent.saveBotExportSkill(source),
   'agent:createChannel': (_e: unknown, teamId: string, group?: boolean, title?: string) =>
     agent.createChannel(teamId, group, title),
   'agent:createBot': (_e: unknown, teamId: string, bot?: agent.NewBot) =>
@@ -40,15 +42,6 @@ export const agentChannelChannels = {
     agent.resolveEntityRefs(teamId, refs),
   'agent:setBotPublic': (_e: unknown, sessionId: string, teamId: string, isPublic: boolean) =>
     agent.setBotPublic(sessionId, teamId, isPublic),
-  'agent:listBotPinnedBoards': (_e: unknown, botId: string, teamId: string) =>
-    agent.listBotPinnedBoards(botId, teamId),
-  'agent:setBotPinnedBoard': (
-    _e: unknown,
-    botId: string,
-    teamId: string,
-    boardId: string,
-    pinned: boolean,
-  ) => agent.setBotPinnedBoard(botId, teamId, boardId, pinned),
   'agent:listBotGuestChats': (_e: unknown, botId: string, teamId: string) =>
     agent.listBotGuestChats(botId, teamId),
   'agent:readBotGuestChat': (_e: unknown, botId: string, chatId: string, teamId: string) =>

@@ -4,10 +4,11 @@ import { AlertTriangle, ChevronDown, Laptop, Search, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { parseAtlasError } from '../../api/errors'
-import { Checkbox } from '../../components/ui/checkbox'
 import { InputGroup, InputGroupInput } from '../../components/ui/input-group'
 import { Tooltip } from '../../components/ui/tooltip'
 import { t } from '../../i18n'
+
+import { VaultComputerRow } from './VaultComputerRow'
 
 import type { VaultDevice } from '../../types/vault'
 
@@ -24,73 +25,11 @@ function Summary({ names }: { names: string[] }) {
   )
 }
 
-function subtitle(device: VaultDevice, last: boolean) {
-  if (device.state === 'pending') return t('Approve it under Devices to share with it')
-  if (last) return t('Only computer · can’t be removed')
-
-  return device.fingerprint
-}
-
-/** One computer in the list; the last one picked explains why it stays. */
-function ComputerRow({
-  device,
-  checked,
-  last,
-  busy,
-  onToggle,
-}: {
-  device: VaultDevice
-  checked: boolean
-  last: boolean
-  busy: boolean
-  onToggle: (checked: boolean) => void
-}) {
-  const isPending = device.state === 'pending'
-  const row = (
-    <label
-      className={clsx(
-        'flex items-center gap-2.5 rounded-md px-2 py-1.5',
-        isPending ? 'opacity-60' : 'hover:bg-state-selected',
-      )}
-    >
-      <Checkbox
-        aria-label={device.name}
-        checked={checked}
-        disabled={isPending || last || busy}
-        onCheckedChange={onToggle}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] text-main">{device.name}</span>
-        <span className={clsx('block text-[12px] text-tertiary', !isPending && 'truncate')}>
-          {subtitle(device, last)}
-        </span>
-      </span>
-      {isPending && (
-        <span className="shrink-0 rounded bg-state-selected px-1.5 py-0.5 text-[11px] text-secondary">
-          {t('Pending')}
-        </span>
-      )}
-    </label>
-  )
-
-  if (!last) return row
-
-  return (
-    <Tooltip
-      content={t(
-        'Each item stays shared with at least one computer. Add another before removing this one.',
-      )}
-      triggerClassName="block"
-    >
-      {row}
-    </Tooltip>
-  )
-}
-
 /**
  * Picks the computers an item is shared with: a summary that opens a searchable list.
  * The list keeps the order it opened with, so a ticked row does not jump. A pending
  * computer is listed last and cannot be picked; the last picked one cannot be removed.
+ * `readOnly` lists who has an item this computer cannot open, and so cannot share.
  */
 export function VaultSharePicker({
   devices,
@@ -100,6 +39,7 @@ export function VaultSharePicker({
   onChange,
   onReplaceValue,
   variant,
+  readOnly = false,
 }: {
   devices: VaultDevice[]
   thisDeviceId: string
@@ -110,6 +50,7 @@ export function VaultSharePicker({
   onChange: (ids: string[]) => void | Promise<void>
   onReplaceValue: () => void
   variant: 'field' | 'chip'
+  readOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -156,6 +97,18 @@ export function VaultSharePicker({
     }
   }
 
+  const replaceValue = (
+    <button
+      type="button"
+      className="mt-0.5 block text-link hover:underline"
+      onClick={() => {
+        setOpen(false)
+        onReplaceValue()
+      }}
+    >
+      {t('Replace value')}
+    </button>
+  )
   const triggerClass = clsx(
     'flex min-w-0 items-center gap-1.5 text-main outline-none',
     variant === 'field'
@@ -234,12 +187,13 @@ export function VaultSharePicker({
             </InputGroup>
             <div className="mt-2.5 max-h-[322px] overflow-y-auto border-t border-line-control/60 p-1">
               {rows.map((device) => (
-                <ComputerRow
+                <VaultComputerRow
                   key={device.id}
                   device={device}
+                  mine={device.id === thisDeviceId}
                   checked={chosen.includes(device.id)}
-                  last={chosen.length === 1 && chosen[0] === device.id}
-                  busy={busy}
+                  last={!readOnly && chosen.length === 1 && chosen[0] === device.id}
+                  disabled={readOnly || busy}
                   onToggle={(next) => void toggle(device.id, next)}
                 />
               ))}
@@ -256,9 +210,14 @@ export function VaultSharePicker({
                 </p>
               )}
             </div>
-            <p className="border-t border-line-control/60 px-3 py-2 text-[12.5px] text-tertiary">
-              {t('Anyone who can use a computer you share with can read this item.')}
-            </p>
+            <div className="border-t border-line-control/60 px-3 py-2 text-[12.5px] text-tertiary">
+              {readOnly
+                ? t(
+                    'This item isn’t shared with this computer, so you can’t change its sharing here. Use a computer it’s shared with, or replace its value.',
+                  )
+                : t('Anyone who can use a computer you share with can read this item.')}
+              {readOnly && !removed.length && replaceValue}
+            </div>
             {error && (
               <p className="m-3 mt-0 rounded-md border border-error/30 bg-error/10 px-2.5 py-2 text-[12.5px] text-error">
                 {error}
@@ -279,16 +238,7 @@ export function VaultSharePicker({
                   <p className="text-tertiary">
                     {t('Rotate this secret where it was issued, then save the new value here.')}
                   </p>
-                  <button
-                    type="button"
-                    className="mt-0.5 text-link hover:underline"
-                    onClick={() => {
-                      setOpen(false)
-                      onReplaceValue()
-                    }}
-                  >
-                    {t('Replace value')}
-                  </button>
+                  {replaceValue}
                 </div>
               </div>
             )}

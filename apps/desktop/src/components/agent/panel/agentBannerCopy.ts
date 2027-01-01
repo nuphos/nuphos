@@ -66,7 +66,11 @@ function signedOutOrOfflineCopy(
   // This computer's CLI, a runtime sign-in, or settings.
   if (fix && (fix.kind !== 'settings' || control.onSettings))
     return {
-      text: t('{name} is signed out. Sign it in to send messages.', { name }),
+      // A refused sign-in still lets a message try it, so this one must not say otherwise.
+      text: control.options?.find((instance) => instance.id === control.value?.id)?.local
+        ?.signInRefused
+        ? t('{name} is signed out.', { name })
+        : t('{name} is signed out. Sign it in to send messages.', { name }),
       action: fixAction(fix, runFix),
     }
 

@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { agentConversations } from '@/lib/agent/db/shared'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
@@ -17,9 +18,11 @@ import {
   withBridgesAllowed,
 } from '@/lib/team-encryption'
 import { telegramBots } from '@/lib/telegram/store'
+import { useStorage } from '@/lib/test/doubles/storage'
 import { addVaultDevice, devices } from '@/lib/vault'
 import { approveTeamRecipient, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
 import { requireTeamMember } from '@/middleware/auth'
+import { fileTransferGroups, fileTransferItems } from '@/models'
 import { teamByosBindings } from '@/models/team'
 
 import { persistDiscordBinding } from '../discord-app'
@@ -51,6 +54,26 @@ scoped.use('*', requireTeamMember())
 registerTeamEncryptionRoutes(scoped)
 app.route('/teams/:teamId', scoped)
 app.onError(errorHandler)
+
+/** The objects in the temporary file store. */
+const stored = new Set<string>()
+
+useStorage({
+  getStorageProvider: () => ({
+    deleteObject: async ({ key }: { key: string }) => stored.delete(key),
+  }),
+})
+
+async function storeFile(teamId: ObjectId): Promise<ObjectId> {
+  const groupId = new ObjectId()
+  const objectKey = groupId.toHexString()
+
+  await fileTransferGroups().insertOne({ _id: groupId, teamId, status: 'ready' } as never)
+  await fileTransferItems().insertOne({ groupId, teamId, objectKey, status: 'ready' } as never)
+  stored.add(objectKey)
+
+  return groupId
+}
 
 const enable = (actor: ObjectId) =>
   app.request(`/teams/${TEAM.toHexString()}/encryption`, {
@@ -140,6 +163,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     )
     expect((await teams().findOne({ _id: TEAM }))?.encryption).toBeUndefined()
     offered(true)
+    const teamIds = [TEAM.toHexString(), new ObjectId().toHexString()]
+
+    await agentConversations().insertMany(
+      teamIds.map((teamId) => ({ sessionId: teamId, teamId, forgottenFailure: 'boom' }) as never),
+    )
+    const files = [await storeFile(TEAM), await storeFile(TEAM)]
+    const elsewhere = await storeFile(new ObjectId())
     const response = await enable(ADMIN)
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
@@ -157,6 +187,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
       channelBridges: false,
       plaintextTurns: false,
     })
+
+    // Its stored turn reasons are cleared, and another team's are not.
+    const kept = await agentConversations()
+      .find({ sessionId: { $in: teamIds } })
+      .sort({ sessionId: 1 })
+      .toArray()
+
+    expect(kept.filter((row) => row.forgottenFailure).map((row) => row.teamId)).toEqual([
+      teamIds[1]!,
+    ])
+    await agentConversations().deleteMany({ sessionId: { $in: teamIds } })
+
+    // The files it had stored are gone, and another team's are not.
+    const left = { $in: [...files, elsewhere] }
+
+    expect([...stored]).toEqual([elsewhere.toHexString()])
+    expect(await fileTransferItems().distinct('groupId', { groupId: left })).toEqual([elsewhere])
+    expect(await fileTransferGroups().distinct('_id', { _id: left })).toEqual([elsewhere])
+    await fileTransferItems().deleteMany({ groupId: elsewhere })
+    await fileTransferGroups().deleteOne({ _id: elsewhere })
 
     // Asking again changes nothing.
     const again = (await (await enable(ADMIN)).json()) as typeof body

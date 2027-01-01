@@ -141,6 +141,7 @@ class HomeNavigationFixtureDeviceTest {
                 val googleClient = request.method == "GET" && path in setOf("/teams/${a.id}/google-oauth-client", "/teams/${b.id}/google-oauth-client")
                 val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
+                val mentions = request.method == "GET" && path == "/agent/channels/mentions" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
                 val teamInvitations = request.method == "GET" && path in setOf("/teams/${a.id}/invitations", "/teams/${b.id}/invitations")
                 val leave = request.method == "POST" && path == "/teams/${a.id}/leave"
@@ -153,7 +154,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!botFaces && !newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!botFaces && !newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !mentions && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -204,6 +205,7 @@ class HomeNavigationFixtureDeviceTest {
                             """{"conversations":[{"sessionId":"fixture-chat","teamId":"${request.url.queryParameter("teamId")}","title":"Synthetic active conversation","archivedAt":null,"canManage":true,"isOwner":true,"createdAt":"2026-01-01T00:00:00Z"}],"nextCursor":null}"""
                     }
                     plans -> """{"plans":[],"hasMore":false}"""
+                    mentions -> """{"mentions":[]}"""
                     members -> """{"members":[]}"""
                     teamInvitations -> """{"invitations":[]}"""
                     leave -> { memberships = memberships.filter { it.id != a.id }; "{}" }

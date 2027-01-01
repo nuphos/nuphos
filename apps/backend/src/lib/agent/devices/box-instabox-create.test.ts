@@ -17,7 +17,7 @@ import { useJoinTokens } from '@/lib/test/doubles/join-tokens'
 import { useObservability } from '@/lib/test/doubles/observability'
 
 import { createBox } from './box-instabox'
-import { BOX_INSTALL_COMMAND } from './box-instabox-client'
+import { AGENT_COMMAND, BOX_INSTALL_COMMAND } from './box-instabox-client'
 
 import type { AgentDevice } from './store'
 
@@ -460,6 +460,64 @@ test('a host that joined stays, though instabox answered the exec that started i
   expect(killed).toEqual([])
 })
 
+test('a start command instabox lost is sent again, and the Box joins', async () => {
+  let hostStarts = 0
+  let started = false
+  let settled = () => {}
+  const done = new Promise<void>((resolve) => {
+    settled = resolve
+  })
+  const machine = {
+    sandboxId: 'm_1',
+    setAutoSuspend: () => Promise.resolve(),
+    commands: {
+      run: (command: string) => {
+        if (command !== AGENT_COMMAND) return Promise.resolve({})
+        // The first one never reaches the machine; the SDK gives up on its answer.
+        if (++hostStarts === 1)
+          return Promise.reject(
+            new InstaboxTimeoutError('POST /v1/machines/m_1/exec timed out after 15000 ms', {
+              code: 'request_timeout',
+            }),
+          )
+        started = true
+
+        return Promise.resolve({})
+      },
+    },
+  } as unknown as Sandbox
+
+  installStore({
+    setAgentDeviceBoxSandbox: () => Promise.resolve(true),
+    deleteAgentDevice: (_userId: string, deviceId: string) => {
+      deleted.push(deviceId)
+      settled()
+
+      return Promise.resolve(true)
+    },
+  })
+  installTokens({
+    issueDeviceJoinToken: () => Promise.resolve({ token: 't' } as never),
+    deleteDeviceJoinTokens: () => Promise.resolve(),
+  })
+  // Present only once a start command has run on the machine.
+  installPresence({
+    waitForPresence: () => {
+      if (started) setTimeout(settled, 10)
+
+      return Promise.resolve(started)
+    },
+  })
+  spies.push(spyOn(Sandbox, 'create').mockResolvedValue(machine))
+  spies.push(spyOn(Sandbox, 'connect').mockResolvedValue(machine))
+
+  await createBox('u1', teamId, 'Box', { accountId })
+  await done
+
+  expect(hostStarts).toBe(2)
+  expect(deleted).toEqual([])
+})
+
 test('a gifted OpenRouter key is recorded on the Box, written to its OpenCode, and revoked when the Box is discarded', async () => {
   const savedFetch = globalThis.fetch
   const openRouter: string[] = []
@@ -604,4 +662,65 @@ test('the OpenRouter config is written though instabox answers its exec after th
     provider: { openrouter: { options: { apiKey: 'sk-or-v1-gift' } } },
   })
   expect(deleted).toEqual([])
+})
+
+test('a Box is not provisioned without its OpenCode config when only the install’s exec is answered', async () => {
+  const savedFetch = globalThis.fetch
+  const written: string[] = []
+  let execs = 0
+  let settled = () => {}
+  const done = new Promise<void>((resolve) => {
+    settled = resolve
+  })
+  // As production saw it: the install is answered, and no exec waited for after it is.
+  const machine = {
+    sandboxId: 'm_1',
+    setAutoSuspend: () => Promise.resolve(),
+    commands: {
+      run: (
+        _command: string,
+        options?: { background?: boolean; envs?: Record<string, string> },
+      ) => {
+        if (options?.background) return Promise.resolve({})
+        execs += 1
+        if (execs > 1)
+          return Promise.reject(
+            new InstaboxTimeoutError('exec timed out after 60000 ms', { code: 'request_timeout' }),
+          )
+        if (options?.envs?.OPENCODE_CONFIG) written.push(options.envs.OPENCODE_CONFIG)
+
+        return Promise.resolve({})
+      },
+    },
+  } as unknown as Sandbox
+
+  config.box.openRouterManagementKey = 'mgmt'
+  globalThis.fetch = Object.assign(
+    () => Promise.resolve(Response.json({ data: { hash: 'h1' }, key: 'sk-or-v1-gift' })),
+    { preconnect: savedFetch.preconnect },
+  )
+  installStore({
+    setAgentDeviceBoxSandbox: () => Promise.resolve(true),
+    agentDevices: () => ({ updateOne: () => Promise.resolve({ matchedCount: 1 }) }) as never,
+  })
+  installTokens({ issueDeviceJoinToken: () => Promise.resolve({ token: 't' } as never) })
+  installPresence({
+    waitForPresence: () => {
+      settled()
+
+      return Promise.resolve(true)
+    },
+  })
+  spies.push(spyOn(Sandbox, 'create').mockResolvedValue(machine))
+  spies.push(spyOn(Sandbox, 'connect').mockResolvedValue(machine))
+
+  try {
+    await createBox('u1', teamId, 'Box', { accountId, openRouterGift: true })
+    await done
+  } finally {
+    globalThis.fetch = savedFetch
+    delete config.box.openRouterManagementKey
+  }
+
+  expect(written).toHaveLength(1)
 })

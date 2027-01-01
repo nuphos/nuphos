@@ -15,7 +15,7 @@ import { logError } from '@/lib/observability'
 import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
 
 import { accountKeyOf } from './account-key'
-import { chooseCredential } from './choose'
+import { chooseCredential, withoutKeptForTriggers } from './choose'
 import { refreshGithubToken } from './github'
 import { isGoogleProvider, refreshGoogleToken, teamGoogleClient } from './google'
 import { refreshOAuth21Token } from './oauth21'
@@ -173,28 +173,40 @@ export async function personalOwnToken(
  */
 export async function ownPersonalCredentialOptions(userId: string, teamId: string) {
   const docs = await personalCredentials()
-    .find({ userId }, { projection: { provider: 1, login: 1, teamId: 1, reconnectRequiredAt: 1 } })
+    .find(
+      { userId },
+      {
+        projection: {
+          provider: 1,
+          login: 1,
+          teamId: 1,
+          composioAccountId: 1,
+          reconnectRequiredAt: 1,
+        },
+      },
+    )
     .toArray()
 
-  return docs
-    .filter(
-      (doc): doc is typeof doc & { provider: PersonalCredentialProvider } =>
-        doc.provider !== CUSTOM_MCP_PROVIDER &&
-        (doc.provider !== 'robinhood' || config.agent.robinhoodMcpEnabled) &&
-        (!doc.teamId || doc.teamId === teamId),
-    )
-    .map((doc) => ({
-      id: doc._id.toHexString(),
-      provider: doc.provider,
-      login: doc.login,
-      status: doc.reconnectRequiredAt ? ('reconnect_required' as const) : ('connected' as const),
-    }))
+  const offered = docs.filter(
+    (doc): doc is typeof doc & { provider: PersonalCredentialProvider } =>
+      doc.provider !== CUSTOM_MCP_PROVIDER &&
+      (doc.provider !== 'robinhood' || config.agent.robinhoodMcpEnabled) &&
+      (!doc.teamId || doc.teamId === teamId),
+  )
+
+  return withoutKeptForTriggers(offered).map((doc) => ({
+    id: doc._id.toHexString(),
+    provider: doc.provider,
+    login: doc.login,
+    status: doc.reconnectRequiredAt ? ('reconnect_required' as const) : ('connected' as const),
+  }))
 }
 
 /**
  * The member's Google account for one call: the one named by `connectionId`, or the only one
  * connected through this team. Several and none named is an error that lists them: nothing is
- * picked for the caller, and only the member's own accounts are ever considered.
+ * picked for the caller, and only the member's own accounts are ever considered. A connection
+ * kept for a Trigger is used only when named.
  */
 export async function teamCredentialFor(
   userId: string,
@@ -203,17 +215,14 @@ export async function teamCredentialFor(
   connectionId?: string,
   viaComposio = false,
 ): Promise<PersonalCredential | null> {
-  // Composio runs only the accounts connected through it, so a direct account never counts there.
-  const docs = await personalCredentials()
-    .find({
-      userId,
-      provider,
-      teamId,
-      ...(viaComposio && { composioAccountId: { $exists: true } }),
-    })
-    .toArray()
+  const docs = await personalCredentials().find({ userId, provider, teamId }).toArray()
+  const usable = connectionId ? docs : withoutKeptForTriggers(docs)
 
-  return chooseCredential(docs, connectionId)
+  // Composio runs only the accounts connected through it, so a direct account never counts there.
+  return chooseCredential(
+    viaComposio ? usable.filter((doc) => doc.composioAccountId) : usable,
+    connectionId,
+  )
 }
 
 /** Returns the current (or freshly refreshed) access token for a stored PersonalCredential. */

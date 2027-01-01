@@ -192,6 +192,11 @@ switches to the authorized workspace. It never submits a message or approves a
 computer permission from a link. Invalid links are ignored. Inaccessible destinations show
 a generic unavailable/access-denied state without displaying another account's data.
 
+A Board link, `https://nuphos.ai/teams/{teamId}/boards/{boardId}`, opens that Board
+when it is tapped in a chat or handed over by the website as `nuphos://open`. Its
+query and fragment are ignored. The app does not claim Board addresses from other
+apps.
+
 The website verification endpoint is maintained by `zeabur/nuphos-landingpage`.
 Its approved certificate list must match the actual installed APK signer; the
 Play app-signing certificate is distinct from the upload certificate. An empty

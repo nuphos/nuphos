@@ -85,6 +85,10 @@ const SEALED_TITLE = new RegExp(`^${TITLE}e2e1\\.[1-9]\\d{0,3}\\.[\\w-]{59,900}$
  */
 export const isSealedTitle = (value?: string): boolean => SEALED_TITLE.test(value ?? '')
 
+/** Words of any length sealed as a title is, such as a question card's, which shows in lists and chats too. */
+export const isSealedName = (value: unknown): value is string =>
+  typeof value === 'string' && value.startsWith(TITLE) && SEALED_TEXT.test(value)
+
 /** `title` cut to `max` characters by `cut`, unless it is sealed. */
 export const cutTitle = (title: string, max: number, cut = (text: string) => text.slice(0, max)) =>
   title.length > max && !isSealedTitle(title) ? cut(title) : title

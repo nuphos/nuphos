@@ -424,6 +424,8 @@ final class InboxUITests: XCTestCase {
     func testSnoozesAndDismissesAQuestionInTheInbox() throws {
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/snooze"] = ["status": 200, "body": ["ok": true]]
         responses["POST /agent/conversations/bot-release/decisions/q-notes/resolve"] = ["status": 200, "body": ["ok": true]]
+        // Added after setUp wrote the file, so write them for the app to find.
+        try listQuestions([deploy, notes, staging])
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
 
@@ -450,8 +452,9 @@ final class InboxUITests: XCTestCase {
         var request = (snoozed["inputRequests"] as? [[String: Any]])?.first ?? [:]
         request["snoozedUntil"] = ISO8601DateFormatter().string(from: .now.addingTimeInterval(3_600))
         snoozed["inputRequests"] = [request]
-        try listQuestions([snoozed, notes, staging])
         hour.tap()
+        // Written after the tap, so a poll can't close the sheet and its menu first.
+        try listQuestions([snoozed, notes, staging])
         if !wide {
             XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5))
             openQuestion("Which tone should the 1.4 release notes take?")
@@ -481,7 +484,8 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(listed("Post the 1.4 release notes to the blog too?").waitForExistence(timeout: 5))
         }
         let row = app.descendants(matching: .any).matching(identifier: "inbox.snoozed").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10) && row.isHittable, "No Snoozed section")
+        // The snooze may have read the list before that write: the next poll is 15 s away.
+        XCTAssertTrue(row.waitForExistence(timeout: 30) && row.isHittable, "No Snoozed section")
         XCTAssertTrue(app.staticTexts["Snoozed"].exists, "The Snoozed section has no heading")
         XCTAssertTrue(row.staticTexts["Roll out 1.4 to production?"].exists, "The snoozed row does not name its question")
         XCTAssertFalse(listed("Roll out 1.4 to production?").exists, "The snoozed question is still in the list")
@@ -922,7 +926,17 @@ final class InboxUITests: XCTestCase {
     /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
     /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
     func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
-        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        try assertOwnGmailSignsInFromTheCard(accounts: [])
+    }
+
+    /// One the provider now refuses is not connected either: the card signs in to it again.
+    func testAnOwnCredentialNeedingReconnectSignsInFromTheCard() throws {
+        try assertOwnGmailSignsInFromTheCard(accounts: [
+            ["provider": "gmail", "login": "riley@example.com", "status": "reconnect_required"]])
+    }
+
+    private func assertOwnGmailSignsInFromTheCard(accounts: [[String: String]]) throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": accounts]]
         responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
         var gmail = deploy
         gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
@@ -998,10 +1012,12 @@ final class InboxUITests: XCTestCase {
         choose.tap()
         XCTAssertTrue(account.waitForExistence(timeout: 10))
         account.tap()
+        app.buttons["Done"].firstMatch.tap()
+        // Answered after the tap, so a poll can't take the picker first. The save may read the list
+        // before this write, and the next poll is 15 s away.
         ops["inputRequests"] = [play, signIn, repo]
         try listQuestions([ops])
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 10),
+        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 30),
                       "The answered question is still listed")
         shot("4-answered-leaves")
 
@@ -1255,9 +1271,9 @@ final class InboxUITests: XCTestCase {
         openQuestion(question)
     }
 
-    private func expectWords(_ text: String, in field: XCUIElement? = nil, _ message: String) {
+    private func expectWords(_ text: String, in field: XCUIElement? = nil, _ message: String, timeout: TimeInterval = 10) {
         let holds = expectation(for: NSPredicate(format: "exists == true AND value == %@", text), evaluatedWith: field ?? words)
-        XCTAssertEqual(XCTWaiter.wait(for: [holds], timeout: 10), .completed, message)
+        XCTAssertEqual(XCTWaiter.wait(for: [holds], timeout: timeout), .completed, message)
     }
 
     private func answersSent() -> Int {
@@ -1559,7 +1575,7 @@ final class InboxUITests: XCTestCase {
 
     /// A multi-select's Send waits for the take: what was typed is not sent without what is being said.
     func testAMultiSelectWaitsForItsDictation() throws {
-        voice(says: said("the freeze ends", after: 6000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-rollout", "Rollout plan",
             ["id": "q-today", "category": "preference", "question": "Which regions ship today?",
@@ -1573,7 +1589,7 @@ final class InboxUITests: XCTestCase {
     /// Several questions wait for the take too: the wide form's Send, once every question is
     /// answered, and on iPhone, which asks them one at a time, the Next that leaves the question.
     func testSeveralQuestionsWaitForTheirDictation() throws {
-        voice(says: said("the freeze ends", after: 6000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-ops", "Release ops",
             ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
@@ -1604,7 +1620,7 @@ final class InboxUITests: XCTestCase {
     /// Only the wide form shows two boxes at once.
     func testReturnInAnotherQuestionWaitsForTheDictation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPhone asks one question at a time")
-        voice(says: said("the freeze ends", after: 8000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-ops", "Release ops",
             ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
@@ -1635,7 +1651,7 @@ final class InboxUITests: XCTestCase {
         words.tap()
         words.typeText("\n")
         XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Return was pressed")
-        expectWords("Wait until the freeze ends", in: fields.element(boundBy: 0), "What was said did not join what was typed")
+        expectWords("Wait until the freeze ends", in: fields.element(boundBy: 0), "What was said did not join what was typed", timeout: 30)
         XCTAssertEqual(answersSent(), 0, "Return left out what was being transcribed")
 
         fields.element(boundBy: 1).tap()
@@ -1644,6 +1660,10 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answers.map { $0["text"] as? String }, ["Wait until the freeze ends", "Next Monday"])
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
+
+    /// Long enough that the take is still being transcribed after the tap on the footer's button or
+    /// Return and the check that follows it, which a slow simulator can stretch past 10 s.
+    private let takeDelay = 20_000
 
     /// On an open question: types under the first "Other…", records, and taps the footer's button while
     /// it records and while it is transcribed. Then the take is cancelled, the next one kept, and the
@@ -1655,7 +1675,7 @@ final class InboxUITests: XCTestCase {
         other.tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Wait until")
-        XCTAssertTrue(send.isEnabled && send.label == titled, "The form is not ready to send")
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5) && send.label == titled, "The form is not ready to send")
 
         startRecording(app, mic: mics.firstMatch, stop: finish)
         shot("voice-\(name)-send-waits")
@@ -1676,7 +1696,7 @@ final class InboxUITests: XCTestCase {
         place.tap()
         XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Send was tapped")
         XCTAssertFalse(send.isEnabled, "Send can be tapped while a take is transcribed")
-        expectWords("Wait until the freeze ends", "What was said did not join what was typed")
+        expectWords("Wait until the freeze ends", "What was said did not join what was typed", timeout: 30)
         XCTAssertEqual(answersSent(), 0, "Send left out what was being transcribed")
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Send stays off after the take")
         shot("voice-\(name)-send-ready")

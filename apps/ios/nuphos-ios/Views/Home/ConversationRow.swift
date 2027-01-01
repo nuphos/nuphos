@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A Task row: its runtime on a tile, the title, then a dot-separated meta line,
-/// with its state in the gutter.
+/// A compact Task row with a trailing state indicator.
 struct ConversationRow<Accessory: View>: View {
     let conversation: AgentConversation
     /// Threads a folded parent hides; the row shows the most pressing of their states.
     var hidden: [AgentConversation] = []
     var depth = 0
-    /// The thread count, under the time.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The thread count and disclosure control.
     @ViewBuilder var accessory: Accessory
     @Environment(AgentStore.self) private var store
     private var observations: RuntimeObservations { store.observations }
@@ -21,44 +21,65 @@ struct ConversationRow<Accessory: View>: View {
     private func indicator(for row: AgentConversation) -> ConversationIndicator { store.indicator(for: row, team: team) }
 
     var body: some View {
-        ListRow(title: conversation.displayTitle, time: conversation.lastActiveAt, depth: depth) {
-            switch shownIndicator {
-            case .waiting:
-                ListRowMetrics.dot().accessibilityLabel("Needs your input")
-            case .turn:
-                ProgressView()
-                    .controlSize(.mini)
-                    .tint(Theme.muted)
-                    .accessibilityLabel("Running")
-            case .background:
-                ListRowMetrics.dot().accessibilityLabel("Background task running")
-            case .unread:
-                ListRowMetrics.dot().accessibilityLabel("Unread reply")
-            case .none:
-                if conversation.isNativeRuntime, observation?.unavailable != false {
-                    LucideIcon("circle-alert")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.muted)
-                        .accessibilityLabel("Runtime status unavailable")
-                } else if observation?.paused == true {
-                    LucideIcon("circle-alert")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.muted)
-                        .accessibilityLabel(observation?.status ?? String(localized: "Automatic continuation paused"))
-                }
-            }
-        } avatar: {
-            // A Task row, Bot or not, leads with its runtime, never a face (#1691).
-            RuntimeMark(runtime: conversation.agentRuntime, size: 22)
-                .frame(width: ListRowMetrics.avatar, height: ListRowMetrics.avatar)
-                .background(Theme.sunken, in: Circle())
+        HStack(spacing: 10) {
+            RuntimeMark(runtime: conversation.agentRuntime, size: ListRowMetrics.taskMark)
+                .frame(width: ListRowMetrics.taskMark, height: ListRowMetrics.taskMark)
                 .opacity(conversation.owner?.deactivated == true ? 0.5 : 1)
-        } detail: {
-            Text(meta)
-                .foregroundStyle(Theme.preview)
-                .lineLimit(1)
-        } accessory: {
-            accessory
+            title
+            state
+                .fixedSize()
+            accessory.fixedSize()
+        }
+        .padding(.leading, ListRowMetrics.taskInset + CGFloat(depth) * ThreadTree.indent)
+        .padding(.vertical, 2)
+        .frame(minHeight: ListRowMetrics.taskHeight)
+        .contentShape(Rectangle())
+    }
+
+    private var title: some View {
+        Text(conversation.displayTitle)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(Theme.heading)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityValue(meta)
+    }
+
+    @ViewBuilder private var state: some View {
+        switch shownIndicator {
+        case .waiting:
+            Image("lucide-circle-help")
+                .resizable()
+                .frame(width: 15, height: 15)
+                .foregroundStyle(Theme.heading)
+                .accessibilityLabel("Needs your input")
+        case .turn:
+            ProgressView()
+                .controlSize(.mini)
+                .tint(Theme.heading)
+                .accessibilityLabel("Running")
+        case .background:
+            Image("lucide-circle-dashed")
+                .resizable()
+                .frame(width: 13, height: 13)
+                .foregroundStyle(Theme.muted)
+                .accessibilityLabel("Background task running")
+        case .unread:
+            Circle().fill(Theme.unread)
+                .frame(width: 7, height: 7)
+                .accessibilityLabel("Unread reply")
+        case .none:
+            if conversation.isNativeRuntime, observation?.unavailable != false {
+                LucideIcon("circle-alert")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityLabel("Runtime status unavailable")
+            } else if observation?.paused == true {
+                LucideIcon("circle-alert")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityLabel(observation?.status ?? String(localized: "Automatic continuation paused"))
+            }
         }
     }
 
@@ -83,7 +104,7 @@ extension ConversationRow where Accessory == EmptyView {
     }
 }
 
-/// Bots and Tasks share the leading state gutter. At accessibility sizes the
+/// Bot rows reserve a leading state gutter. At accessibility sizes the
 /// name gets the full text width and the time moves below it alongside the avatar.
 struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -179,6 +200,9 @@ struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View 
 }
 
 enum ListRowMetrics {
+    static let taskInset: CGFloat = 16
+    static let taskMark: CGFloat = 18
+    static let taskHeight: CGFloat = 56
     static let avatar: CGFloat = 45
     /// The state's column, before the avatar.
     static let gutter: CGFloat = 26
@@ -194,8 +218,6 @@ enum ListRowMetrics {
 /// Which agent answers in a conversation, as the desktop sidebar's
 /// `RuntimeChatIcon` shows it: the provider's mark for a runtime, a message
 /// glyph for the built-in agent. An unknown provider leaves the space empty.
-/// It sits at the head of the meta line, so
-/// the trailing indicators can come and go without moving it.
 struct RuntimeMark: View {
     let runtime: String?
     var size: CGFloat = 14

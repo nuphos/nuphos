@@ -21,11 +21,12 @@ object RuntimeRemoval {
     /**
      * Anyone the computer is listed for can remove its `local` runtimes (online or offline), unless
      * already deleting. Team (cloud/external) runtimes are handled separately in `RuntimeDetailPage`,
-     * and development runtimes are never removable.
+     * and development runtimes are never removable. A Custom ACP runtime is its computer owner's to remove.
      */
     fun canRemove(runtime: AgentRuntime, device: RuntimeDevice?): Boolean {
         if (runtime.kind == "development" || runtime.deleting) return false
         val local = runtime.local ?: return false
+        if (runtime.provider == "custom" && device?.access != "owner") return false
         return !local.deviceId.isNullOrBlank() && localRemovalId(runtime) != null && device != null
     }
 

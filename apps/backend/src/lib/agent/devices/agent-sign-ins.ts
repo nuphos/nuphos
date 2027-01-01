@@ -1,8 +1,10 @@
+import { forgetAuthRefusal } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { logError } from '@/lib/observability'
 
 import { recordDeviceAccessChange } from './access-audit'
 import { registryKey } from './agent-registry'
 import { deviceOwner } from './box-access'
+import { localRuntimeId } from './local-runtime/address'
 import { LOCAL_AGENT_PROVIDERS } from './local-runtime/protocol'
 import { hostResets, requestAgentReset } from './pending-resets'
 import { agentDevices } from './store'
@@ -202,6 +204,8 @@ export async function forgetOwnSignIn(
     { userId, deviceId, box: { $exists: false } },
     { $pull: { signIns: { agent: provider } } },
   )
+
+  if (matchedCount > 0) await forgetAuthRefusal(localRuntimeId({ userId, deviceId, provider }))
 
   return matchedCount > 0
 }

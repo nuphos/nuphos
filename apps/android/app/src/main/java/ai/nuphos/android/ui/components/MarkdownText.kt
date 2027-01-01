@@ -186,6 +186,7 @@ fun MarkdownText(
     chips: Map<String, InlineTextContent> = emptyMap(),
     /** The viewer's own tinted bubble, where links take the text colour to stay readable, as on iOS. */
     ownBubble: Boolean = false,
+    attachmentDocument: Boolean = false,
 ) {
     val fallbackHandler = LocalUriHandler.current
     val uriHandler = remember(onLink, fallbackHandler) {
@@ -201,13 +202,15 @@ fun MarkdownText(
     }
 
     // A lone `~` stays a tilde (SingleTilde); each segment is its own document, so each is escaped on its own.
-    val segments = remember(text) {
-        splitMarkdownSegments(text).map { if (it is MarkdownSegment.Markdown) MarkdownSegment.Markdown(SingleTilde.escaped(it.text)) else it }
+    // A document has no chat embeds, automatic image loads or executable blocks.
+    val segments = remember(text, attachmentDocument) {
+        if (attachmentDocument) listOf(MarkdownSegment.Markdown(SingleTilde.escaped(text)))
+        else splitMarkdownSegments(text).map { if (it is MarkdownSegment.Markdown) MarkdownSegment.Markdown(SingleTilde.escaped(it.text)) else it }
     }
     val spacing = if (compact) MarkdownSpacing.Bubble else MarkdownSpacing.Chat
     val documentModifier = modifier.fillMaxWidth()
 
-    CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownStreaming provides streaming) {
+    CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownStreaming provides streaming, LocalAttachmentDocument provides attachmentDocument) {
         val body: @Composable () -> Unit = {
             if (segments.size == 1 && segments[0] is MarkdownSegment.Markdown) {
                 val single = (segments[0] as MarkdownSegment.Markdown).text
@@ -287,6 +290,8 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
     }
 }
 
+private val LocalAttachmentDocument = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>, ownBubble: Boolean) {
     // Parsed in place so a new message never draws as an empty bubble for a frame; a very long one stays off the main thread.
@@ -298,7 +303,7 @@ private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Bo
             colors = it.colors,
             typography = it.typography,
             padding = it.padding,
-            imageTransformer = Coil3ImageTransformerImpl,
+            imageTransformer = if (LocalAttachmentDocument.current) com.mikepenz.markdown.model.NoOpImageTransformerImpl() else Coil3ImageTransformerImpl,
             animations = it.animations,
             components = it.components,
             annotator = it.annotator,
@@ -666,6 +671,7 @@ private fun Modifier.trimBottom(amount: Dp) = layout { measurable, constraints -
 @Composable
 private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle, codeShade: Color, textColor: Color) {
     when {
+        LocalAttachmentDocument.current -> CodeBlockBody(code, language, style, codeShade, textColor)
         Visualize.runs(language, code) && !LocalMarkdownStreaming.current -> DisableSelection {
             VisualizeBlock(code) { CodeBlockBody(code, language, style, codeShade, textColor) }
         }

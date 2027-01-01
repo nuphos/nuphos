@@ -6,7 +6,11 @@ struct NuphosApp: App {
     #if canImport(UIKit)
     @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
     #endif
+    #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst)
+    @State private var session = CarVoiceBootstrap.enabled ? CarVoiceBootstrap.shared.auth : AuthSession()
+    #else
     @State private var session = AuthSession()
+    #endif
 
     #if DEBUG
     init() {

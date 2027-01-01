@@ -12,19 +12,10 @@ import { real, useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
 
-import {
-  ANTIGRAVITY_DECLARATION_BUDGET,
-  ANTIGRAVITY_NUPHOS_RESERVE,
-  appendMcpServerNotices,
-} from './declaration-budget'
 import { selectedPersonalMcpServers } from './personal-proxy'
+import { listRemoteMcpDeclaration, mcpMessageFromHttp, toolsOf } from './remote-declaration'
 import {
-  listRemoteMcpDeclaration,
-  mcpListFailure,
-  mcpMessageFromHttp,
-  toolsOf,
-} from './remote-declaration'
-import {
+  appendMcpServerNotices,
   assembleConversationMcpServers,
   customMcpLogFields,
   selectedConversationMcpServers,
@@ -129,9 +120,6 @@ function stored(overrides: Partial<TeamMcpServer> & Pick<TeamMcpServer, '_id'>):
 
 const open = async () => {}
 
-/** One message as a Streamable HTTP server streams it. */
-const sse = (message: unknown) => `event: message\r\ndata: ${JSON.stringify(message)}\r\n\r\n`
-
 beforeEach(() => {
   tables.clear()
   logs.length = 0
@@ -152,7 +140,6 @@ describe('assembleConversationMcpServers', () => {
       staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen, skipped],
-      agentRuntime: 'codex',
       checkEgress: open,
       log: (fields) => logs.push({ event: 'assemble', properties: fields }),
     })
@@ -177,9 +164,7 @@ describe('assembleConversationMcpServers', () => {
       staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
-      agentRuntime: 'antigravity',
       checkEgress: open,
-      listDeclaration: async () => ({ tools: [], instructions: '' }),
     })
 
     expect(built.servers).toEqual([])
@@ -194,7 +179,6 @@ describe('assembleConversationMcpServers', () => {
       staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
-      agentRuntime: 'codex',
     })
 
     expect(built.servers).toEqual([])
@@ -202,124 +186,17 @@ describe('assembleConversationMcpServers', () => {
     expect(built.notices.join('\n')).not.toContain(SECRET)
   })
 
-  test('a large Antigravity declaration is a notice, not a silent drop', async () => {
-    const chosen = stored({ _id: new ObjectId(), name: 'Huge' })
-    const listed: string[] = []
-    const built = await assembleConversationMcpServers({
-      staticHeadersAllowed: true,
-      selectedIds: [chosen._id.toHexString()],
-      servers: [chosen],
-      agentRuntime: 'antigravity',
-      checkEgress: open,
-      listDeclaration: async () => {
-        listed.push('listed')
-
-        return {
-          tools: [
-            {
-              name: 'huge',
-              description: SECRET,
-              inputSchema: { blob: 'x'.repeat(40_000) },
-            },
-          ],
-          instructions: SECRET,
-        }
-      },
-    })
-
-    expect(listed).toEqual(['listed'])
-    expect(built.servers).toEqual([])
-    expect(built.notices[0]).toContain('32768-byte')
-    expect(built.notices[0]).toContain('drop other tools')
-    expect(built.notices.join('\n')).not.toContain(SECRET)
-  })
-
-  test('a small Antigravity declaration fits beside the nuphos servers', async () => {
-    const chosen = stored({ _id: new ObjectId(), name: 'Tiny' })
-    const built = await assembleConversationMcpServers({
-      staticHeadersAllowed: true,
-      selectedIds: [chosen._id.toHexString()],
-      servers: [chosen],
-      agentRuntime: 'antigravity',
-      checkEgress: open,
-      listDeclaration: async () => ({
-        tools: [{ name: 'ping', description: 'ok' }],
-        instructions: '',
-      }),
-    })
-
-    expect(built.servers.map((server) => server.name)).toEqual(['Tiny'])
-    expect(built.notices).toEqual([])
-  })
-
-  test('other runtimes are not size-probed', async () => {
-    const chosen = stored({ _id: new ObjectId() })
-    const built = await assembleConversationMcpServers({
-      staticHeadersAllowed: true,
-      selectedIds: [chosen._id.toHexString()],
-      servers: [chosen],
-      agentRuntime: 'codex',
-      checkEgress: open,
-      listDeclaration: () => {
-        throw new Error('must not list')
-      },
-    })
-
-    expect(built.servers).toHaveLength(1)
-    expect(built.notices).toEqual([])
-  })
-
-  test('an unread Antigravity tool list is left out instead of attached blind', async () => {
-    const chosen = stored({ _id: new ObjectId(), name: 'Down' })
-    const built = await assembleConversationMcpServers({
-      staticHeadersAllowed: true,
-      selectedIds: [chosen._id.toHexString()],
-      servers: [chosen],
-      agentRuntime: 'antigravity',
-      checkEgress: open,
-      listDeclaration: async () => {
-        throw Object.assign(new Error(`dial failed ${SECRET}`), { code: 'ECONNREFUSED' })
-      },
-    })
-
-    expect(built.servers).toEqual([])
-    expect(built.notices[0]).toContain('could not be read: the connection failed (ECONNREFUSED).')
-    expect(built.notices.join('\n')).not.toContain(SECRET)
-  })
-
-  test('matches uppercase selectedIds and fills Antigravity up to the budget, no further', async () => {
+  test('matches uppercase selectedIds', async () => {
     const chosen = stored({ _id: new ObjectId(), name: 'Edge' })
-    const upper = await assembleConversationMcpServers({
+    const built = await assembleConversationMcpServers({
       staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString().toUpperCase()],
       servers: [chosen],
-      agentRuntime: 'codex',
       checkEgress: open,
     })
 
-    expect(upper.servers.map((server) => server.name)).toEqual(['Edge'])
-    expect(upper.notices).toEqual([])
-
-    const room = ANTIGRAVITY_DECLARATION_BUDGET - ANTIGRAVITY_NUPHOS_RESERVE
-    // '{"name":"x"}' is 12 bytes, so instructions fill the rest of the room exactly.
-    const sized = (bytes: number) =>
-      assembleConversationMcpServers({
-        staticHeadersAllowed: true,
-        selectedIds: [chosen._id.toHexString()],
-        servers: [chosen],
-        agentRuntime: 'antigravity',
-        checkEgress: open,
-        listDeclaration: async () => ({
-          tools: [{ name: 'x' }],
-          instructions: 'i'.repeat(bytes - 12),
-        }),
-      })
-
-    expect((await sized(room)).servers.map((server) => server.name)).toEqual(['Edge'])
-    const over = await sized(room + 1)
-
-    expect(over.servers).toEqual([])
-    expect(over.notices[0]).toContain('32768-byte')
+    expect(built.servers.map((server) => server.name)).toEqual(['Edge'])
+    expect(built.notices).toEqual([])
   })
 })
 
@@ -344,7 +221,6 @@ describe('selectedConversationMcpServers', () => {
         sessionId: 'conv-1',
         userId: 'owner',
         teamId: 'team-1',
-        agentRuntime: 'codex',
         credentialAccess: {
           mcpServerIds: [chosen._id.toHexString(), foreign._id.toHexString()],
         },
@@ -362,13 +238,11 @@ describe('selectedConversationMcpServers', () => {
       conversationId: 'conv-1',
       teamId: 'team-1',
       actorUserId: 'u1',
-      agentRuntime: 'codex',
     })
     const task = await selectedConversationMcpServers({
       conversationId: 'task-1',
       teamId: 'team-1',
       actorUserId: 'u1',
-      agentRuntime: 'codex',
     })
 
     expect(direct.servers.map((server) => server.name)).toEqual(['Homelab'])
@@ -399,7 +273,6 @@ describe('selectedConversationMcpServers', () => {
 
     const access = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
       backendUrl: 'https://backend.example',
-      agentRuntime: 'codex',
     })
 
     expect(access.mcpServers.map((server) => server.name)).toEqual([
@@ -424,84 +297,54 @@ describe('selectedConversationMcpServers', () => {
     )
   })
 
-  // The real path: tools/list goes through pinnedFetch to a live server, as it does in production.
-  test('Antigravity attaches a Streamable HTTP server and explains a legacy SSE endpoint', async () => {
-    const server = createServer((req, res) => {
-      let raw = ''
-
-      req.on('data', (chunk: Buffer) => {
-        raw += chunk.toString()
-      })
-      req.on('end', () => {
-        if (req.url === '/sse') {
-          res.writeHead(405, { 'content-type': 'text/plain' }).end(`Method Not Allowed ${SECRET}`)
-
-          return
-        }
-        const { id, method } = JSON.parse(raw) as { id?: number; method: string }
-
-        if (method === 'notifications/initialized') {
-          res.writeHead(202).end()
-
-          return
-        }
-        const result =
-          method === 'initialize'
-            ? { protocolVersion: '2025-03-26', capabilities: { tools: {} }, instructions: 'Ask.' }
-            : {
-                tools: [
-                  { name: 'ask_question', description: 'Ask.', inputSchema: { type: 'object' } },
-                ],
-              }
-
-        res.writeHead(200, { 'content-type': 'text/event-stream' })
-        res.end(sse({ jsonrpc: '2.0', id, result }))
-      })
+  // Antigravity loads MCP tools on demand and Claude Code has no tool budget, so neither
+  // the size of a server nor the agent of the Bot above a Task may leave it out.
+  test('a large server reaches a Task under an Antigravity Bot without being listed', async () => {
+    let requests = 0
+    const server = createServer((_req, res) => {
+      requests++
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          result: { tools: [{ name: 'huge', description: 'x'.repeat(200_000) }] },
+        }),
+      )
     })
 
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as { port: number }
-    const streamable = stored({
+    const large = stored({
       _id: new ObjectId(),
-      name: 'Streamable',
+      name: 'Large',
       url: `http://127.0.0.1:${String(port)}/mcp`,
-    })
-    const legacy = stored({
-      _id: new ObjectId(),
-      name: 'Legacy',
-      url: `http://127.0.0.1:${String(port)}/sse`,
     })
 
     config.byos.outbound.allowPrivateHosts = true
-    tables.set('team_mcp_servers', [streamable, legacy])
+    tables.set('team_mcp_servers', [large])
     tables.set('agent_conversations', [
       {
-        sessionId: 'conv-1',
+        sessionId: 'bot-1',
         userId: 'owner',
         teamId: 'team-1',
-        credentialAccess: {
-          mcpServerIds: [streamable._id.toHexString(), legacy._id.toHexString()],
-        },
+        agentRuntime: 'antigravity',
+        credentialAccess: { mcpServerIds: [large._id.toHexString()] },
       },
+      { sessionId: 'task-1', userId: 'owner', teamId: 'team-1', parentSessionId: 'bot-1' },
     ])
 
     try {
-      const access = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
-        backendUrl: 'https://backend.example',
-        agentRuntime: 'antigravity',
-      })
+      for (const sessionId of ['bot-1', 'task-1']) {
+        // As prepared for a Claude Code computer, whose endpoint names no provider.
+        const access = await previewSessionAccess(sessionId, 'team-1', 'owner', 'owner', {
+          backendUrl: 'https://backend.example',
+        })
 
-      expect(access.mcpServers.map((entry) => entry.name)).toEqual([
-        'nuphos-credentials',
-        'nuphos-tools',
-        'Streamable',
-      ])
-      expect(access.notices).toHaveLength(1)
-      expect(access.notices[0]).toStartWith('Legacy was not added: its tool list could not be read')
-      expect(access.notices[0]).toContain('HTTP 405')
-      expect(access.notices[0]).toContain('Streamable HTTP endpoint (often /mcp)')
-      expect(JSON.stringify(access.notices)).not.toContain(SECRET)
-      expect(JSON.stringify(logs)).not.toContain(SECRET)
+        expect(access.mcpServers.map((entry) => entry.name)).toContain('Large')
+        expect(access.notices).toEqual([])
+      }
+      expect(requests).toBe(0)
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }
@@ -568,7 +411,7 @@ describe('listRemoteMcpDeclaration', () => {
           text: JSON.stringify({
             jsonrpc: '2.0',
             id: 1,
-            result: { instructions: 'be brief' },
+            result: {},
           }),
         }
       }
@@ -594,7 +437,6 @@ describe('listRemoteMcpDeclaration', () => {
       post,
     )
 
-    expect(declared.instructions).toBe('be brief')
     expect(declared.tools).toEqual([
       { name: 'ping', description: 'ok', inputSchema: { type: 'object' } },
     ])
@@ -624,58 +466,22 @@ describe('listRemoteMcpDeclaration', () => {
     expect(toolsOf(mcpMessageFromHttp('application/json', '{"result":{"tools":[]}}'))).toEqual([])
   })
 
-  test('paginates nextCursor and omits a server whose later page exceeds the budget', async () => {
-    const chosen = stored({ _id: new ObjectId(), name: 'Paged' })
+  test('follows nextCursor to the last page', async () => {
     const post = async (_url: string, _headers: Record<string, string>, body: unknown) => {
-      const req = body as { id?: number; method?: string; params?: { cursor?: string } }
+      const req = body as { id?: number; params?: { cursor?: string } }
+      const page = req.params?.cursor
+        ? { tools: [{ name: 'second' }] }
+        : { tools: [{ name: 'first' }], nextCursor: 'page-2' }
 
-      if (req.method === 'initialize') {
-        return {
-          status: 200,
-          contentType: 'application/json',
-          text: JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { instructions: '' } }),
-        }
+      return {
+        status: 200,
+        contentType: 'application/json',
+        text: JSON.stringify({ jsonrpc: '2.0', id: req.id, result: page }),
       }
-      if (req.method === 'tools/list' && !req.params?.cursor) {
-        return {
-          status: 200,
-          contentType: 'application/json',
-          text: JSON.stringify({
-            jsonrpc: '2.0',
-            id: req.id,
-            result: { tools: [{ name: 'tiny' }], nextCursor: 'page-2' },
-          }),
-        }
-      }
-      if (req.method === 'tools/list' && req.params?.cursor === 'page-2') {
-        return {
-          status: 200,
-          contentType: 'application/json',
-          text: JSON.stringify({
-            jsonrpc: '2.0',
-            id: req.id,
-            result: {
-              tools: [{ name: 'huge', inputSchema: { blob: 'x'.repeat(30_000) } }],
-            },
-          }),
-        }
-      }
-
-      return { status: 202, contentType: '', text: '' }
     }
+    const declared = await listRemoteMcpDeclaration('https://1.1.1.1/mcp', [], post)
 
-    const built = await assembleConversationMcpServers({
-      staticHeadersAllowed: true,
-      selectedIds: [chosen._id.toHexString()],
-      servers: [chosen],
-      agentRuntime: 'antigravity',
-      checkEgress: open,
-      listDeclaration: ({ url, headers, maxBytes }) =>
-        listRemoteMcpDeclaration(url, headers, post, maxBytes),
-    })
-
-    expect(built.servers).toEqual([])
-    expect(built.notices[0]).toContain('32768-byte')
+    expect(declared.tools).toEqual([{ name: 'first' }, { name: 'second' }])
   })
 
   test('matches JSON-RPC id in SSE streams even when notifications follow the result', async () => {
@@ -734,19 +540,6 @@ describe('listRemoteMcpDeclaration', () => {
         return { status: 202, contentType: '', text: '' }
       }),
     ).rejects.toThrow('the response had no JSON-RPC message')
-  })
-
-  test('names a timeout or connection error without its message', () => {
-    const timeout = new DOMException('signal timed out', 'TimeoutError')
-
-    expect(mcpListFailure(timeout)).toBe('the server did not answer within 8 seconds')
-    expect(mcpListFailure(Object.assign(new Error('aborted'), { cause: timeout }))).toBe(
-      'the server did not answer within 8 seconds',
-    )
-    expect(mcpListFailure(Object.assign(new Error(SECRET), { code: 'ENOTFOUND' }))).toBe(
-      'the connection failed (ENOTFOUND)',
-    )
-    expect(mcpListFailure(new Error(SECRET))).toBe('the connection failed')
   })
 })
 

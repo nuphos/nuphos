@@ -159,6 +159,7 @@ test('serverNameProblem agrees with the backend name rule', () => {
     'nuphos-tools',
     'NUPHOS-Credentials',
     'nuphos-tools_2',
+    'nuphos-desktop',
     'nuphos',
     'NuphosTools',
   ]) {
@@ -175,5 +176,5 @@ test('serverNameProblem agrees with the backend name rule', () => {
   )
 
   assert.ok(backend.includes('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/'))
-  assert.ok(backend.includes('/^nuphos([-_]*(credentials|tools)([-_].*)?)?$/i'))
+  assert.ok(backend.includes('/^nuphos([-_]*(credentials|tools|desktop)([-_].*)?)?$/i'))
 })

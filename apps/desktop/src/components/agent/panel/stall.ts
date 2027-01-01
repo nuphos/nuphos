@@ -94,22 +94,22 @@ export const PRESETS = [
   {
     icon: FileSearch,
     title: t('Investigate a CrashLoopBackOff'),
-    prompt: 'Why is my pod stuck in CrashLoopBackOff and how do I fix it?',
+    prompt: t('Why is my pod stuck in CrashLoopBackOff and how do I fix it?'),
   },
   {
     icon: Terminal,
     title: t('Tail logs across pods'),
-    prompt: 'Show me logs across all pods of a deployment, filter by level=error.',
+    prompt: t('Show me logs across all pods of a deployment, filter by level=error.'),
   },
   {
     icon: Bug,
     title: t('Diagnose a flaky service'),
-    prompt: 'A service is intermittently 502-ing. Walk me through diagnosing it.',
+    prompt: t('A service is intermittently 502-ing. Walk me through diagnosing it.'),
   },
   {
     icon: Shield,
     title: t('Review security posture'),
-    prompt: 'Audit the security groups and NACLs in my AWS account for risks.',
+    prompt: t('Audit the security groups and NACLs in my AWS account for risks.'),
   },
 ]
 

@@ -15,20 +15,12 @@ export function refuseOpening(log) {
 }
 
 export function refuse(text, outOfUsage, turn) {
-  // The same lookup failing after a tool ran, as it can once Codex refreshes its sign-in.
-  if (text.includes('E2E_CODEX_ROUTING_AFTER_TOOL')) {
-    const update = {
-      sessionUpdate: 'tool_call',
-      toolCallId: 'routing-after-tool',
-      title: 'Run the deploy',
-      status: 'completed',
-    }
+  // #9467: the agent no longer holds the session, ACP's "resource not found", while the flag
+  // stands, so the wake's retries on new sessions fail too.
+  const forgotten = `${process.env.E2E_ACP_LOG}.session-forgotten`
 
-    turn.send({ method: 'session/update', params: { sessionId: turn.sessionId, update } })
-    throw Object.assign(new Error('Internal error: workspace routing discovery timed out'), {
-      code: -32603,
-    })
-  }
+  if (text.includes('E2E_SESSION_FORGOTTEN') && existsSync(forgotten))
+    throw Object.assign(new Error('Resource not found: e2e-session'), { code: -32002 })
   // A session limit after the answer began, as Claude Code's adapter ends such a turn.
   if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
     const update = {

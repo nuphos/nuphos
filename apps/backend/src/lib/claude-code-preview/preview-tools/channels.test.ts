@@ -248,6 +248,24 @@ test('a Task opens a chat with the Bot above it in its place', async () => {
   })
 })
 
+// The speaker is in the chat anyway, so naming it alone invites no one.
+test('a Task opens no chat by inviting only the Bot above it', async () => {
+  await seed('task-a', { parentSessionId: 'agent-a' })
+  const before = (await channels()).length
+
+  for (const self of ['task-a', 'agent-a']) {
+    const result = await tools(self).channel_create?.({
+      label: 'x',
+      name: 'Merge queue',
+      agents: ['agent-a'],
+    })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result)).toContain('report_task')
+  }
+  expect(await channels()).toHaveLength(before)
+})
+
 test('a Task posts only where the Bot above it is', async () => {
   await seed('task-a', { parentSessionId: 'agent-a' })
   await seed('task-b', { parentSessionId: 'agent-b' })

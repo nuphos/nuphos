@@ -404,10 +404,15 @@ describe('waking a channel’s agents', () => {
   })
 
   describe('an agent whose last turn here was too long for its model (#7061)', () => {
+    const tooLong = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: prompt is too long',
+      -32603,
+    )
     const compaction = new OpenAbRpcError(
       '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
       -32603,
     )
+    let failure = tooLong
     let runs: string[] = []
     let failing = true
     const recordedAt = () =>
@@ -420,12 +425,13 @@ describe('waking a channel’s agents', () => {
     beforeEach(() => {
       runs = []
       failing = true
+      failure = tooLong
       installTurnRunner({
         claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
         runAgentForTrigger: async ({ sessionId }) => {
           if (sessionId === 'agent-a') {
             runs.push(sessionId)
-            if (failing) throw compaction
+            if (failing) throw failure
           }
 
           return { status: 'completed' }
@@ -444,6 +450,21 @@ describe('waking a channel’s agents', () => {
       // A moment later the next post is a new try: it is fixed, or fails once more.
       await recordedAt()
       await say('later')
+      await settle()
+      expect(runs).toHaveLength(2)
+    })
+
+    // A Bot's own chat: a channel with that one agent. Its session is replaced on this error (#9428).
+    test('a Bot’s chat answers the next message after a history too large to compact', async () => {
+      await agentConversations().updateOne(
+        { sessionId: 'channel' },
+        { $set: { userId: 'agent-a-owner', agentSessionIds: ['agent-a'] } },
+      )
+      failure = compaction
+      await say('hello')
+      await settle()
+      failing = false
+      await say('again')
       await settle()
       expect(runs).toHaveLength(2)
     })

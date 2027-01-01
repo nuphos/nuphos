@@ -9,7 +9,7 @@ const mirrored: string[] = []
 
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 useAgentRunStore({
-  mirrorAgentRunFrame: (_userId: string, _streamId: string, frame: string) => {
+  mirrorAgentRunFrame: (_userId: string, _sessionId: string, _streamId: string, frame: string) => {
     mirrored.push(frame)
   },
 })

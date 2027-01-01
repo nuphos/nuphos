@@ -1,5 +1,19 @@
 // How an agent's refusal reads: its adapter error, its notice, and whether it is out of usage.
-// No imports, so logging can classify a refusal without importing the backend's errors.
+// Only failure-words, so logging can classify a refusal without importing the backend's errors.
+
+import {
+  CLAUDE_SUBSCRIPTION_INACTIVE,
+  isAuthNotice,
+  isProductStateNotice,
+  isUsageLimitNotice,
+  PROVIDER_REFUSED,
+  PROVIDER_THROTTLED,
+  PROVIDER_USAGE_SPENT,
+  sanitizeUpstreamErrorText,
+  SUBSCRIPTION_INACTIVE_KIND,
+} from './failure-words'
+
+export { sanitizeUpstreamErrorText }
 
 /** The adapter's own JSON-RPC error, relayed by the gateway in `error.data` under -32603. */
 export type AcpAdapterError = { code: number; message: string }
@@ -60,74 +74,10 @@ export function acpErrorCode(error: OpenAbRpcError): number | undefined {
   return adapterError(error)?.code ?? error.code
 }
 
-/**
- * No usage left: the provider answered HTTP 402 (Grok Build: `usage balance exhausted`), or Grok
- * Build's 429 for a spent free allowance. Only credits or a reset fix it, so it is a product
- * state, not a transport failure or a passing throttle.
- */
-const PROVIDER_USAGE_SPENT =
-  /\(status (?:402 Payment Required\)|429 Too Many Requests\): subscription:free-usage-exhausted): ?([^\n]*)/u
-
 /** Claude: -32603 `Internal error: <notice>`. Codex: bare `Internal error`, notice on a `> ` line. */
 const CLAUDE_NOTICE = /^Internal error: (?:.* automatic compaction failed: )?([^\n]*)/u
 const DETAIL_NOTICE = /(?:^|\n)Internal error\n> (?:Error running remote compact task: )?([^\n]*)/u
-/**
- * The SDK's `USAGE_LIMIT_ERROR_PREFIXES`, Claude Code's `<model> requires usage credits.`, Codex's
- * (curly apostrophe), Anthropic's hold, OpenCode's free tier (1.x as the runtime relays it, 2.x
- * in its own error), and a spent OpenRouter key (`Key limit exceeded (total limit)`).
- */
-const CLAUDE_USAGE_LIMIT =
-  /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?(?:Free usage limit reached|Key limit exceeded)\b)/u
-/**
- * A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and
- * 401s, a provider key disabled or revoked (403), and DeepSeek Harness with no key for the provider
- * route it was set to use (`turn failed: llm-deepseek: no API key for provider route "…"`).
- */
-const CLAUDE_AUTH_FAILED =
-  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)/u
-/**
- * Credits run out, kept apart to hold each pattern's complexity down: Codex's workspace, an
- * Anthropic API key's own spend limit, OpenCode's newer `Free usage exceeded`, an OpenRouter
- * balance too low for the request (`This request requires more credits, or fewer max_tokens.` or
- * `Prompt tokens limit exceeded`) and DeepSeek's 402 as DeepSeek Harness fails the turn
- * (`turn failed: Insufficient Balance`), and Codex's API account out of quota (`Quota exceeded.`).
- */
-const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|Quota exceeded\. Check your plan and billing details|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
-/**
- * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past
- * due), kept apart like CREDITS_EXHAUSTED. Adapters that send it also add `errorKind` on a `> `
- * line, read first; the wording is the fallback.
- */
-const CLAUDE_SUBSCRIPTION_INACTIVE = /^Claude Code can['’]t use your Claude subscription\b/u
-const SUBSCRIPTION_INACTIVE_KIND = /(?:^|\n)> \{[^\n]*"errorKind":"oauth_org_not_allowed"/u
 const SUBSCRIPTION_RENEW_URL = /\bPay or renew at (https:\/\/[^\s)]+)/u
-/** Codex's API key, project or organization at its configured spend limit. */
-const CODEX_SPEND_LIMIT = /^Your API (?:key|project|organization) has reached its spend limit\b/u
-const isAuthNotice = (n: string) =>
-  CLAUDE_AUTH_FAILED.test(n) || CLAUDE_SUBSCRIPTION_INACTIVE.test(n)
-const isUsageLimitNotice = (n: string) =>
-  CLAUDE_USAGE_LIMIT.test(n) || CREDITS_EXHAUSTED.test(n) || CODEX_SPEND_LIMIT.test(n)
-const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || isAuthNotice(n)
-
-/**
- * Provider workspace and key management links embedded in upstream error text (such as
- * OpenRouter's `/workspaces/...` or `/settings/keys/...` URLs) are trimmed to the provider origin
- * so end users are not shown unactionable dashboard paths.
- */
-const PROVIDER_MANAGEMENT_URL =
-  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()`*\]]+/giu
-const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':'])
-
-export function sanitizeUpstreamErrorText(text: string): string {
-  return text.replace(PROVIDER_MANAGEMENT_URL, (url) => {
-    let end = url.length
-
-    while (end > 0 && TRAILING_PUNCTUATION.has(url.charAt(end - 1))) end -= 1
-
-    return `https://openrouter.ai${url.slice(end)}`
-  })
-}
 
 /** The agent's own reason: after `Internal error: `, or a usage/sign-in notice on a `> ` line. */
 export function claudeNotice(error: unknown): string | undefined {
@@ -141,10 +91,13 @@ export function claudeNotice(error: unknown): string | undefined {
 }
 
 /** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
-function subscriptionInactive(error: OpenAbRpcError): boolean {
+export function subscriptionInactive(error: OpenAbRpcError): boolean {
   const messages = [adapterError(error)?.message, error.message]
 
-  return messages.some((message) => message && SUBSCRIPTION_INACTIVE_KIND.test(message))
+  return (
+    CLAUDE_SUBSCRIPTION_INACTIVE.test(claudeNotice(error) ?? '') ||
+    messages.some((message) => message && SUBSCRIPTION_INACTIVE_KIND.test(message))
+  )
 }
 
 /** Where to renew, when Claude Code's notice for an unusable subscription names it. */
@@ -231,22 +184,6 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   return usageExhaustedNotice(reason)
 }
 
-/**
- * The provider throttled or could not serve the request: HTTP 429, a rate limit, or an overload
- * (Anthropic's `overloaded_error`, 529). It clears on its own, so it is not a fault of ours. Only
- * errors from outside the backend count. Agent turn sites apply it; `logError` does not, so
- * other integrations' throttles keep their severity.
- */
-const PROVIDER_THROTTLED = [
-  /\b(?:status|HTTP|API Error:?)\s*(?:429|529)\b/iu,
-  /\b429 Too Many Requests\b/iu,
-  /\brate[_ -]?limit(?:ed|_error| exceeded| reached)?\b/iu,
-  /\boverloaded_error\b/iu,
-  // A runtime relaying the provider's bare status: OpenCode's `turn failed: 429: {…}`, a gateway's
-  // `The model provider refused the request: 429: {…}`.
-  /\b(?:turn failed|refused the request): 429\b/u,
-]
-
 export function isUpstreamRateLimit(error: unknown): boolean {
   let cause: unknown = error
 
@@ -262,25 +199,6 @@ export function isUpstreamRateLimit(error: unknown): boolean {
 
   return false
 }
-
-/**
- * The model provider itself refused the turn, told by how the runtime relays it rather than by
- * each provider's wording: a provider-scoped `errorName` on a `> ` detail line (`provider.quota`),
- * or the provider's own 402, 403 or 503 status, which mean the account, plan or availability.
- * Other 4xx stay reported: a 400, 404 or 422 often means the request we built was malformed. The
- * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
- * transport and runtime failures; only the busy wording without a status is matched with it.
- * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
- * (or its session one) and a key's `monthly spend cap`. The user's provider account or plan
- * decides it, not our code.
- */
-const PROVIDER_REFUSED = [
-  /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
-  /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
-  /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
-  /\bhave reached your (?:session|hourly|daily|weekly|monthly) usage limit\b/u,
-  /\bmonthly spend cap on this API key\b/u,
-]
 
 export function isProviderRefusal(error: unknown): boolean {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {

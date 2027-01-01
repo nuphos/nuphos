@@ -11,6 +11,7 @@ import { reportUndelivered, runTurn } from './conversation-turn'
 import { getConversationBySessionId } from './db'
 import { canReplyIn } from './devices/conversation-computer'
 import { listPendingUserMessages, queueHead, takePendingUserMessages } from './pending-queue'
+import { reportLost } from './requeue-report'
 import {
   queuedTurnSettled,
   requeueTurnQueue,
@@ -21,6 +22,7 @@ import {
 import { openSignInRequest, releaseWhenAskLapses } from './sign-in-request'
 import { absentAgentError, mayStartLater, passesSoon, withinOfflineGrace } from './turn-offline'
 import { turnRunner } from './turn-runner'
+import { keepUnrunAsks } from './unsaid-messages'
 
 import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-message-types'
@@ -85,6 +87,9 @@ async function holdForReattach(
       waiting,
       // Moved, it gets that agent's grace.
       offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
+    }).catch(async (error: unknown) => {
+      if (!waiting) await reportLost(target.userId, target.sessionId, head, target.teamId)
+      throw error
     })
 
     return
@@ -93,14 +98,17 @@ async function holdForReattach(
 
   if (told.length === 0) return
   const absent = await absentAgentError(target)
+  const why = absent?.message ?? 'the computer running this agent did not reconnect.'
+  const at = { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId }
 
   await reportUndelivered(
-    { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
+    at,
     told,
-    `was not sent: ${absent?.message ?? 'the computer running this agent did not reconnect.'}`,
+    `was not sent: ${why}`,
     absent ??
       new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
   )
+  await keepUnrunAsks(at, told, why)
 }
 
 /**
@@ -122,12 +130,10 @@ async function waitForBox(
     if (!(error instanceof AppError) || error.code !== 'box_vcpu_limit') throw error
     const refused = await takePendingUserMessages(userId, sessionId, queueHead(queue, userId))
 
-    await reportUndelivered(
-      { userId, teamId: target?.teamId, targetSessionId: sessionId },
-      refused,
-      `did not run: ${error.message}`,
-      error,
-    )
+    const at = { userId, teamId: target?.teamId, targetSessionId: sessionId }
+
+    await reportUndelivered(at, refused, `did not run: ${error.message}`, error)
+    await keepUnrunAsks(at, refused, error.message)
   }
   retryQueuedTurn(userId, sessionId)
 

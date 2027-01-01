@@ -1,6 +1,6 @@
-// Whether the merge queue may merge a pull request, from the jobs of the iOS UI runs (ios-ui.yml)
-// its approval started on its head, read as JSON lines of {run, name, status, conclusion} on stdin.
-// A run still going, failed or missing keeps the pull request out of main.
+// Whether the merge queue may merge a pull request that changes files the iOS UI tests watch, from
+// the jobs of the iOS UI runs its approval started on its head: JSON lines of {run, name, status,
+// conclusion} on stdin. A run still going, failed, skipped or missing keeps it out of main.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -40,10 +40,8 @@ export function verdict(jobs) {
       outcome: 'fail',
       reason: `The iOS UI tests ended ${failed.conclusion} in run ${failed.run}.`,
     }
-  if (scope.some((job) => job.conclusion === 'success'))
-    return { outcome: 'pass', reason: 'No iOS UI change: the approval did not run the tests.' }
 
-  return { outcome: 'fail', reason: 'No approval started an iOS UI run on this head.' }
+  return { outcome: 'fail', reason: 'No approval ran the iOS UI tests on this head.' }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

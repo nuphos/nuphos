@@ -21,6 +21,7 @@ import { MessageResponse } from '../components/agent/MessageResponse'
 import { agentArtifactUrl } from '../components/agent/sessionUrl'
 import { ChartPlot } from '../components/ChartPlot'
 import { EmptyState } from '../components/EmptyState'
+import { useTeamRole } from '../hooks/useTeamRole'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
 import {
@@ -86,6 +87,9 @@ export function ArtifactView({
       : null
   const [errors, setErrors] = useState<FrameErrors | null>(null)
   const [addingToDesign, setAddingToDesign] = useState(false)
+  const role = useTeamRole(teamId)
+  // Adding to a design writes it, which the backend refuses a Viewer.
+  const canEdit = role !== undefined && role !== 'VIEWER'
   const Icon = current ? KIND_ICONS[current.kind] : Shapes
   const [pane, width] = usePaneWidth()
 
@@ -152,7 +156,9 @@ export function ArtifactView({
             }}
             onAskAgent={onAskAgent}
             // A design runs its screens' scripts; a file's preview never does.
-            onAddToDesign={onOpenDesign && !file ? () => setAddingToDesign(true) : undefined}
+            onAddToDesign={
+              canEdit && onOpenDesign && !file ? () => setAddingToDesign(true) : undefined
+            }
             onSaveToBoards={
               file
                 ? undefined
