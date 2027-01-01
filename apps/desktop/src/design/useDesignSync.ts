@@ -20,8 +20,8 @@ type Args = {
   shownName?: string | null
   /** True while a drag or draw is live: a merge then would move things under the cursor. */
   busyRef: RefObject<boolean>
-  /** Called when the server's document moved from `from` to `to` for a reason the
-   * undo history does not have: a teammate's or the agent's edit. */
+  /** Called when someone else's change (a teammate's, the agent's) takes the
+   * design from `from` to `to`: the undo history does not have it. */
   onRemote: (from: Design, to: Design) => void
 }
 
@@ -111,13 +111,15 @@ export function useDesignSync({
         )
         .then((remote) => {
           // A save made while this was on its way makes the answer stale: it would
-          // pass this client's own edit off as someone else's.
+          // move the baseline back, and undoing that save would send nothing.
           if (savingRef.current || baselineRef.current !== asked) return
           if (!remote || remote.updatedAt === asked.updatedAt) return
           const local = designRef.current
           const merged = mergeDesign(asked, local, remote)
 
-          onRemote(asked, remote)
+          // What changes on the canvas, not on the server: an edit of ours that
+          // the server has and the baseline lacks is not someone else's.
+          onRemote(local, merged)
           baselineRef.current = remote
           setDesign(merged)
           if (merged.name !== local.name) onRenameRef.current?.(merged.name)

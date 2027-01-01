@@ -35,6 +35,8 @@ const initial: Design = {
 
 let stored = initial
 let version = 0
+// The next save is applied, but its reply never arrives.
+let loseReply = false
 
 // What the server does with ops, whether they are this canvas's or a teammate's.
 function write(ops: DesignOp[]) {
@@ -74,6 +76,10 @@ Object.assign(dom, {
     },
     designsApplyOps: async (_team: string, _design: string, ops: DesignOp[]) => {
       write(ops)
+      if (loseReply) {
+        loseReply = false
+        throw new Error('timed out')
+      }
       const saved = structuredClone(stored)
 
       await held.save
@@ -244,5 +250,18 @@ test('a poll answered with the document from before a save is dropped', async ()
 
   await press('Undo')
   assert.deepEqual(onServer(), ['mine@0', 'theirs@600'])
+  await close()
+}, 15_000)
+
+test('undo takes back a move whose save reply was lost', async () => {
+  const { move, press, close } = await open()
+
+  loseReply = true
+  await move()
+  await afterSave()
+  await afterPoll()
+
+  await press('Undo')
+  assert.deepEqual(onServer(), ['mine@0'])
   await close()
 }, 15_000)
