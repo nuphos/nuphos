@@ -1,4 +1,6 @@
+import { forgetKeys } from '../vault/held-keys'
 import * as team from '../vault/team'
+import * as changes from '../vault/team-changes'
 import * as vault from '../vault/vault'
 
 export const vaultChannels = {
@@ -24,19 +26,18 @@ export const vaultChannels = {
   'vault:teamStatus': (_e: unknown, teamId: string) => team.teamStatus(teamId),
   'vault:teamJoin': (_e: unknown, teamId: string, deviceId?: string) =>
     team.teamJoin(teamId, deviceId),
-  'vault:teamApprove': (_e: unknown, teamId: string, recipientId: string, fingerprint: string) =>
-    team.teamApprove(teamId, recipientId, fingerprint),
-  'vault:teamApproveWithCode': (
-    _e: unknown,
-    teamId: string,
-    recipientId: string,
-    fingerprint: string,
-    code: string,
-  ) => team.teamApproveWithCode(teamId, recipientId, fingerprint, code),
-  'vault:teamRotate': (_e: unknown, teamId: string) => team.teamRotate(teamId),
+  'vault:teamApprove': (_e: unknown, teamId: string, recipientId: string, code: string) =>
+    changes.teamApprove(teamId, recipientId, code),
+  'vault:teamApproveWithCode': (_e: unknown, teamId: string, code: string) =>
+    changes.teamApproveWithCode(teamId, code),
+  'vault:teamRotate': (_e: unknown, teamId: string) =>
+    changes.teamRotate(teamId).finally(() => forgetKeys(teamId)),
   'vault:teamRemove': (_e: unknown, teamId: string, recipientId: string) =>
-    team.teamRemove(teamId, recipientId),
-  'vault:teamSetRecovery': (_e: unknown, teamId: string) => team.teamSetRecovery(teamId),
+    changes.teamRemove(teamId, recipientId).finally(() => forgetKeys(teamId)),
+  'vault:teamMemberRemoved': (_e: unknown, teamId: string, userId: string) =>
+    changes.teamMemberRemoved(teamId, userId).finally(() => forgetKeys(teamId)),
+  'vault:teamSetRecovery': (_e: unknown, teamId: string) =>
+    changes.teamSetRecovery(teamId).finally(() => forgetKeys(teamId)),
   'vault:teamVerifyRecovery': (_e: unknown, teamId: string, code: string) =>
-    team.teamVerifyRecovery(teamId, code),
+    changes.teamVerifyRecovery(teamId, code),
 }

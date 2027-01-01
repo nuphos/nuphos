@@ -4,13 +4,12 @@ import { useState } from 'react'
 import { api } from '../../api'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Button } from '../../components/ui/button'
-import { Checkbox } from '../../components/ui/checkbox'
 import { CountBadge } from '../../components/ui/count-badge'
 import { toast } from '../../components/ui/toast'
 import { useTeamMemberList } from '../../hooks/useTeamMemberList'
 import { t } from '../../i18n'
 
-import { badge } from './styles'
+import { badge, inputClasses } from './styles'
 import { vaultCard } from './VaultDevices'
 
 import type { TeamKeyRecipient, TeamKeyStatus, VaultStatus } from '../../types/vault'
@@ -36,7 +35,7 @@ export function TeamKeyDevices({
 }) {
   const members = useTeamMemberList(teamId)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
-  const [compared, setCompared] = useState(false)
+  const [code, setCode] = useState('')
   const run = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
     onSettled: onChanged,
@@ -53,7 +52,7 @@ export function TeamKeyDevices({
   const name = target?.name ?? ''
 
   function confirm(next: Confirming) {
-    setCompared(false)
+    setCode('')
     setConfirming(next)
   }
 
@@ -166,19 +165,25 @@ export function TeamKeyDevices({
               description: (
                 <>
                   {t(
-                    'Check that it shows this same fingerprint. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.',
+                    'Type the code {name} shows while it waits. Read it on that device, or over your own SSH connection: a code from a message does not count. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.',
+                    { name },
                   )}
-                  <span className="my-3 block rounded-md border border-line-control bg-surface px-3 py-2 text-center font-mono text-[14px] text-main">
-                    {target?.fingerprint}
-                  </span>
-                  <label className="flex items-start gap-2 text-main">
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={compared}
-                      onCheckedChange={(checked) => setCompared(checked)}
-                    />
-                    {t('I compared it on {name} and it matches.', { name })}
-                  </label>
+                  {target?.kind === 'computer' && (
+                    <span className="mt-3 block">
+                      {t('On a computer without the desktop app, this command shows it:')}
+                      <code className="mt-1 block select-all break-all rounded-md border border-line-control bg-surface-sheet px-2.5 py-2 font-mono text-[12px] text-main">
+                        nuphos vault team code --team {teamId} --user {target.userId}
+                      </code>
+                    </span>
+                  )}
+                  <input
+                    aria-label={t('Code shown on {name}', { name })}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className={`${inputClasses} mt-3 font-mono`}
+                  />
                   <span className="mt-3 block text-[12.5px] text-tertiary">
                     {t(
                       'You cannot undo what a device has already read. Removing it later stops future access only.',
@@ -187,7 +192,7 @@ export function TeamKeyDevices({
                 </>
               ),
               confirmLabel: t('Approve'),
-              confirmDisabled: !compared,
+              confirmDisabled: !code.trim(),
             }
           : {
               title: t('Remove {name}?', { name }),
@@ -196,18 +201,25 @@ export function TeamKeyDevices({
                   ? t(
                       'This is the only device that holds the team key, and there is no confirmed recovery code. Without it, nobody can open the team key again.',
                     )
-                  : t(
-                      'It gets no later version of the team key. Rotate the key afterwards so that new content is closed to it. What it already read stays readable to it.',
-                    ),
+                  : status.holds && target && target.id !== status.thisRecipientId
+                    ? t(
+                        'The team key gets a new version right away, without it. What it already read stays readable to it.',
+                      )
+                    : t(
+                        'It gets no later version of the team key. Rotate the key afterwards so that new content is closed to it. What it already read stays readable to it.',
+                      ),
               confirmLabel: t('Remove'),
               destructive: true,
             })}
         onConfirm={async () => {
           if (!target) return
-          if (confirming.action === 'approve')
-            await api.vaultTeamApprove(teamId, target.id, target.fingerprint)
-          else await api.vaultTeamRemove(teamId, target.id)
-          await onChanged()
+          try {
+            if (confirming.action === 'approve') await api.vaultTeamApprove(teamId, target.id, code)
+            else await api.vaultTeamRemove(teamId, target.id)
+          } finally {
+            // Also after a failure: a device can be gone without the new version.
+            await onChanged()
+          }
         }}
         onClose={() => setConfirming(null)}
       />

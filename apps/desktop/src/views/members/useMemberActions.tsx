@@ -153,6 +153,9 @@ export function useMemberActions({
     setActingRowKey(key)
     try {
       await api.atlasRemoveTeamMember(teamId, member.id)
+      await api
+        .vaultTeamMemberRemoved(teamId, member.id)
+        .catch((err) => toast.apiError(t('Member removed, but the team key was not changed'), err))
       // Mutation succeeded — a refresh failure only means the list is stale.
       try {
         await refreshRows()

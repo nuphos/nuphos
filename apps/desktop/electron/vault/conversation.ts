@@ -5,7 +5,6 @@
 
 import path from 'node:path'
 
-import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
 import { DESKTOP_CONFIG_PATH } from '../cli-config-path.ts'
@@ -22,8 +21,8 @@ import {
   sealName,
 } from './envelope.ts'
 import { sealedCall } from './computer-call.ts'
+import { keysFor } from './held-keys.ts'
 import { notes } from './sealed-teams.ts'
-import { teamKeys } from './team.ts'
 import { sealMessage } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
@@ -37,32 +36,6 @@ const place = (teamId: string, sessionId: string, key?: string): Place =>
 // Teams known to encrypt: turning it on is one way, so that is kept, also for the next start.
 const encrypted = new Set<string>()
 const kept = notes(path.join(path.dirname(DESKTOP_CONFIG_PATH), 'encrypted-teams'))
-const keys = new Map<string, Promise<Map<number, Buffer>>>()
-const watched = new WeakSet<AbortSignal>()
-
-function load(teamId: string) {
-  const loading = teamKeys(teamId)
-
-  keys.set(teamId, loading)
-  loading.catch(() => {
-    if (keys.get(teamId) === loading) keys.delete(teamId)
-  })
-
-  return loading
-}
-
-/** The team key's versions, kept until a sign-out or account switch; a newer version refetches once. */
-export async function keysFor(teamId: string, version?: number) {
-  const { signal } = await signedIn()
-
-  if (!watched.has(signal)) {
-    watched.add(signal)
-    signal.addEventListener('abort', () => keys.clear(), { once: true })
-  }
-  const held = await (keys.get(teamId) ?? load(teamId))
-
-  return version === undefined || held.has(version) ? held : load(teamId)
-}
 
 /** Whether this app knows that `teamId` encrypts; without one, whether any team does. */
 export function encrypts(teamId?: string): boolean {

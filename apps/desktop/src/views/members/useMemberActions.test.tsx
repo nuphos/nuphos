@@ -8,6 +8,8 @@ const resent: string[] = []
 const invitedAs: unknown[] = []
 // What the server answers for the invitation: an older one leaves out role and inviteUrl.
 let answered: Record<string, unknown> = {}
+const removals: string[] = []
+let keyChanges = true
 
 mock.module('../../api', () => ({
   api: {
@@ -22,6 +24,16 @@ mock.module('../../api', () => ({
       return { invitation: answered, emailSent }
     },
     atlasListTeamInvitations: async () => [],
+    atlasListTeamMembers: async () => {
+      removals.push('refresh')
+
+      return []
+    },
+    atlasRemoveTeamMember: async (_team: string, id: string) => removals.push(`member ${id}`),
+    vaultTeamMemberRemoved: async (_team: string, id: string) => {
+      removals.push(`team key without ${id}`)
+      if (!keyChanges) throw new Error('offline')
+    },
   },
 }))
 mock.module('../../components/ui/toast', () => ({
@@ -222,4 +234,22 @@ test('removing a member says what else goes with them', () => {
 
   assert.match(remove.confirm ?? '', /Computers they share here stop being shared/)
   assert.match(remove.confirm ?? '', /go to the team owner/)
+})
+
+test('removing a member also takes the team key from their devices', async () => {
+  const remove = () =>
+    actions()
+      .buildRowMenu({ kind: 'member', member: { id: 'leo', name: 'Leo', role: 'EDITOR' } } as never)
+      .find((item) => item.key === 'remove-member')
+      ?.onSelect?.()
+
+  shown.length = 0
+  await remove()
+  assert.deepEqual(removals.splice(0), ['member leo', 'team key without leo', 'refresh'])
+  assert.deepEqual(shown, [])
+
+  keyChanges = false
+  await remove()
+  assert.deepEqual(removals, ['member leo', 'team key without leo', 'refresh'])
+  assert.equal(shown[0]?.title, 'Member removed, but the team key was not changed')
 })

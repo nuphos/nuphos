@@ -1,19 +1,16 @@
 // The backend and other devices for Android's live TeamKeyFixtureDeviceTest, with the Desktop app's vault code.
 // `$E2E_ARTIFACTS/team-key.json` holds the test's arguments. Encryption goes on in this throwaway database only.
 // Create `$E2E_ARTIFACTS/phone-done` when the test ends.
-import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { fingerprint, generateDeviceKey } from '../../apps/desktop/electron/vault/crypto.ts'
 import { openField, sealField } from '../../apps/desktop/electron/vault/envelope.ts'
-import {
-  nextVersion,
-  unwrapTeamKey,
-  wrapTeamKey,
-} from '../../apps/desktop/electron/vault/team-key.ts'
+import { unwrapTeamKey, wrapTeamKey } from '../../apps/desktop/electron/vault/team-key.ts'
+import { holderOf, linkOf } from '../../apps/desktop/electron/vault/team-proof.ts'
 
+import { documentsWith } from './documents-with.ts'
 import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
 import { sealedComputer } from './sealed-computer.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
@@ -67,31 +64,6 @@ async function computer(who: Awaited<ReturnType<typeof person>>, name: string, t
   return { ...key, recipientId: String(recipient.id) }
 }
 
-/** How many documents of the whole database hold any of these words. */
-function documentsWith(words: string[]): number {
-  const script = `
-    import { MongoClient } from 'mongodb'
-    const [uri, name, ...words] = process.argv.slice(1)
-    const client = await new MongoClient(uri).connect()
-    let found = 0
-    let read = 0
-    for (const { name: collection } of await client.db(name).listCollections().toArray())
-      for await (const one of client.db(name).collection(collection).find()) {
-        read++
-        if (words.some((word) => JSON.stringify(one).includes(word))) found++
-      }
-    await client.close()
-    if (read === 0) throw new Error('The database is empty')
-    console.log(found)`
-
-  return Number(
-    execFileSync('bun', ['-e', script, mongoUri, DATABASE, ...words], {
-      cwd: resolve(import.meta.dirname, '../../apps/backend'),
-      timeout: 30_000,
-    }).toString(),
-  )
-}
-
 let failed = false
 
 try {
@@ -135,9 +107,18 @@ try {
   const mate = await joined('kenji', 'EDITOR')
   const path = `/teams/${teamId}/vault/team-key`
   const studio = await computer(owner, 'Studio Mac', path)
-  const made = nextVersion(teamId, owner.id, (await owner.call('GET', path)) as never)
+  const made = { version: 1, key: randomBytes(32) }
 
-  await owner.call('POST', `${path}/versions`, { version: made.version, wraps: made.wraps })
+  // As an app before nuphos/nuphos#7143 makes it: the phone's app approves with a fingerprint.
+  await owner.call('POST', `${path}/versions`, {
+    version: 1,
+    wraps: [
+      {
+        recipientId: studio.recipientId,
+        wrapped: wrapTeamKey(made.key, teamId, 1, studio.publicKey),
+      },
+    ],
+  })
 
   const chat = String(
     (await owner.call('POST', '/agent/channels', { teamId, title: 'Launch' })).sessionId,
@@ -208,15 +189,22 @@ try {
   if (!given.equals(made.key)) throw new Error('The teammate’s computer opened another key')
   console.log('PASS the teammate’s computer opens the key the phone gave it')
 
-  // Encryption goes on only with a linked version. No app makes one yet and none checks its values,
-  // so random ones stand in for them.
-  const proof = () => randomBytes(32).toString('base64')
-  const next = nextVersion(teamId, owner.id, (await owner.call('GET', path)) as never)
+  // Encryption goes on only with a linked version, which the administrator's computer makes.
+  const next = { version: 2, key: randomBytes(32) }
+  const keys = new Map([made, next].map(({ version: n, key: one }) => [n, one]))
 
   await owner.call('POST', `${path}/versions`, {
-    version: next.version,
-    link: proof(),
-    wraps: next.wraps.map((wrap) => ({ ...wrap, holder: proof() })),
+    version: 2,
+    link: linkOf(keys, teamId),
+    wraps: ((await owner.call('GET', path)).recipients as Json[]).map((one) => {
+      const to = Buffer.from(one.publicKey as string, 'base64')
+
+      return {
+        recipientId: one.id,
+        wrapped: wrapTeamKey(next.key, teamId, 2, to),
+        holder: holderOf(keys, teamId, to),
+      }
+    }),
   })
   console.log(`PASS version ${String(next.version)} is linked`)
   const keyOf = (version: number) => (version === next.version ? next.key : made.key)
@@ -279,7 +267,7 @@ try {
   console.log(
     'PASS the phone’s turn is stored sealed, reaches the computer’s agent, and so is the reply',
   )
-  const holding = documentsWith([POST, REPLY, ASK, ANSWER])
+  const holding = documentsWith(mongoUri, DATABASE, [POST, REPLY, ASK, ANSWER])
 
   if (holding !== 0) throw new Error(`${String(holding)} documents hold the words`)
   console.log('PASS no document in the database holds the words of the posts or the turn')

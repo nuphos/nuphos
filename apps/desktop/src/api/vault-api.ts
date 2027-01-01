@@ -15,17 +15,15 @@ export const vaultApi = {
   vaultDelete: (name: string) => window.api.vaultDelete(name),
   vaultTeamStatus: (teamId: string) => window.api.vaultTeamStatus(teamId),
   vaultTeamJoin: (teamId: string, deviceId?: string) => window.api.vaultTeamJoin(teamId, deviceId),
-  vaultTeamApprove: (teamId: string, recipientId: string, fingerprint: string) =>
-    window.api.vaultTeamApprove(teamId, recipientId, fingerprint),
-  vaultTeamApproveWithCode: (
-    teamId: string,
-    recipientId: string,
-    fingerprint: string,
-    code: string,
-  ) => window.api.vaultTeamApproveWithCode(teamId, recipientId, fingerprint, code),
+  vaultTeamApprove: (teamId: string, recipientId: string, code: string) =>
+    window.api.vaultTeamApprove(teamId, recipientId, code),
+  vaultTeamApproveWithCode: (teamId: string, code: string) =>
+    window.api.vaultTeamApproveWithCode(teamId, code),
   vaultTeamRotate: (teamId: string) => window.api.vaultTeamRotate(teamId),
   vaultTeamRemove: (teamId: string, recipientId: string) =>
     window.api.vaultTeamRemove(teamId, recipientId),
+  vaultTeamMemberRemoved: (teamId: string, userId: string) =>
+    window.api.vaultTeamMemberRemoved(teamId, userId),
   vaultTeamSetRecovery: (teamId: string) => window.api.vaultTeamSetRecovery(teamId),
   vaultTeamVerifyRecovery: (teamId: string, code: string) =>
     window.api.vaultTeamVerifyRecovery(teamId, code),

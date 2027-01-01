@@ -26,17 +26,15 @@ export type WindowVaultApi = {
   vaultTeamStatus(teamId: string): Promise<TeamKeyStatus>
   /** For this device, or for `deviceId`: a computer's Vault device this person manages. */
   vaultTeamJoin(teamId: string, deviceId?: string): Promise<void>
-  /** `fingerprint` is the one the person compared; a key swapped since is refused. */
-  vaultTeamApprove(teamId: string, recipientId: string, fingerprint: string): Promise<void>
-  vaultTeamApproveWithCode(
-    teamId: string,
-    recipientId: string,
-    fingerprint: string,
-    code: string,
-  ): Promise<void>
+  /** `code` is the one the waiting device shows. */
+  vaultTeamApprove(teamId: string, recipientId: string, code: string): Promise<void>
+  /** Lets this waiting device in with the team's recovery code. */
+  vaultTeamApproveWithCode(teamId: string, code: string): Promise<void>
   /** Makes the first version or the next one. */
   vaultTeamRotate(teamId: string): Promise<void>
   vaultTeamRemove(teamId: string, recipientId: string): Promise<void>
+  /** After a removal from the team. Does nothing where this device does not hold the key. */
+  vaultTeamMemberRemoved(teamId: string, userId: string): Promise<void>
   /** A new recovery code, returned once to show. */
   vaultTeamSetRecovery(teamId: string): Promise<string>
   vaultTeamVerifyRecovery(teamId: string, code: string): Promise<TeamKeyBackup>
