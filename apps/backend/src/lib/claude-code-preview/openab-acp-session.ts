@@ -1,8 +1,10 @@
 // Wire-level types for the OpenAB ACP client and the session-creation
 // options it forwards to the runtime's inner claude-agent-acp session.
+import { defaultsMeta } from './runtime-defaults-meta'
 import { runsBehindAcpShim } from './runtime-provider'
 
 import type { PreviewAgentUpdate, PreviewTextMetadata } from './preview-agent-update'
+import type { RuntimeDefaults, RuntimeSettings } from './runtime-defaults-meta'
 import type { OpenAbProvider } from './runtime-provider'
 
 export const ACP_INITIALIZE_PARAMS = {
@@ -67,11 +69,9 @@ export type OpenAbAcpClientOptions = {
   retireGraceMs?: number
 }
 
-/** Model settings the runtime applies when it creates the session. */
-export type RuntimeDefaults = { model?: string; fast?: string; effort?: string }
+export type { RuntimeDefaults }
 
-export type OpenAbSessionRuntime = {
-  defaults?: RuntimeDefaults
+export type OpenAbSessionRuntime = RuntimeSettings & {
   provider?: OpenAbProvider
   env?: Record<string, string>
   workingDirectory?: string
@@ -122,8 +122,7 @@ const REFRESHED_CREDENTIALS = [
   'NUPHOS_RUNTIME_SKILLS_TOKEN',
 ] as const
 
-// OpenAB rewrites these as per-session files on every prompt, so a live agent
-// reads the current value instead of the one its process env was spawned with.
+// OpenAB rewrites these as session files each prompt, so a live agent doesn't keep stale values.
 export function sessionCredentials(env: Record<string, string> = {}) {
   return Object.fromEntries(REFRESHED_CREDENTIALS.filter((key) => env[key]).map((k) => [k, env[k]]))
 }
@@ -155,7 +154,7 @@ export function sessionMeta(
         'dev.openab/permissionPolicy': 'relay',
         'ai.nuphos/runtimeAuthority': 2,
         ...openabMeta(runtime),
-        ...(runtime.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+        ...defaultsMeta(runtime),
         'ai.nuphos/codex': {
           ...(systemPrompt ? { developerInstructions: systemPrompt } : {}),
           ...(runtime.env ? { env: runtime.env } : {}),
@@ -163,15 +162,14 @@ export function sessionMeta(
       },
     }
   }
-  // Agents behind the runtime's ACP shim get one shape, which the shim turns into
-  // whatever each agent accepts (apps/runtime/image/acp-shim.mjs).
+  // One shape for the ACP shim to translate per agent (apps/runtime/image/acp-shim.mjs).
   if (runtime?.provider && runsBehindAcpShim(runtime.provider)) {
     return {
       _meta: {
         'dev.openab/permissionPolicy': 'relay',
         'ai.nuphos/runtimeAuthority': 2,
         ...openabMeta(runtime),
-        ...(runtime.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+        ...defaultsMeta(runtime),
         'ai.nuphos/session': {
           ...(systemPrompt ? { systemPrompt } : {}),
           ...(runtime.env ? { env: runtime.env } : {}),
@@ -183,7 +181,7 @@ export function sessionMeta(
     'dev.openab/permissionPolicy': 'relay',
     'ai.nuphos/runtimeAuthority': 2,
     ...openabMeta(runtime),
-    ...(runtime?.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+    ...defaultsMeta(runtime),
     ...(systemPrompt ? { systemPrompt: { append: systemPrompt } } : {}),
     ...claudeCodeOptions(runtime),
   }
@@ -201,10 +199,11 @@ export type PromptSessionContext = {
   e2e?: { teamId: string; conversationId: string; parentId?: string }
   /** Names this send, so a restarted runtime can tell whether its agent ever had it. */
   promptId?: string
+  /** The sender can send it again with the history, should the runtime replace the session. */
+  resendable?: boolean
 }
 
-// Re-presents the turn's session context on every prompt. OpenAB stores it for
-// respawns and refreshes the live agent's credential files from it.
+// Sent on every prompt: OpenAB keeps it for respawns and refreshes the agent's credential files.
 export function promptMeta(
   acknowledge: boolean,
   context: PromptSessionContext | undefined,
@@ -218,6 +217,7 @@ export function promptMeta(
             // Other agents read it in the prompt text.
             'ai.nuphos/instructionsUpdate':
               (context.runtime?.provider === 'codex' && context.instructionsUpdate) || undefined,
+            'ai.nuphos/refuseReplacedPrompt': context.resendable || undefined,
           },
           'dev.openab/mcpServers': context.mcpServers,
           'ai.nuphos/e2e': context.e2e,

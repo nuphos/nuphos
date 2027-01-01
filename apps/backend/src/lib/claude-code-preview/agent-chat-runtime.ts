@@ -11,10 +11,11 @@ import {
 import { backgroundWorkPrompt, noteLostInnerSession } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
-import { pendingTurnDefaults } from './own-session-config'
+import { pendingTurnSettings } from './own-session-config'
 import { codexAccountLookupFailed } from './plain-failure'
 import { promptFailure } from './prompt-failure'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
+import { promptLead, resendWhenReplaced } from './replaced-session-resend'
 import { retractedPrompt } from './retracted-notice'
 import { materializeRuntimeAttachments } from './runtime-attachments'
 import { noteTurnSignIn } from './runtime-auth-refusal'
@@ -191,7 +192,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
 
     activeTurn.client = client
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
-    nextContext.runtime.defaults = await pendingTurnDefaults(client, session, attachment)
+    Object.assign(nextContext.runtime, await pendingTurnSettings(client, session, attachment))
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
     // MCP tokens, runtime environment, and the personal portion of the system
     // prompt are execution-principal scoped. A shared Slack conversation can
@@ -234,17 +235,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
     const putBack: (() => Promise<unknown>)[] = []
     const work = await backgroundWorkPrompt(session, args, putBack)
-    // The lead ends with the current message's header, nearest its words.
-    const lead = [
-      attachments.length
-        ? 'Attached files are already on this runtime. Use your native image/file reading tools to inspect them before answering.'
-        : '',
-      await retractedPrompt(session, work.lost === 'session_lost', putBack),
-      session.endpoint.provider === 'codex' ? '' : update.text,
-      work.message,
-    ]
-      .filter(Boolean)
-      .join('\n\n')
+    const retracted = await retractedPrompt(session, work.lost === 'session_lost', putBack)
+    const instructions = session.endpoint.provider === 'codex' ? '' : update.text
     const target = {
       teamId: session.teamId,
       conversationId: session.conversationId,
@@ -267,8 +259,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     // A refusal or transport failure does not grant authority to cancel or
     // replace the runtime session. Its snapshot remains the lifecycle source.
     args.onPromptSend()
-    const result = await client
-      .prompt(
+    const send = (retractedNotice: string, message: string) =>
+      client.prompt(
         session.openabSessionId,
         args.text,
         text.onTextDelta,
@@ -282,10 +274,18 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text, e2e, promptId: args.promptId },
+        {
+          ...nextContext,
+          instructionsUpdate: update.text,
+          e2e,
+          promptId: args.promptId,
+          resendable: Boolean(args.freshSessionMessage),
+        },
         attachments,
-        lead,
+        promptLead(attachments.length > 0, retractedNotice, instructions, message),
       )
+    const result = await send(retracted, work.message)
+      .catch(resendWhenReplaced(session, args, nextContext.runtime, putBack, send))
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })

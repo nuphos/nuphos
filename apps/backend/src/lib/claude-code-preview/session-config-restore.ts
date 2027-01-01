@@ -1,4 +1,5 @@
 import { isBot } from '@/lib/agent/db/read-state'
+import { savedPick } from '@/lib/agent/db/settings-history'
 import { appendMcpServerNotices } from '@/lib/mcp/session-servers'
 
 import { previewSessionAccess } from './credentials-mcp'
@@ -53,6 +54,7 @@ export async function sessionConfigRestoreContext(
       provider,
       env: access.runtimeEnv,
       defaults: storedPick(conversation.claudeCodePreview),
+      replacementDefaults: savedPick(conversation),
       workingDirectory: workspaceDirectory(conversation, conversation.runtimeId),
     }),
   }

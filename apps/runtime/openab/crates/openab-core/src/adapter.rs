@@ -190,6 +190,9 @@ pub fn split_delivery(
     (directives, body)
 }
 
+/// Why a prompt was not run; the Nuphos backend matches these words.
+const SESSION_REPLACED: &str = "Session replaced; the prompt was not run";
+
 /// Apply the session-reset re-prepend rule to a finalized turn body.
 ///
 /// The session-reset notice (`"⚠️ _Session expired, starting fresh..._\n\n"`)
@@ -1073,6 +1076,13 @@ impl AdapterRouter {
                 Box::pin(async move {
                     let reset = conn.session_reset;
                     conn.session_reset = false;
+                    // The client sends it again with the history the new session lacks.
+                    if reset && std::mem::take(&mut conn.refuse_reset_prompt) {
+                        adapter
+                            .fail_agent_turn(&thread_channel, "", SESSION_REPLACED, None)
+                            .await?;
+                        return Ok(());
+                    }
                     let permission_responder = conn.permission_responder();
                     let permission_relay_required =
                         adapter.agent_permission_relay_required(&thread_channel)?;

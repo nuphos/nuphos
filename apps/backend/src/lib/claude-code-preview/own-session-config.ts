@@ -1,4 +1,5 @@
 import { keepFirstSessionPick } from '@/lib/agent/db/conversations-runtime'
+import { replacementPick } from '@/lib/agent/db/restart-on-saved-pick'
 import { updateConversationSettings } from '@/lib/agent/db/settings-history'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { AppError } from '@/lib/errors'
@@ -12,6 +13,7 @@ import { turnDefaults } from './session-context'
 
 import type { OpenAbAcpClient } from './openab-acp-client'
 import type { RuntimeDefaults } from './openab-acp-session'
+import type { RuntimeSettings } from './runtime-defaults-meta'
 import type { SessionConfigState } from './session-config-options'
 import type { QueuedAttachment } from './session-config-record'
 import type { TeamSession } from './team-openab-runtime'
@@ -96,27 +98,25 @@ export async function queueOwnSessionConfig(
 }
 
 /** The turn's model settings, once the picks the conversation queued for it are confirmed. */
-export async function pendingTurnDefaults(
+export async function pendingTurnSettings(
   client: Pick<OpenAbAcpClient, 'getSessionConfigOptions' | 'setSessionConfigOption'>,
   session: TeamSession,
   attachment: QueuedAttachment | null,
-): Promise<RuntimeDefaults | undefined> {
-  return turnDefaults(
-    session,
-    attachment?.pendingSessionConfig
-      ? await applyPendingSessionConfig(
-          client,
-          session.conversationId,
-          session.teamId,
-          attachment,
-          {
-            actorId: session.conversationOwnerUserId ?? session.userId,
-            agentSessionId: session.conversationId,
-            via: 'update_thread',
-          },
-        )
-      : attachment,
-  )
+): Promise<RuntimeSettings> {
+  const confirmed = attachment?.pendingSessionConfig
+    ? await applyPendingSessionConfig(client, session.conversationId, session.teamId, attachment, {
+        actorId: session.conversationOwnerUserId ?? session.userId,
+        agentSessionId: session.conversationId,
+        via: 'update_thread',
+      })
+    : attachment
+
+  return {
+    defaults: turnDefaults(session, confirmed),
+    replacementDefaults: await replacementPick(session.conversationId, session.teamId).catch(
+      () => undefined,
+    ),
+  }
 }
 
 /** Answers meaning a queued pick cannot apply as it stands (session-config.ts). */

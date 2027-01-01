@@ -772,9 +772,11 @@ while IFS= read -r line; do
     *'"session/new"'*)
       n=$(cat new_count 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > new_count
       echo "new $n" >> calls
+      printf '%s\n' "$line" >> new_requests
       printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"sess_new%s"}}\n' "$id" "$n" ;;
     *'"session/load"'*)
       echo "load" >> calls
+      printf '%s\n' "$line" >> load_requests
       printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"thread 3f2a already has an active writer"}}}\n' "$id" ;;
   esac
 done
@@ -844,6 +846,79 @@ async fn acp_a_failed_load_continues_in_a_new_session() {
         .await
         .unwrap();
     assert!(reset, "the user must see the session-reset banner");
+}
+
+// The lost session ran a fallback model, which `runtimeDefaults` names. Its replacement starts on
+// the pick the client sent beside it (#9607); the first session and a restore do not.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn acp_a_replacement_session_starts_on_the_replacement_defaults() {
+    let _guard = env_lock();
+    let key = "acp:load-replaced";
+    let fx = setup_with_timeout("acp", key, FAILING_LOAD_AGENT, 1).await;
+    kill_agent_with_a_timed_out_turn(&fx, key).await;
+    let meta = serde_json::json!({
+        "ai.nuphos/runtimeDefaults": {"model": "fallback"},
+        "ai.nuphos/replacementDefaults": {"model": "picked"},
+    });
+
+    fx.router
+        .pool()
+        .get_or_create(key, None, &[], Some(&meta))
+        .await
+        .unwrap();
+
+    let sent = std::fs::read_to_string(fx._tmp.path().join("new_requests")).unwrap();
+    let replacement: serde_json::Value =
+        serde_json::from_str(sent.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(
+        replacement["params"]["_meta"]["ai.nuphos/runtimeDefaults"],
+        serde_json::json!({"model": "picked"}),
+    );
+    // The restore still names what the lost session ran.
+    let loaded = std::fs::read_to_string(fx._tmp.path().join("load_requests")).unwrap();
+    let restore: serde_json::Value = serde_json::from_str(loaded.lines().next().unwrap()).unwrap();
+    assert_eq!(
+        restore["params"]["_meta"]["ai.nuphos/runtimeDefaults"],
+        serde_json::json!({"model": "fallback"}),
+    );
+}
+
+// The client that resends a replaced session's prompt with the history gets it back unrun, once
+// (#9607).
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn acp_a_replaced_session_hands_the_prompt_back_when_asked_to() {
+    let _guard = env_lock();
+    let key = "acp:load-refused";
+    let fx = setup_with_timeout("acp", key, FAILING_LOAD_AGENT, 1).await;
+    kill_agent_with_a_timed_out_turn(&fx, key).await;
+    let meta = serde_json::json!({"ai.nuphos/refuseReplacedPrompt": true});
+    fx.router
+        .pool()
+        .get_or_create(key, None, &[], Some(&meta))
+        .await
+        .unwrap();
+    let recorder = Arc::new(RecordingAdapter::new(false));
+    let adapter: Arc<dyn ChatAdapter> = recorder.clone();
+
+    run_turn(&fx, &adapter, key).await;
+
+    assert_eq!(
+        recorder.calls(),
+        vec![Call::Failure {
+            partial: String::new(),
+            error: "Session replaced; the prompt was not run".into(),
+        }],
+    );
+    // The resend reaches the agent, which never answers it.
+    run_turn(&fx, &adapter, key).await;
+    assert!(
+        matches!(recorder.calls().last(), Some(Call::Failure { error, .. })
+            if error.contains("inactivity timeout")),
+        "{:?}",
+        recorder.calls()
+    );
 }
 
 // Stop answers a relayed permission request `cancelled` (gateway); the agent itself must

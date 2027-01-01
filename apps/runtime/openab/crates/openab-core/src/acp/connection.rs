@@ -533,6 +533,8 @@ pub struct AcpConnection {
     pub last_active: Instant,
     pub activity: Arc<SessionActivity>,
     pub session_reset: bool,
+    /// The client asked to send the history itself: refuse the first prompt after a reset.
+    pub refuse_reset_prompt: bool,
     _reader_handle: JoinHandle<()>,
     _stderr_handle: Option<JoinHandle<()>>,
     /// The pool must not route to this connection again, even if the reader has not
@@ -1000,6 +1002,7 @@ impl AcpConnection {
             last_active: Instant::now(),
             activity,
             session_reset: false,
+            refuse_reset_prompt: false,
             _reader_handle: reader_handle,
             _stderr_handle: stderr_handle,
             retired: false,

@@ -1,6 +1,7 @@
 // When a live conversation session has to be handed its context again before
 // the next prompt, rather than reusing what the runtime already holds.
 import { getConversationPreviewAttachment } from '@/lib/agent/db'
+import { replacementPick } from '@/lib/agent/db/restart-on-saved-pick'
 
 import { storedPick } from './session-config-options'
 
@@ -62,5 +63,13 @@ export async function storedRuntime(session: TeamSession) {
     session.teamId,
   ).catch(() => null)
 
-  return session.runtime && { ...session.runtime, defaults: turnDefaults(session, attachment) }
+  const pick = await replacementPick(session.conversationId, session.teamId).catch(() => undefined)
+
+  return (
+    session.runtime && {
+      ...session.runtime,
+      defaults: turnDefaults(session, attachment),
+      replacementDefaults: pick,
+    }
+  )
 }
