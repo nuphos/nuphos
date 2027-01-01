@@ -18,6 +18,7 @@ import {
   requestTeamKey,
   rotateTeamKey,
 } from '@/lib/vault-team'
+import { setTeamRecovery } from '@/lib/vault-team-recovery'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const fails = async (promise: Promise<unknown>) => {
@@ -289,11 +290,129 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key on a real database', ()
     const held = await getTeamKeyForComputer(teamId, mac)
 
     expect([held.userId, held.deviceId]).toEqual([admin.userId, linked.id])
+    expect(held.link).toBeNull()
     expect(held.versions).toEqual([
       { version: 1, wraps: [{ recipientId: recipient.id, wrapped: 'm' }] },
     ])
     expect((await fails(getTeamKeyForComputer(teamId, other))).status).toBe(404)
     expect((await fails(getTeamKeyForComputer(await team(admin.userId), mac))).status).toBe(404)
+  })
+
+  test('a linked key keeps what devices check, and takes no change without it', async () => {
+    const teamId = await team(new ObjectId().toHexString())
+    const admin = await member(teamId)
+    const other = await member(teamId)
+    const held = (recipientId: string, version: number) => ({
+      recipientId,
+      wrapped: `w${String(version)}`,
+      holder: `h${String(version)}:${recipientId}`,
+    })
+    const approval = [{ version: 1, wrapped: 'x' }]
+    const own = async (userId: string, id: string) => {
+      const view = await getTeamKey(teamId, userId)
+      const found = view.recipients.find((r) => r.id === id)
+
+      return { link: view.link, ...found }
+    }
+
+    for (const { userId } of [admin, other]) await join(teamId, userId)
+    expect((await getTeamKey(teamId, admin.userId)).link).toBeNull()
+    await rotateTeamKey(teamId, admin.userId, true, 1, [held(admin.recipientId, 1)], { link: 'l1' })
+    expect(await own(other.userId, admin.recipientId)).toMatchObject({
+      link: 'l1',
+      holder: `h1:${admin.recipientId}`,
+    })
+    // An app from before this sends neither: it is told to update, and nothing changes.
+    expect(
+      (await fails(approveTeamRecipient(teamId, admin.userId, other.recipientId, approval))).code,
+    ).toBe('client_outdated')
+    expect(
+      (await fails(rotateTeamKey(teamId, admin.userId, true, 2, wrapsFor(admin.recipientId)))).code,
+    ).toBe('client_outdated')
+    await approveTeamRecipient(teamId, admin.userId, other.recipientId, approval, undefined, {
+      holder: 'h1',
+      confirm: 'c1',
+    })
+    expect(await own(other.userId, other.recipientId)).toMatchObject({
+      state: 'approved',
+      holder: 'h1',
+      confirm: { version: 1, proof: 'c1' },
+    })
+
+    // The answer to its code outlives a new version; the holder value is that version's own.
+    await rotateTeamKey(
+      teamId,
+      admin.userId,
+      true,
+      2,
+      [held(admin.recipientId, 2), held(other.recipientId, 2)],
+      { link: 'l2' },
+    )
+    expect(await own(other.userId, other.recipientId)).toMatchObject({
+      link: 'l2',
+      holder: `h2:${other.recipientId}`,
+      confirm: { version: 1, proof: 'c1' },
+    })
+    expect((await getTeamKey(teamId, other.userId)).versions.at(-1)?.wraps).toEqual([
+      { recipientId: other.recipientId, wrapped: 'w2' },
+    ])
+  })
+
+  test('an administrator may leave a device waiting for a new approval', async () => {
+    const { teamId, admin } = await started()
+    const other = await member(teamId)
+
+    await join(teamId, other.userId)
+    await approveTeamRecipient(teamId, admin.userId, other.recipientId, [
+      { version: 1, wrapped: 'x' },
+    ])
+    await setTeamRecovery(teamId, admin.userId, KEY, KEY, [{ version: 1, wrapped: 'r' }])
+    const code =
+      (await getTeamKey(teamId, admin.userId)).recipients.find((r) => !r.userId)?.id ?? ''
+    const next = (userId: string, isAdmin: boolean, keep: string, waiting: string[]) =>
+      rotateTeamKey(
+        teamId,
+        userId,
+        isAdmin,
+        2,
+        wrapsFor(keep).map((w) => ({ ...w, holder: 'h' })),
+        { link: 'l', waiting },
+      )
+
+    // Everyone approved is named: none is left out by a list read too early.
+    expect((await fails(next(admin.userId, true, admin.recipientId, [code]))).code).toBe(
+      'vault_team_recipients_changed',
+    )
+    // Only an administrator takes it from someone, even when a new version is due.
+    const gone = await addVaultDevice(admin.userId, 'gone', KEY)
+
+    await approveVaultDevice(admin.userId, gone.id)
+    const removed = await requestTeamKey(teamId, admin.userId, gone.id)
+
+    await approveTeamRecipient(teamId, admin.userId, removed.id, [{ version: 1, wrapped: 'g' }])
+    await removeTeamRecipient(teamId, admin.userId, true, removed.id)
+    expect(
+      (await fails(next(other.userId, false, other.recipientId, [admin.recipientId, code]))).status,
+    ).toBe(403)
+
+    await next(admin.userId, true, admin.recipientId, [other.recipientId, code])
+    const after = await getTeamKey(teamId, other.userId)
+    const waiting = after.recipients.find((r) => r.id === other.recipientId)
+
+    expect(waiting?.state).toBe('pending')
+    expect(waiting).not.toHaveProperty('approvedAt')
+    expect(after.rotationRequired).toBe(false)
+    expect(after.versions.flatMap((v) => v.wraps)).toEqual([])
+    // A recovery code cannot ask again, so it is gone.
+    expect(after.recipients.map((r) => r.id)).toEqual([admin.recipientId, other.recipientId])
+    await approveTeamRecipient(
+      teamId,
+      admin.userId,
+      other.recipientId,
+      [1, 2].map((version) => ({ version, wrapped: 'again' })),
+      undefined,
+      { holder: 'h', confirm: 'c' },
+    )
   })
 
   test('a device asks only for itself, and only when enrolled', async () => {

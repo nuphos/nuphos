@@ -1,95 +1,29 @@
-// A team's key for end-to-end encrypted team data (nuphos/nuphos#7143): a 32-byte key made on
-// a device, versioned, and stored only wrapped with the Vault's HPKE format for each approved
-// recipient: a member's enrolled Vault device or computer, or the recovery key. Never seen here.
+// Changes to a team's key (nuphos/nuphos#7143): who asks for it, who approves, and new versions.
+// How it is stored is in `vault-team-store.ts`.
 import { randomUUID } from 'node:crypto'
 
-import { ObjectId } from 'mongodb'
-
-import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
-import { teams } from '@/lib/identity/shared'
 import { devices, distinctWithin, exclusive } from '@/lib/vault'
+import {
+  MAX_TEAM_RECIPIENTS,
+  current,
+  keys,
+  lockOf,
+  recipientView,
+  recipients,
+  versions,
+  wrapView,
+} from '@/lib/vault-team-store'
 
-import type { Collection } from 'mongodb'
+import type { RecipientDoc, TeamKeyDoc, TeamKeyWrap } from '@/lib/vault-team-store'
 
-export const MAX_TEAM_RECIPIENTS = 500
-/** Also the most wraps an approval carries: one of every version. */
-export const MAX_TEAM_KEY_VERSIONS = 1000
+/** What an approval says besides the wraps, both made with the newest version's key. */
+export type ApprovalProofs = { holder: string; confirm: string }
 
-export type RecipientDoc = {
-  _id: string
-  teamId: string
-  userId: string
-  /** The member's Vault device, whose key the team key is wrapped for. */
-  deviceId: string
-  name: string
-  publicKey: string
-  computer: boolean
-  state: 'pending' | 'approved'
-  createdAt: Date
-  approvedBy?: string
-  approvedAt?: Date
-  /** The team's recovery key (#7144): no user or device; `userId` is empty. */
-  recovery?: { signingKey: string; verifiedBy?: string; verifiedAt?: Date }
-}
-
-/** The team key at one version, wrapped for each recipient it was given to. */
-type TeamKeyDoc = {
-  _id: string
-  teamId: string
-  version: number
-  wraps: { recipientId: string; wrapped: string }[]
-  createdBy: string
-  createdAt: Date
-}
-
-export const recipients = (): Collection<RecipientDoc> => db().collection('vault_team_recipients')
-export const keys = (): Collection<TeamKeyDoc> => db().collection('vault_team_keys')
-
-export async function setupVaultTeamIndexes(): Promise<void> {
-  await Promise.all([
-    recipients().createIndex({ teamId: 1, deviceId: 1 }, { unique: true }),
-    keys().createIndex({ teamId: 1, version: 1 }, { unique: true }),
-  ])
-}
-
-export const lockOf = (teamId: string) => `team:${teamId}`
-
-async function activeMembers(teamId: string): Promise<Set<string>> {
-  const team = ObjectId.isValid(teamId)
-    ? await teams().findOne({ _id: new ObjectId(teamId), deletedAt: { $exists: false } })
-    : null
-
-  return new Set(
-    (team?.members ?? []).filter((m) => !m.deletedAt).map((m) => m.userId.toHexString()),
-  )
-}
-
-/**
- * The recipients that still count: their user is an active member and their Vault device is
- * still enrolled with the same key. Leaving the team or removing the device ends a recipient
- * by itself, whatever path did it, and the next rotation leaves it out.
- */
-export async function current(teamId: string): Promise<RecipientDoc[]> {
-  const all = await recipients().find({ teamId }).sort({ createdAt: 1 }).toArray()
-  const members = await activeMembers(teamId)
-  const enrolled = await devices()
-    .find({ _id: { $in: all.map((r) => r.deviceId) }, state: 'enrolled' })
-    .toArray()
-  const byId = new Map(enrolled.map((d) => [d._id, d]))
-
-  return all.filter((r) => {
-    const device = byId.get(r.deviceId)
-
-    return (
-      Boolean(r.recovery) ||
-      (members.has(r.userId) && device?.userId === r.userId && device.publicKey === r.publicKey)
-    )
-  })
-}
-
-export async function versions(teamId: string): Promise<TeamKeyDoc[]> {
-  return keys().find({ teamId }).sort({ version: 1 }).toArray()
+/** Once the newest version is linked, every change to it says what devices check before using it. */
+function requireProofs(latest: TeamKeyDoc | undefined, proof: string | undefined) {
+  if (latest?.link && !proof)
+    throw new AppError(409, 'client_outdated', 'Update Nuphos to change this team’s key')
 }
 
 /** The latest version was given to someone who no longer counts: rotate before writing under it. */
@@ -99,20 +33,6 @@ function needsRotation(latest: TeamKeyDoc | undefined, approved: RecipientDoc[])
   return latest?.wraps.some((w) => !ids.has(w.recipientId)) ?? false
 }
 
-export const recipientView = (doc: RecipientDoc) => ({
-  id: doc._id,
-  userId: doc.userId,
-  deviceId: doc.deviceId,
-  name: doc.name,
-  publicKey: doc.publicKey,
-  computer: doc.computer,
-  state: doc.state,
-  createdAt: doc.createdAt.toISOString(),
-  ...(doc.approvedAt
-    ? { approvedBy: doc.approvedBy, approvedAt: doc.approvedAt.toISOString() }
-    : {}),
-})
-
 /** Recipients, and each version with only the wraps for the caller's own devices. */
 export async function getTeamKey(teamId: string, userId: string) {
   const live = await current(teamId)
@@ -121,15 +41,19 @@ export async function getTeamKey(teamId: string, userId: string) {
     live.filter((r) => r.userId === userId && r.state === 'approved').map((r) => r._id),
   )
 
+  const latest = all.at(-1)
+  const holders = new Map(latest?.wraps.map((w) => [w.recipientId, w.holder]))
+
   return {
-    recipients: live.map(recipientView),
+    recipients: live.map((r) => ({ ...recipientView(r), holder: holders.get(r._id) })),
+    link: latest?.link ?? null,
     versions: all.map((doc) => ({
       version: doc.version,
       createdAt: doc.createdAt.toISOString(),
-      wraps: doc.wraps.filter((w) => mine.has(w.recipientId)),
+      wraps: doc.wraps.filter((w) => mine.has(w.recipientId)).map(wrapView),
     })),
     rotationRequired: needsRotation(
-      all.at(-1),
+      latest,
       live.filter((r) => r.state === 'approved'),
     ),
   }
@@ -181,6 +105,7 @@ export function approveTeamRecipient(
   recipientId: string,
   wraps: { version: number; wrapped: string }[],
   proof?: (live: RecipientDoc[], target: RecipientDoc) => boolean,
+  proofs?: ApprovalProofs,
 ) {
   return exclusive(lockOf(teamId), async () => {
     const live = await current(teamId)
@@ -191,37 +116,48 @@ export function approveTeamRecipient(
       throw new AppError(409, 'vault_team_recipient_approved', 'Recipient is already approved')
     // Or, with no device left, an administrator proves they have the recovery code.
     if (!proof?.(live, target)) requireHolder(approverId, live)
-    await addToEveryVersion(teamId, recipientId, wraps)
-    const approvedAt = new Date()
+    const confirm = await addToEveryVersion(teamId, recipientId, wraps, proofs)
+    const approval = {
+      state: 'approved' as const,
+      approvedBy: approverId,
+      approvedAt: new Date(),
+      ...(confirm && { confirm }),
+    }
 
-    await recipients().updateOne(
-      { _id: recipientId },
-      { $set: { state: 'approved', approvedBy: approverId, approvedAt } },
-    )
+    await recipients().updateOne({ _id: recipientId }, { $set: approval })
 
-    return recipientView({ ...target, state: 'approved', approvedBy: approverId, approvedAt })
+    return recipientView({ ...target, ...approval })
   })
 }
 
-/** Gives a recipient every version of the key, each wrapped for it. */
+/** Gives a recipient every version of the key, each wrapped for it; returns its `confirm`. */
 export async function addToEveryVersion(
   teamId: string,
   recipientId: string,
   wraps: { version: number; wrapped: string }[],
-) {
+  proofs?: ApprovalProofs,
+): Promise<RecipientDoc['confirm']> {
   const all = await versions(teamId)
 
-  if (!all.length) throw new AppError(409, 'vault_team_key_missing', 'Create the team key first')
+  const latest = all.at(-1)
+
+  if (!latest) throw new AppError(409, 'vault_team_key_missing', 'Create the team key first')
+  requireProofs(latest, proofs?.holder)
   const given = wraps.map((w) => String(w.version))
   const expected = all.map((v) => String(v.version))
 
   if (given.length !== expected.length || !distinctWithin(given, expected))
     throw new AppError(409, 'vault_team_versions_changed', 'Wrap every version, once each')
-  for (const { version, wrapped } of wraps)
+  for (const { version, wrapped } of wraps) {
+    const holder = version === latest.version ? proofs?.holder : undefined
+
     await keys().updateOne(
       { teamId, version, 'wraps.recipientId': { $ne: recipientId } },
-      { $push: { wraps: { recipientId, wrapped } } },
+      { $push: { wraps: { recipientId, wrapped, ...(holder && { holder }) } } },
     )
+  }
+
+  return proofs && { version: latest.version, proof: proofs.confirm }
 }
 
 /** Its owner or an administrator drops a recipient; the next writer rotates the key. */
@@ -243,15 +179,17 @@ export function removeTeamRecipient(
 }
 
 /**
- * The next version of the team key, wrapped for exactly the approved recipients. The first
- * one comes from an administrator, whose own pending devices it approves (trust on first use).
+ * The next version of the team key, wrapped for the approved recipients. An administrator may
+ * name some as `waiting` instead: they need an approval again. The first version comes from an
+ * administrator, whose own devices it is wrapped for it approves.
  */
 export function rotateTeamKey(
   teamId: string,
   userId: string,
   admin: boolean,
   version: number,
-  wraps: { recipientId: string; wrapped: string }[],
+  wraps: TeamKeyWrap[],
+  { link, waiting = [] }: { link?: string; waiting?: string[] } = {},
 ) {
   return exclusive(lockOf(teamId), async () => {
     const live = await current(teamId)
@@ -263,15 +201,19 @@ export function rotateTeamKey(
       throw new AppError(409, 'vault_team_version_changed', 'The team key changed since read')
     if (first && !admin)
       throw new AppError(403, 'forbidden', 'An administrator creates the team key')
+    requireProofs(latest, link)
     const approved = live.filter((r) => r.state === 'approved')
 
     if (!first) requireHolder(userId, live)
     // Versions are bounded, so only an administrator rotates when nobody has to.
     if (!first && !admin && !needsRotation(latest, approved))
       throw new AppError(409, 'vault_team_rotation_not_required', 'The team key is current')
-    const owed = (first ? live.filter((r) => r.userId === userId) : approved).map((r) => r._id)
+    if (waiting.length && !admin)
+      throw new AppError(403, 'forbidden', 'Only an administrator takes the key from a device')
+    const allowed = (first ? live.filter((r) => r.userId === userId) : approved).map((r) => r._id)
+    const named = [...ids, ...waiting]
 
-    if (!owed.length || ids.length !== owed.length || !distinctWithin(ids, owed))
+    if (!ids.length || !distinctWithin(named, allowed) || (!first && named.length < allowed.length))
       throw new AppError(409, 'vault_team_recipients_changed', 'Wrap for each recipient once')
     const now = new Date()
 
@@ -281,17 +223,29 @@ export function rotateTeamKey(
         { _id: { $in: ids }, state: 'pending' },
         { $set: { state: 'approved', approvedBy: userId, approvedAt: now } },
       )
+    await recipients().updateMany(
+      { _id: { $in: waiting } },
+      { $set: { state: 'pending' }, $unset: { approvedBy: '', approvedAt: '', confirm: '' } },
+    )
     await keys().insertOne({
       _id: `${teamId}:${String(version)}`,
       teamId,
       version,
+      ...(link && { link }),
       wraps,
       createdBy: userId,
       createdAt: now,
     })
     // Who no longer counts is forgotten, wraps of older versions included: back, they ask again.
     await keys().updateMany({ teamId }, { $pull: { wraps: { recipientId: { $nin: ids } } } })
-    await recipients().deleteMany({ teamId, _id: { $nin: live.map((r) => r._id) } })
+    // A recovery code cannot ask again: a new one is made instead.
+    await recipients().deleteMany({
+      teamId,
+      $or: [
+        { _id: { $nin: live.map((r) => r._id) } },
+        { recovery: { $exists: true }, state: 'pending' },
+      ],
+    })
 
     return { version, createdAt: now.toISOString() }
   })
