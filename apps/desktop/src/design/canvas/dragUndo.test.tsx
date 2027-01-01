@@ -220,3 +220,46 @@ test('a drop keeps what a teammate moved during the drag', async () => {
 
   await close()
 }, 15_000)
+
+test('arrow keys move a section together with its contents', async () => {
+  const note = { type: 'note', text: 'Note', width: 200, height: 120 }
+  const { close, press } = await open({
+    ...design,
+    pages: [
+      {
+        id: 'page-1',
+        name: 'Page 1',
+        links: [],
+        objects: [
+          { id: 'section-1', type: 'section', title: 'Group', x: 0, y: 0, width: 400, height: 300 },
+          { ...note, id: 'inside', x: 20, y: 20 },
+          // Just outside: the section covers it partway through the hold.
+          { ...note, id: 'near', x: 210, y: 160 },
+        ],
+      },
+    ],
+  })
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  const places = () => ['section-1', 'inside', 'near'].map((id) => at(id).style.transform)
+  const key = (name: string, repeat = false) =>
+    act(async () => {
+      at('section-1').dispatchEvent(
+        new dom.KeyboardEvent('keydown', { key: name, code: name, repeat, bubbles: true }) as never,
+      )
+    })
+  const start = places()
+
+  await key('Enter')
+  await key('ArrowRight')
+  for (let i = 0; i < 4; i++) await key('ArrowRight', true)
+
+  assert.deepEqual(places(), [
+    'translate(25px,0px)',
+    'translate(45px,20px)',
+    'translate(210px,160px)',
+  ])
+  await press('Undo')
+  assert.deepEqual(places(), start, 'one undo puts both back')
+
+  await close()
+})
