@@ -20,8 +20,6 @@ type Answer =
   | ({ t: 'elicit'; id: string } & CuaElicitation)
   | { t?: undefined; stdout: string; stderr: string; exitCode: number }
 
-/** What a computer does for an agent, whose calls come sealed in an encrypted team. */
-const CALLED = new Set<StreamPurpose>(['exec', 'terminal', 'cua', 'browser', 'upload', 'download'])
 /** The backend's own command: it makes the key that adds this computer to a person's vault. */
 const KEYGEN = /^nuphos vault keygen --user \w[\w-]*$/
 
@@ -142,7 +140,7 @@ export function plainTool(
   teamId?: string,
   teams?: SealedTeams,
 ): SocketLike | undefined {
-  if (!teams || !CALLED.has(purpose) || teams.takesPlain(teamId)) return stream
+  if (!teams || teams.takesPlain(teamId)) return stream
   if (purpose !== 'exec') return undefined
   const send = stream.send.bind(stream)
 

@@ -8,6 +8,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 import { AppError } from '@/lib/errors'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 import { createTransfer, finalizeTransfer, resolveDownloads } from '@/lib/file-transfer/service'
 
 import { controlRegistry } from './agent-chat-registry'
@@ -81,6 +82,7 @@ async function runtimeFileOperation(
     | { action: 'import'; url?: string; size: number; sha256: string },
   timeoutMs = 10_000,
 ) {
+  await assertTakesFiles(teamId, 'opens no files on its computers')
   const conversation = await getReadableConversation(sessionId, userId, teamId)
 
   // Reading a transcript does not grant access to its runtime filesystem.

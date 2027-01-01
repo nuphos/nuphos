@@ -2,18 +2,30 @@ import '@/routes/agent'
 
 import { beforeEach, expect, test } from 'bun:test'
 
+import { config } from '@/config'
+import { mcpResourceUrl } from '@/lib/oauth/metadata'
+import { signAccessToken } from '@/lib/oauth/tokens'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useOauthConnections } from '@/lib/test/doubles/oauth-connections'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 
 let readable = false
 let report: { id: string; status: 'done'; summary: string; data?: object; at: Date } | undefined
 let parentSessionId: string | undefined
 
+const USER = {
+  id: '111111111111111111111111',
+  email: 'ada@example.com',
+  name: 'Ada',
+}
+
 useIdentity({
-  authenticateToken: async () => ({ user: { id: '111111111111111111111111' } }),
+  authenticateToken: async () => ({ user: USER }),
+  getNuphosUserForCredential: async (id: string) => (id === USER.id ? USER : null) as never,
 })
+useOauthConnections({ isConnectionLive: async () => true })
 useAgentRunStore({ getActiveAgentRunForSession: async () => null })
 usePendingQueue({ queuedAnswers: async () => new Map() })
 useAgentDb({
@@ -210,4 +222,55 @@ test('revoking access closes a stream and releases its subscription slot', async
 
   await Promise.all(readers.map((item) => item.read()))
   await Promise.all(readers.map((item) => item.cancel()))
+})
+
+test('an mcp-scoped OAuth token keeps its notification stream', async () => {
+  readable = true
+  const token = signAccessToken({
+    userId: USER.id,
+    clientId: 'mcp_client',
+    grantId: 'grant-1',
+    resource: mcpResourceUrl(config.auth.publicBaseUrl),
+    issuer: config.auth.publicBaseUrl,
+    scope: 'mcp',
+    approvedAt: new Date(),
+    ttlSec: 60,
+  })
+  const response = await mcp.request('/?session_id=task', {
+    headers: { authorization: `Bearer ${token}` },
+  })
+
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-type')).toContain('text/event-stream')
+  const reader = response.body!.getReader()
+  const first = await reader.read()
+
+  expect(new TextDecoder().decode(first.value)).toContain('connected')
+  await reader.cancel()
+})
+
+test('a decisions-only OAuth token is refused the notification stream', async () => {
+  readable = true
+  const token = signAccessToken({
+    userId: USER.id,
+    clientId: 'mcp_client',
+    grantId: 'grant-1',
+    resource: mcpResourceUrl(config.auth.publicBaseUrl),
+    issuer: config.auth.publicBaseUrl,
+    scope: 'decisions',
+    approvedAt: new Date(),
+    ttlSec: 60,
+  })
+  const response = await mcp.request('/?session_id=task', {
+    headers: { authorization: `Bearer ${token}` },
+  })
+
+  expect(response.status).toBe(403)
+  expect(response.headers.get('content-type')).toContain('application/json')
+  expect(await response.json()).toMatchObject({
+    error: {
+      code: -32000,
+      message: expect.stringContaining('decisions scope'),
+    },
+  })
 })

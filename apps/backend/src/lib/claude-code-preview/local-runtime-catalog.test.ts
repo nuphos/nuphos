@@ -263,7 +263,7 @@ describe('local runtime catalog', () => {
       runtimeId,
       authKey: 'control',
       external: true,
-      local: { userId: ref.userId, deviceId: ref.deviceId },
+      local: { userId: ref.userId, deviceId: ref.deviceId, windows: false },
       backendUrl: 'http://127.0.0.1:4000',
     })
     expect(parseLocalRuntimeUrl(endpoint.url)).toEqual({
@@ -600,7 +600,7 @@ describe('team Box runtime authorization before transport', () => {
 
     expect(
       (await resolveLocalRuntimeEndpoint('t1', id, 'teammate', 'transport', shared)).local,
-    ).toEqual({ userId: 'host', deviceId: 'box' })
+    ).toEqual({ userId: 'host', deviceId: 'box', windows: false })
     expect(calls).toEqual(['presence:host'])
     // Anyone the Box is shared with may sign its agent in.
     expect((await resolveLocalRuntimeEndpoint('t1', id, 'teammate', 'login', shared)).authKey).toBe(

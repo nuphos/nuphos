@@ -66,7 +66,8 @@ export function learn(team: { id: string; encryption?: { state: string } }): boo
   return true
 }
 
-async function sealsIn(teamId: string): Promise<boolean> {
+/** Whether the team encrypts its conversations. */
+export async function sealsIn(teamId: string): Promise<boolean> {
   if (encrypts(teamId)) return true
   const team = await call<{ encryption?: { state: string } }>(
     'GET',

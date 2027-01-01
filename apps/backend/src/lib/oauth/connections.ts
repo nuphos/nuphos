@@ -229,7 +229,9 @@ export async function isConnectionLive(ref: McpGrantRef, touch = true): Promise<
  */
 export async function endConnection(userId: string, clientId: string): Promise<boolean> {
   const known =
-    (await getClient(clientId)) ?? (await mcpRefreshTokens().findOne({ userId, clientId }))
+    (await getClient(clientId)) ??
+    (await mcpRefreshTokens().findOne({ userId, clientId })) ??
+    (await mcpConnections().findOne({ _id: connectionId(userId, clientId) }))
 
   if (!known) return false
   const now = new Date()

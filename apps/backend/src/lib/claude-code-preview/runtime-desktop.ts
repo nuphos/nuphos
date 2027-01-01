@@ -23,6 +23,7 @@ import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 
 import { cardComputer, desktopInvitation } from './desktop-invitation'
 import { requireRuntimeInstance } from './runtime-catalog'
@@ -97,6 +98,7 @@ async function ownedDesktopHost(
   display?: number,
   device?: string,
 ) {
+  await assertTakesFiles(teamId, 'shows no screen of its computers')
   if (typeof owner !== 'string') {
     const ref = parseLocalRuntimeId(owner.runtimeId)
 

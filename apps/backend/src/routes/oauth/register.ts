@@ -1,4 +1,4 @@
-import { MCP_SCOPE } from '@/lib/oauth/metadata'
+import { MCP_SCOPE, registrationScope } from '@/lib/oauth/metadata'
 import { registerClient } from '@/lib/oauth/store'
 import { isAllowedRedirectUri } from '@/routes/oauth/shared'
 
@@ -37,7 +37,10 @@ export function registerOauthRegisterRoute(router: Router<'/oauth', BlankEnv>) {
             .slice(0, 100)
             .join('') || null
         : null
-    const client = await registerClient({ clientName, redirectUris, scope: MCP_SCOPE })
+    // Dynamic registration ignores unsupported scope values instead of failing,
+    // defaults to mcp when none remain, and returns exactly what was registered.
+    const scope = body?.scope === undefined ? MCP_SCOPE : registrationScope(body.scope)
+    const client = await registerClient({ clientName, redirectUris, scope })
 
     // RFC 7591 registration response. No secret: public client using PKCE.
     return c.json(

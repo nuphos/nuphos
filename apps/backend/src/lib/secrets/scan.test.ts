@@ -326,8 +326,8 @@ describe('findSecrets', () => {
 })
 
 describe('ciphertext', () => {
-  test('an envelope, or back-to-back envelopes, is left whole', async () => {
-    for (const text of [envelope(), envelope() + envelope() + envelope()]) {
+  test('an envelope, back-to-back envelopes, or one after a full stop is left whole', async () => {
+    for (const text of [envelope(), envelope() + envelope() + envelope(), `Done.${envelope()}`]) {
       expect((await redactSecrets(text)).redacted).toBe(text)
       expect(redactSecretsSync(text)).toBe(text)
       expect(await findEmbeddedSecret(text)).toBeNull()

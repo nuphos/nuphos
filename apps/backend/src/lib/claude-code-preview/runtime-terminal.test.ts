@@ -1,5 +1,7 @@
-import { beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test'
 
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
@@ -10,6 +12,9 @@ import type { WSContext } from 'hono/ws'
 
 let conversation: Record<string, unknown> | null
 let runtimeId = 'runtime'
+const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities())
+
+afterAll(() => team.mockRestore())
 
 useAgentDb({ getReadableConversation: () => conversation })
 useRuntimeCatalog({
@@ -55,6 +60,35 @@ test('does not substitute another runtime when the source is missing', async () 
   await expect(runtimeTerminalTarget('team', 'owner', 'conversation')).rejects.toThrow('offline')
 })
 
+test('opens no terminal in an encrypted team, and says why', async () => {
+  team.mockResolvedValueOnce(capabilities('on'))
+  const connect = spyOn(OpenAbAcpClient, 'connect')
+  const frames: string[] = []
+  const closed = new Promise<void>((resolve) => {
+    const ws = { send: (data: string) => frames.push(data), close: resolve }
+
+    runtimeTerminalEvents({
+      endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
+      runtimeId: 'runtime',
+      userId: 'owner',
+      label: 'Runtime',
+      teamId: 'team',
+      sessionId: 'conversation',
+      homeEpoch: 0,
+    }).onOpen?.(new Event('open'), ws as unknown as WSContext)
+  })
+
+  await closed
+  expect(frames.map((frame) => JSON.parse(frame))).toEqual([
+    {
+      type: 'error',
+      message: 'This team is end-to-end encrypted, so it opens no terminal on its computers yet.',
+    },
+  ])
+  expect(connect).not.toHaveBeenCalled()
+  connect.mockRestore()
+})
+
 test('input frames retain socket order without waiting a round trip for each keystroke', async () => {
   const input: string[] = []
   const finish: (() => void)[] = []
@@ -78,6 +112,7 @@ test('input frames retain socket order without waiting a round trip for each key
     runtimeId: 'runtime',
     userId: 'owner',
     label: 'Runtime',
+    teamId: 'team',
     sessionId: 'conversation',
     homeEpoch: 0,
   })
@@ -120,6 +155,7 @@ test('parallel sockets share user admission and closing twice releases only one 
     runtimeId: 'runtime',
     userId: 'quota-owner',
     label: 'Runtime',
+    teamId: 'team',
     sessionId: 'conversation',
     homeEpoch: 0,
   }
@@ -177,6 +213,7 @@ test('before start resolves only output acknowledgements are accepted, not input
     runtimeId: 'runtime',
     userId: 'starting-owner',
     label: 'Runtime',
+    teamId: 'team',
     sessionId: 'conversation',
     homeEpoch: 2,
   })
@@ -232,6 +269,7 @@ test('escaped input survives, oversized input is dropped, and start uses measure
     runtimeId: 'runtime',
     userId: 'paste-owner',
     label: 'Runtime',
+    teamId: 'team',
     sessionId: 'conversation',
     homeEpoch: 0,
   }

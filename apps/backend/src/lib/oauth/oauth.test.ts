@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 
 import { describe, expect, test, beforeAll } from 'bun:test'
 
@@ -20,6 +20,7 @@ describe('metadata', () => {
     expect(prm.resource).toBe(mcpResourceUrl(base))
     expect(prm.resource).toBe(`${base}/mcp`)
     expect(prm.authorization_servers).toEqual([base])
+    expect(prm.scopes_supported).toEqual(['mcp', 'decisions'])
 
     const as = buildAuthorizationServerMetadata(base) as any
 
@@ -27,6 +28,9 @@ describe('metadata', () => {
     expect(as.authorization_endpoint).toBe(`${base}/oauth/authorize`)
     expect(as.token_endpoint).toBe(`${base}/oauth/token`)
     expect(as.registration_endpoint).toBe(`${base}/oauth/register`)
+    expect(as.revocation_endpoint).toBe(`${base}/oauth/revoke`)
+    expect(as.revocation_endpoint_auth_methods_supported).toEqual(['none'])
+    expect(as.scopes_supported).toEqual(['mcp', 'decisions'])
     expect(as.code_challenge_methods_supported).toEqual(['S256'])
     expect(as.token_endpoint_auth_methods_supported).toEqual(['none'])
     expect(as.grant_types_supported).toContain('authorization_code')
@@ -178,5 +182,133 @@ describe('access token', () => {
 
     // Missing the `from: 'mcp'` claim / wrong signature → rejected.
     expect(verifyAccessToken('a.b.c', resource, base)).toBeNull()
+  })
+
+  test('accepts decisions-only tokens and team-scoped tokens', async () => {
+    const { signAccessToken, verifyAccessToken } = await import('./tokens')
+    const token = signAccessToken({
+      userId: 'user-123',
+      clientId: 'mcp_abc',
+      grantId: 'grant-1',
+      resource,
+      issuer: base,
+      scope: 'decisions',
+      teamIds: ['t1', 't2', 't1'],
+      approvedAt: new Date(),
+      ttlSec: 3600,
+    })
+    const claims = verifyAccessToken(token, resource, base)
+
+    expect(claims?.scope).toBe('decisions')
+    expect(claims?.team_ids).toEqual(['t1', 't2'])
+  })
+
+  test('rejects a token with only an unsupported scope', async () => {
+    const { signAccessToken, verifyAccessToken } = await import('./tokens')
+    const token = signAccessToken({
+      userId: 'user-123',
+      clientId: 'mcp_abc',
+      grantId: 'grant-1',
+      resource,
+      issuer: base,
+      scope: 'other',
+      approvedAt: new Date(),
+      ttlSec: 3600,
+    })
+
+    expect(verifyAccessToken(token, resource, base)).toBeNull()
+  })
+})
+
+describe('scope coverage and team choice continuation', () => {
+  test('mcp covers decisions, and a narrower grant never covers mcp', async () => {
+    const { scopeCovers } = await import('./metadata')
+
+    expect(scopeCovers('mcp', 'mcp')).toBe(true)
+    expect(scopeCovers('mcp', 'decisions')).toBe(true)
+    expect(scopeCovers('mcp', 'mcp decisions')).toBe(true)
+    expect(scopeCovers('mcp decisions', 'decisions')).toBe(true)
+    expect(scopeCovers('decisions', 'decisions')).toBe(true)
+    expect(scopeCovers('decisions', 'mcp')).toBe(false)
+    expect(scopeCovers('decisions', 'mcp decisions')).toBe(false)
+    expect(scopeCovers('decisions', 'admin')).toBe(false)
+  })
+
+  test('registration keeps supported scopes, drops unknown ones, and defaults to mcp', async () => {
+    const { registrationScope } = await import('./metadata')
+
+    expect(registrationScope(undefined)).toBe('mcp')
+    expect(registrationScope(42)).toBe('mcp')
+    expect(registrationScope('admin')).toBe('mcp')
+    expect(registrationScope('decisions admin')).toBe('decisions')
+    expect(registrationScope('decisions mcp decisions')).toBe('mcp decisions')
+    expect(registrationScope('  ')).toBe('mcp')
+  })
+
+  test('team-choice continuation round-trips user, client and approval time', async () => {
+    const { signTeamChoiceToken, verifyTeamChoiceToken } = await import('./team-choice-token')
+    const approvedAt = new Date('2026-01-02T03:04:05.000Z')
+    const token = signTeamChoiceToken({
+      userId: 'user-1',
+      clientId: 'mcp_abc',
+      approvedAt,
+      ttlSec: 300,
+    })
+
+    expect(verifyTeamChoiceToken(token, 'mcp_abc')).toEqual({ userId: 'user-1', approvedAt })
+  })
+
+  test('team-choice continuation rejects another client, expiry, tampering and other token kinds', async () => {
+    const { signConsentToken } = await import('./tokens')
+    const { signTeamChoiceToken, verifyTeamChoiceToken } = await import('./team-choice-token')
+    const token = signTeamChoiceToken({
+      userId: 'user-1',
+      clientId: 'mcp_abc',
+      approvedAt: new Date(),
+      ttlSec: 300,
+    })
+
+    expect(verifyTeamChoiceToken(token, 'mcp_other')).toBeNull()
+
+    const expired = signTeamChoiceToken({
+      userId: 'user-1',
+      clientId: 'mcp_abc',
+      approvedAt: new Date(),
+      ttlSec: -1,
+    })
+
+    expect(verifyTeamChoiceToken(expired, 'mcp_abc')).toBeNull()
+
+    const tampered = token.slice(0, -2) + (token.endsWith('a') ? 'bb' : 'aa')
+
+    expect(verifyTeamChoiceToken(tampered, 'mcp_abc')).toBeNull()
+    expect(verifyTeamChoiceToken('garbage', 'mcp_abc')).toBeNull()
+    expect(
+      verifyTeamChoiceToken(
+        signConsentToken({ userId: 'user-1', clientId: 'mcp_abc', ttlSec: 300 }),
+        'mcp_abc',
+      ),
+    ).toBeNull()
+  })
+
+  test('access tokens carry canonical team_ids', async () => {
+    const { signAccessToken, verifyAccessToken } = await import('./tokens')
+    const base = 'https://api.nuphos.test'
+    const resource = `${base}/mcp`
+    const token = signAccessToken({
+      userId: 'user-1',
+      clientId: 'mcp_abc',
+      grantId: 'grant-1',
+      resource,
+      issuer: base,
+      teamIds: ['t1', 't2', 't1', ''],
+      approvedAt: new Date(),
+      ttlSec: 300,
+    })
+    const payload = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8'))
+
+    expect(payload.team_ids).toEqual(['t1', 't2'])
+    expect(payload.teamIds).toBeUndefined()
+    expect(verifyAccessToken(token, resource, base)?.team_ids).toEqual(['t1', 't2'])
   })
 })

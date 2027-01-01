@@ -7,6 +7,9 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 
+import { botInstructions } from '../bot-instructions'
+import { botPersonaInstructions } from '../bot-persona'
+
 import { renameConversation, updateBotSelf, updateConversationTitle } from './maintenance'
 import { agentConversations } from './shared'
 import { syncConversationTranscriptUnlocked } from './transcript'
@@ -103,9 +106,29 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('titles in an encrypted team', ()
     expect((await agentConversations().findOne({ sessionId }))?.title).toBe(SEALED)
     expect(await updateBotSelf(sessionId, USER, teamId, { title: LONG })).toEqual({ title: LONG })
     expect((await agentConversations().findOne({ sessionId }))?.title).toBe(LONG)
-    expect(await updateBotSelf(sessionId, USER, teamId, { instructions: 'Be brief.' })).toEqual({
-      instructions: 'Be brief.',
-    })
+  })
+
+  test('a Bot’s instructions are kept only sealed, whatever they were before', async () => {
+    const sessionId = 'titles-bot-instructions'
+    const teamId = ENCRYPTED.toHexString()
+    const before = `Be brief.\n\n${botPersonaInstructions('coach')}`
+    const bot = { sessionId, userId: USER, teamId, avatar: '07-ada', instructions: before }
+    const now = async () => (await agentConversations().findOne({ sessionId }))?.instructions
+    const save = (instructions: string) => updateBotSelf(sessionId, USER, teamId, { instructions })
+    // As long as 8000 characters of Chinese come out.
+    const long = `sealed-for:name:e2e1.1.${'c2VhbGVk'.repeat(4006)}`
+
+    await agentConversations().insertOne(bot as never)
+    for (const words of ['Be kind.', BARE])
+      await expect(save(words)).rejects.toThrow("A Bot's instructions in an end-to-end encrypted")
+    expect(await now()).toBe(before)
+    for (const sealed of [SEALED, long]) {
+      expect(await save(sealed)).toEqual({ instructions: sealed })
+      expect(await now()).toBe(sealed)
+    }
+    expect(botInstructions.safeParse(long).success).toBe(true)
+    await save('')
+    expect(await now()).toBe('')
   })
 
   test('an agent naming a conversation from before encryption keeps it unnamed', async () => {

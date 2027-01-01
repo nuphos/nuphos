@@ -8,6 +8,12 @@ import { cutUnsealed, sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
+import {
+  DECISION_CHANGED_MESSAGE,
+  decisionVersion,
+  isOpenInputRequest,
+  resolveExpectedVersion,
+} from './decision-version'
 import { DECISION_SENDER, tellAbout } from './decision-about'
 import { assertSealedWords, offered, ownWords } from './decision-answer-sealed'
 import { answerChat, answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
@@ -127,12 +133,16 @@ export async function answerDecision(args: {
   teamId: string
   /** Answered with an agent token on the actor's account, not by them. */
   byAgent?: boolean
+  /** When given, the answer applies only if the card's content still has this version. */
+  expectedVersion?: string
 }): Promise<void> {
-  const { conversation, requestId, actor, teamId, byAgent } = args
+  const { conversation, requestId, actor, teamId, byAgent, expectedVersion } = args
   const request = conversation.inputRequests?.find((entry) => entry.id === requestId)
 
-  if (request?.status !== 'open')
+  if (!request || !isOpenInputRequest(request))
     throw new AppError(409, 'decision_already_answered', 'This question is no longer open')
+  if (expectedVersion !== undefined && decisionVersion(request) !== expectedVersion)
+    throw new AppError(409, 'decision_changed', DECISION_CHANGED_MESSAGE)
   // A secret is typed in its masked card and a connection is made by selecting it: never as text here.
   // An integration question naming nothing to select, e.g. a service Nuphos cannot connect, takes words.
   if (
@@ -142,8 +152,16 @@ export async function answerDecision(args: {
   )
     throw new AppError(400, 'decision_not_answerable', 'Answer this question in its own card')
   await assertSealedWords(teamId, ...ownWords(request, args.answer))
-  if (!(await resolveInputRequest(conversation.sessionId, conversation.userId, requestId)))
+  if (expectedVersion !== undefined) {
+    await resolveExpectedVersion(
+      conversation.sessionId,
+      conversation.userId,
+      requestId,
+      expectedVersion,
+    )
+  } else if (!(await resolveInputRequest(conversation.sessionId, conversation.userId, requestId))) {
     throw new AppError(409, 'decision_already_answered', 'This question is no longer open')
+  }
   const who = {
     displayName: actor.displayName,
     owner: !byAgent && actor.id === conversation.userId,

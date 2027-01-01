@@ -1,11 +1,10 @@
 import { AppError } from '@/lib/errors'
 import { pruneAvatars } from '@/lib/identity/avatar-upload'
-import { cutTitle, isSealedTitle } from '@/lib/identity/encryption'
+import { cutTitle, isSealedName, isSealedTitle } from '@/lib/identity/encryption'
 import { shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
-import { BOT_INSTRUCTIONS_LIMIT } from '../bot-instructions'
-import { carryBotPersona } from '../bot-persona'
+import { BOT_INSTRUCTIONS_LIMIT, carryBotPersona } from '../bot-persona'
 
 import { isBotChat } from './archive'
 import { pushTimelineEvent } from './participants'
@@ -47,12 +46,12 @@ export async function updateConversationTitle(
   return result.matchedCount > 0
 }
 
-async function assertTitleSealed(teamId: string | undefined, title: string) {
-  if (!isSealedTitle(title) && !(await teamCapabilities(teamId)).serverTitles)
+async function assertSealed(teamId: string | undefined, sealed: boolean, what = 'Titles') {
+  if (!sealed && !(await teamCapabilities(teamId)).serverTitles)
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      "Titles in an end-to-end encrypted team are encrypted on members' devices",
+      `${what} in an end-to-end encrypted team are encrypted on members' devices`,
     )
 }
 
@@ -66,7 +65,7 @@ export async function renameConversation(
   const next = title.trim()
 
   if (!next || cutTitle(next, 120) !== next) return false
-  await assertTitleSealed(teamId, next)
+  await assertSealed(teamId, isSealedTitle(next))
   const chat = await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId))
   // A Bot's chat is called by its Bot, so renaming the chat renames the Bot.
   const target = (chat && isBotChat(chat) && chat.agentSessionIds?.[0]) || sessionId
@@ -140,8 +139,9 @@ export async function updateBotSelf(
   let update = requested
 
   if (update.botOnboarding && !update.instructions?.trim()) return false
-  if (update.title !== undefined) await assertTitleSealed(teamId, update.title)
-  if (update.instructions) {
+  if (update.title !== undefined) await assertSealed(teamId, isSealedTitle(update.title))
+  if (update.instructions && !isSealedName(update.instructions)) {
+    await assertSealed(teamId, false, "A Bot's instructions")
     // The Bot's own rewrite must not drop the personality its owner picked (#7038).
     const current = await agentConversations().findOne(
       withTeamScope({ sessionId, userId, avatar: { $exists: true } }, teamId),

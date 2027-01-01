@@ -34,6 +34,7 @@ let stored: AgentConversation | null
 let participant: boolean
 let answered: { requestId: string; answer: unknown; actor: string }[]
 let answeredByAgent: unknown[] = []
+let answeredVersions: (string | undefined)[] = []
 // The kind of sender each answer was given as.
 let answeredAs: (string | undefined)[]
 let answeredVia: (string | undefined)[]
@@ -101,9 +102,10 @@ useRuntimeModels({
 })
 useConversationComputer({ canReplyIn: async () => participant })
 useDecisionAnswer({
-  answerDecision: async ({ requestId, answer, actor, byAgent }) => {
+  answerDecision: async ({ requestId, answer, actor, byAgent, expectedVersion }) => {
     if (refuse) throw refuse
     answeredByAgent.push(byAgent)
+    answeredVersions.push(expectedVersion)
     answered.push({ requestId, answer, actor: actor.id })
     answeredAs.push(actor.sent?.sender?.type)
     answeredVia.push(actor.sent?.via)
@@ -200,6 +202,7 @@ beforeEach(() => {
   stored = session()
   participant = false
   answered = []
+  answeredVersions = []
   answeredAs = []
   answeredVia = []
   refuse = undefined
@@ -231,6 +234,12 @@ describe('nuphos_ask request_id', () => {
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
   })
 
+  test('forwards expected_version to the answer resolution', async () => {
+    await nuphosAsk({ ...answer, expected_version: 'version-1' }, ctx)
+
+    expect(answeredVersions).toEqual(['version-1'])
+  })
+
   test('records which CLI token answered', async () => {
     const cliToken = { token: 'x', principal: { id: 'tok-1', kind: 'personal' } }
 
@@ -254,6 +263,38 @@ describe('nuphos_ask request_id', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({ text: 'Answer this question in its own card' })
+  })
+
+  test('a changed question is refused with decision_changed, distinct from no longer open', async () => {
+    refuse = new AppError(409, 'decision_changed', 'This question changed after it was read.')
+    const changed = await nuphosAsk({ ...answer, expected_version: 'old-version' }, ctx)
+
+    expect(changed.isError).toBe(true)
+    expect(changed.structuredContent).toEqual({
+      error: { code: 'decision_changed', message: 'This question changed after it was read.' },
+    })
+    expect(changed.content[0]).toMatchObject({ text: expect.stringContaining('decision_changed') })
+
+    refuse = new AppError(409, 'decision_already_answered', 'This question is no longer open')
+    const closed = await nuphosAsk(answer, ctx)
+
+    expect(closed.isError).toBe(true)
+    expect(closed.structuredContent).toEqual({
+      error: { code: 'decision_already_answered', message: 'This question is no longer open' },
+    })
+    expect(answered).toEqual([])
+  })
+
+  test('expected_version is refused without request_id', async () => {
+    const result = await nuphosAsk(
+      { prompt: 'Go', team_id: 't1', session_id: 's1', expected_version: 'v1' },
+      ctx,
+    )
+
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('expected_version'),
+    })
   })
 })
 
@@ -619,6 +660,45 @@ describe('nuphos_ask request_id on a tool authorization', () => {
       expect(result.isError).toBe(true)
     }
     expect(runtimeRequests.records.get('s1:w1')?.decision).toBeNull()
+  })
+
+  test('a decisions-only token cannot approve a tool authorization', async () => {
+    waiting(ME)
+    const result = await nuphosAsk(
+      { ...answer, request_id: 'w1', prompt: 'approve' },
+      { ...ctx, scopes: ['decisions'] },
+    )
+
+    expect(result.isError).toBe(true)
+    const message = result.content[0]?.type === 'text' ? result.content[0].text : ''
+
+    expect(message).toContain('decisions scope')
+    expect(message).toContain('tool call')
+    expect(runtimeRequests.records.get('s1:w1')?.decision).toBeNull()
+    expect(answered).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  test('expected_version on a tool authorization is refused instead of ignored', async () => {
+    waiting(ME)
+    const result = await nuphosAsk(
+      {
+        ...answer,
+        request_id: 'w1',
+        prompt: 'approve',
+        expected_version: 'version-1',
+      },
+      ctx,
+    )
+
+    expect(result.isError).toBe(true)
+    const message = result.content[0]?.type === 'text' ? result.content[0].text : ''
+
+    expect(message).toContain('expected_version')
+    expect(message).toContain('tool approval')
+    expect(runtimeRequests.records.get('s1:w1')?.decision).toBeNull()
+    expect(answered).toEqual([])
+    expect(events).toEqual([])
   })
 
   test("a participant cannot decide the owner's tool call: it is not theirs to approve", async () => {

@@ -232,13 +232,15 @@ test('a tool and a field it does not know stay here, and a step title is blank',
       'refs.note',
     ],
     ['bind_session_resource', { resource: { provider: 'github', note: 'x' } }, 'resource.note'],
+    ['channel_post', { channelId: 'c', text: 'x', 'refs.kind': 'x' }, 'refs.kind'],
+    ['render_chart', { type: 'bar', 'data.*': 'x' }, 'data.*'],
     ['channel_read', { channelId: { note: 'x' } }, 'channelId.note'],
     ['channel_read', { channelId: [['x', { note: 'x' }]] }, 'channelId.note'],
     ['request_user_decision', { questions: [{ question: 'x', name: 'x' }] }, 'questions.name'],
   ] as const
 
   for (const [name, args, field] of inside)
-    assert.match((await call(url, name, args))[1], new RegExp(`\`${field}\` cannot be sealed`))
+    assert.ok((await call(url, name, args))[1].includes(`\`${field}\` cannot be sealed`), field)
   assert.equal(reached.length, 0)
 
   const label = 'Ask Olive for the plan'
@@ -461,22 +463,32 @@ test('a name an agent gives leaves sealed, and names reach it in words', async (
 
   reached.length = 0
   for (const name of ['update_self', 'create_bot'])
-    await call(endpoint, name, { name: ' Olive ', avatar: '07-ada' })
+    await call(endpoint, name, {
+      name: ' Olive ',
+      avatar: '07-ada',
+      instructions: 'Watch the "deploys".\nBe brief.',
+    })
   await call(endpoint, 'channel_create', { name: ' Olive ' })
   for (const { body } of reached) {
-    const { name, avatar = '07-ada' } = body.params.arguments
+    const { name, avatar = '07-ada', instructions } = body.params.arguments
 
     assert.match(name, /^sealed-for:name:/, body.params.name)
     assert.equal(open(name.slice('sealed-for:name:'.length), 'name'), 'Olive')
     assert.equal(avatar, '07-ada')
+    if (body.params.name === 'channel_create') continue
+    assert.match(instructions, /^sealed-for:name:/, body.params.name)
+    assert.equal(
+      open(instructions.slice('sealed-for:name:'.length), 'name'),
+      'Watch the "deploys".\nBe brief.',
+    )
   }
   reached.length = 0
-  // The backend refuses a blank name itself, and a call may give none.
-  for (const args of [{ name: ' ' }, { instructions: 'Be brief.' }])
+  // The backend refuses a blank name itself, a call may give none, and empty clears instructions.
+  for (const args of [{ name: ' ' }, { instructions: '' }, { avatar: '07-ada' }])
     await call(endpoint, 'update_self', args)
   assert.deepEqual(
     reached.map(({ body }) => body.params.arguments),
-    [{ name: ' ' }, { instructions: 'Be brief.' }],
+    [{ name: ' ' }, { instructions: '' }, { avatar: '07-ada' }],
   )
   const [status, refusal] = await call(endpoint, 'channel_create', { name: 7 })
 

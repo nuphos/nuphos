@@ -1,5 +1,6 @@
-import { MCP_SCOPE } from '@/lib/oauth/metadata'
+import { normalizeScope } from '@/lib/oauth/metadata'
 import { getClient } from '@/lib/oauth/store'
+import { MAX_TEAM_IDS, normalizeTeamIds } from '@/lib/oauth/team-ids'
 import { resourceUrl } from '@/routes/oauth/shared'
 
 // ─── Authorize: validation shared by GET (render) and POST (complete) ───────
@@ -9,6 +10,7 @@ export type AuthorizeParams = {
   redirectUri: string
   state: string
   scope: string
+  teamIds?: string[]
   codeChallenge: string
   resource: string
 }
@@ -25,6 +27,7 @@ export async function validateAuthorize(input: {
   redirectUri: string
   state: string
   scope: string
+  teamIds?: unknown
   codeChallenge: string
   codeChallengeMethod: string
   resource: string
@@ -64,14 +67,14 @@ export async function validateAuthorize(input: {
       description: 'PKCE with code_challenge_method=S256 is required',
     }
   }
-  const scope = input.scope.trim() || MCP_SCOPE
+  const scope = normalizeScope(input.scope)
 
-  if (scope.split(/\s+/).some((s) => s !== MCP_SCOPE)) {
+  if (scope === null) {
     return {
       ok: false,
       safe: true,
       error: 'invalid_scope',
-      description: `Only the "${MCP_SCOPE}" scope is supported`,
+      description: 'Unsupported scope. Supported scopes are "mcp" and "decisions".',
     }
   }
   if (input.resource && input.resource !== resourceUrl()) {
@@ -82,6 +85,16 @@ export async function validateAuthorize(input: {
       description: 'Unknown resource indicator',
     }
   }
+  const requestedTeamIds = normalizeTeamIds(input.teamIds)
+
+  if (requestedTeamIds.length > MAX_TEAM_IDS) {
+    return {
+      ok: false,
+      safe: true,
+      error: 'invalid_request',
+      description: `At most ${MAX_TEAM_IDS} team_ids may be requested`,
+    }
+  }
 
   return {
     ok: true,
@@ -90,6 +103,7 @@ export async function validateAuthorize(input: {
       redirectUri: input.redirectUri,
       state: input.state,
       scope,
+      ...(requestedTeamIds.length ? { teamIds: requestedTeamIds } : {}),
       codeChallenge: input.codeChallenge,
       resource: resourceUrl(),
     },

@@ -9,6 +9,7 @@ import { addChannelAgent, removeChannelAgent } from '@/lib/agent/db/channels'
 import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalog'
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { ImportScheduleFailure } from './batch'
 import { saveAvatar, saveFacts, saveSkills } from './bot-parts'
@@ -26,6 +27,13 @@ import type { StartMode } from '../auto-mode/start-mode'
 import type { CreatedTrigger } from '@/lib/agent/message-created-triggers'
 
 export async function checkImportDestination(owner: ImportOwner) {
+  // The server writes what an export says, and such a team's names and instructions are sealed on a device.
+  if (!(await teamCapabilities(owner.teamId)).serverTitles)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'Importing Bots is off in an end-to-end encrypted team',
+    )
   const runtime = await requireRuntimeInstance(owner.teamId, owner.runtimeId, owner.userId)
 
   // A Bot is only recorded against its runtime, so one that is paused or offline takes it too;

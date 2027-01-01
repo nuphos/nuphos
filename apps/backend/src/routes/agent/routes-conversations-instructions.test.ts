@@ -85,6 +85,13 @@ test("anyone else, or a Task, is told it isn't there", async () => {
   expect(stored.size).toBe(0)
 })
 
+test('sealed ones are kept as sent, and may be longer', async () => {
+  const sealed = `sealed-for:name:e2e1.1.${'A'.repeat(11_000)}`
+
+  expect((await save('bot', { instructions: sealed })).status).toBe(200)
+  expect(stored.get('bot')).toBe(sealed)
+})
+
 test("update_self's limits hold", async () => {
   expect((await save('bot', { instructions: 'x'.repeat(8001) })).status).toBe(400)
   expect((await save('bot', { instructions: 5 })).status).toBe(400)
