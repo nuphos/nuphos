@@ -1,11 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { snap } from './helpers'
-import { mergeDiagram } from './mergeDiagram'
+import { mergeDiagram, withoutDeleted } from './mergeDiagram'
 
 import type { Snapshot } from './helpers'
 import type { Diagram } from '../schema'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
+
+const edgesOf = (d: Diagram, viewId: string) => d.views.find((v) => v.id === viewId)?.edges ?? []
+
+/**
+ * What someone else deleted goes from a step before it is merged: the step is
+ * older than `from`, and undoing a move must not bring the node back.
+ */
+const prune = (s: Snapshot, from: Diagram, to: Diagram): Snapshot => ({
+  ...s,
+  nodes: withoutDeleted(s.nodes, from.nodes, to.nodes),
+  views: withoutDeleted(s.views, from.views, to.views).map((view) => ({
+    ...view,
+    edges: withoutDeleted(view.edges, edgesOf(from, view.id), edgesOf(to, view.id)),
+  })),
+})
 
 export function useHistory(
   diagramRef: RefObject<Diagram>,
@@ -23,7 +38,7 @@ export function useHistory(
   // Someone else's change took the diagram from `from` to `to`. Every step gets
   // it too, so undo and redo take back only what was done here.
   const rebase = useCallback((from: Diagram, to: Diagram) => {
-    const onto = (s: Snapshot) => snap(mergeDiagram(from, { ...from, ...s }, to))
+    const onto = (s: Snapshot) => snap(mergeDiagram(from, { ...from, ...prune(s, from, to) }, to))
 
     setPast((p) => p.map(onto))
     setFuture((f) => f.map(onto))

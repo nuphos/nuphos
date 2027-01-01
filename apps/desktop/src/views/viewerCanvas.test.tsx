@@ -425,6 +425,40 @@ test('undo and redo keep a node someone else added since', async () => {
   }
 }, 20_000)
 
+test('undoing a move does not bring back a node someone else deleted', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const server = diagramServer(['gone', 'kept'])
+  const ids = () => server.stored.nodes.map((n) => n.id)
+
+  try {
+    const view = await mount(
+      createElement(DiagramCanvas, { teamId: 'team-1', initial: server.stored }),
+    )
+
+    await view.fire(view.button('2D'), 'click')
+    await view.fire(view.button('Edit'), 'click')
+    await drag(view.container, 'gone', () => {})
+    await afterAutosave()
+    assert.ok(server.stored.nodes[0]!.position.x > 0, 'the move is saved')
+
+    server.write({ nodes: server.stored.nodes.filter((n) => n.id !== 'gone') })
+    // The poll takes their delete in.
+    await act(() => new Promise<void>((done) => setTimeout(done, 1600)))
+
+    await view.fire(view.container.querySelector('button[title="Undo"]'), 'click')
+    await afterAutosave()
+    assert.deepEqual(ids(), ['kept'], 'undo')
+
+    await view.fire(view.container.querySelector('button[title="Redo"]'), 'click')
+    await afterAutosave()
+    assert.deepEqual(ids(), ['kept'], 'redo')
+    await view.unmount()
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+}, 20_000)
+
 test('an edit made during a save waits for it instead of racing it', async () => {
   role = 'EDITOR'
   const { archGetDiagram, archSaveDiagram } = api
