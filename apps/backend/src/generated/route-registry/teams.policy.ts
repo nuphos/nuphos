@@ -338,6 +338,8 @@ export const teamsPolicies = {
   'teams.discord.members.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.discord.search.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.encryption.create': { access: 'admin', scope: 'team', agents: { personal: 'allow' } },
+  'teams.encryption.older.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.encryption.older.create': { access: 'member', scope: 'team', agents: { personal: 'allow' } },
   'teams.entityRefs.resolve.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.favorites.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.favorites.put': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
