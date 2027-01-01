@@ -4,6 +4,7 @@ import { withTranscriptWriteLock } from './transcript-write-lock'
 import type { AgentMessage } from './shared'
 
 import { withoutEmptyTurnSentinel } from '@/lib/claude-code-preview/codex-turn-failure'
+import { TOOL } from '@/lib/sealed-transcript-parts'
 
 export type RetractOutcome = 'retracted' | 'not_found' | 'not_sender' | 'answered'
 
@@ -17,10 +18,7 @@ function isOutput(part: unknown): boolean {
     return Boolean((part as { text?: string }).text?.trim())
 
   return (
-    type === 'file' ||
-    type === 'dynamic-tool' ||
-    type === 'data-steering' ||
-    (typeof type === 'string' && type.startsWith('tool-'))
+    type === 'file' || type === 'data-steering' || (typeof type === 'string' && TOOL.test(type))
   )
 }
 
@@ -130,6 +128,36 @@ export async function unstoreRequeuedMessages(args: {
     await agentConversations().updateOne(
       withTeamScope({ sessionId, userId: ownerUserId }, args.teamId),
       { $inc: { messageCount: -deletedCount }, $set: { transcriptUpdatedAt: new Date() } },
+    )
+  })
+}
+
+/**
+ * A client retries a turn that never ran on the same stream, and a reply is stored under its
+ * stream's id: the failed attempt's leaves the transcript, or the retry's is dropped as
+ * already stored.
+ */
+export async function unstoreFailedReply(args: {
+  sessionId: string
+  ownerUserId: string
+  teamId: string | undefined
+  streamId: string
+}): Promise<void> {
+  const { sessionId, ownerUserId } = args
+  const filter = { sessionId, userId: ownerUserId, messageId: args.streamId }
+
+  await withTranscriptWriteLock(sessionId, ownerUserId, async () => {
+    const reply = await agentMessages().findOne(
+      { ...filter, role: 'assistant', 'parts.type': 'turn-interrupted' },
+      { projection: { parts: 1 } },
+    )
+
+    // Anything the agent said or did stays: only a turn that never ran is retried.
+    if (!reply || reply.parts.some((part) => isOutput(part))) return
+    await agentMessages().deleteOne(filter)
+    await agentConversations().updateOne(
+      withTeamScope({ sessionId, userId: ownerUserId }, args.teamId),
+      { $inc: { messageCount: -1 }, $set: { transcriptUpdatedAt: new Date() } },
     )
   })
 }
