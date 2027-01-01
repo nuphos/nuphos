@@ -41,7 +41,7 @@ const runtimeId = z.string().trim().min(1).optional().describe('From list_agent_
 const create = z
   .object({
     ...common,
-    title: titleOf(160),
+    title: titleOf(160).describe('What the Task is about, in at most 160 characters.'),
     runtimeId,
     requestId: z
       .string()

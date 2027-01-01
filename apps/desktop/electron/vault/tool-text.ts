@@ -40,20 +40,15 @@ const RETRY = new Map([
   ['create_thread', 'requestId'],
   ['report_task', 'report_id'],
 ])
-/** What a tool cannot carry here: a post's card, a report's webhook data, words to search by. */
-const UNSEALED = new Map([
-  ['channel_post', 'decision'],
-  ['report_task', 'data'],
-  ['list_recent_conversations', 'search'],
-])
 /**
  * A new Task's call with a key, which names the Task its prompt is sealed for. `modelReason` is
  * for the card, which shows the agent's own call.
  */
-const delegated = ({ modelReason: _reason, requestId, ...args }: Fields): Fields => ({
-  ...args,
-  requestId: typeof requestId === 'string' && requestId.trim() ? requestId.trim() : randomUUID(),
-})
+const delegated = ({
+  modelReason: _reason,
+  requestId = randomUUID(),
+  ...args
+}: Fields): Fields => ({ ...args, requestId })
 
 /** As long as `value`, which the backend checks, and says nothing else of it. */
 const blanked = (value: unknown) =>
@@ -103,24 +98,18 @@ const SENT = new Map<string, (args: Fields) => Fields>([
   ['render_artifact', artifact],
 ])
 
-/** `text` without its keys, sealed for `recordId`. */
+/** `text` without its keys, sealed for `recordId`; a call sent again as `retry` seals it the same. */
 function sealedText(
   text: string,
   recordId: string,
   { teamId, version, key }: Bound,
-  retry: unknown,
+  retry: string | undefined,
 ) {
   const said = redactTokenShapesSync(text)
 
   return recordId === NAME
     ? sealName(key, version, teamId, said.trim())
-    : sealField(
-        key,
-        version,
-        { teamId, kind: 'message', recordId, field: 'text' },
-        said,
-        typeof retry === 'string' ? retry : undefined,
-      )
+    : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said, retry)
 }
 
 /**
@@ -132,14 +121,19 @@ export function textSealed(
   args: Fields,
   turn: Bound,
 ): { said?: Fields; problem?: string } {
-  const unsealed = UNSEALED.get(name)
-
-  if (unsealed && args[unsealed] !== undefined)
-    return { problem: `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.` }
   const texts = TEXT.get(name)
 
   if (!texts) return {}
-  const said = SENT.get(name)?.(args) ?? args
+  const repeats = RETRY.get(name) ?? ''
+  const given = args[repeats]
+  const again = typeof given === 'string' ? given.trim() : undefined
+
+  if (given !== undefined && !again)
+    return { problem: `\`${repeats}\` must be text that is not blank.` }
+  const keyed = again ? { ...args, [repeats]: again } : args
+  const said = SENT.get(name)?.(keyed) ?? keyed
+  // Two Tasks may report to the same one under the same key.
+  const retry = again && JSON.stringify([turn.conversationId, name, again])
   const words: Fields = {}
 
   for (const [field, at] of Object.entries(texts)) {
@@ -150,7 +144,7 @@ export function textSealed(
     if (text === undefined || (typeof text === 'string' && !text.trim())) continue
     if (typeof text !== 'string' || typeof recordId !== 'string')
       return { problem: `\`${field}\` could not be sealed here, so nothing was sent.` }
-    words[field] = sealedText(text, recordId, turn, said[RETRY.get(name) ?? ''])
+    words[field] = sealedText(text, recordId, turn, retry)
   }
 
   return { said: { ...said, ...words } }
