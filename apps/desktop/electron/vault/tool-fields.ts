@@ -31,6 +31,7 @@ const CALLS: [name: string, fields: string[]][] = [
     ['channelId', 'text', 'files', 'replyTo', 'inThread', ...inside('refs', 'kind', 'id')],
   ],
   ['channel_read', ['channelId', 'before', 'limit']],
+  ['channel_set_instructions', ['channelId', 'messageId', 'instructions']],
   ['create_bot', ['name', 'avatar', 'instructions', 'public', 'runtimeId']],
   ['create_box', ['accountId', 'name', 'vcpus']],
   ['create_computer', ['accountId', 'name', 'vcpus']],

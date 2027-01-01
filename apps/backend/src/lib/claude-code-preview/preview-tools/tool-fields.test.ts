@@ -6,6 +6,7 @@ import { FIELDS } from '../../../../../desktop/electron/vault/tool-fields'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 import { boxToolModule } from './boxes'
+import { channelInstructionsToolModule } from './channel-instructions'
 import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
 import { connectorToolModule } from './connectors'
@@ -109,6 +110,7 @@ test('an encrypted team’s computer knows every tool and every field it takes',
       local_download: createLocalDownloadTool(devices, turn),
     }),
     boxToolModule(ctx),
+    channelInstructionsToolModule(),
     channelInviteToolModule(),
     channelToolModule(true),
     connectorToolModule(ctx),
