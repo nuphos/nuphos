@@ -85,6 +85,25 @@ const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
     : noticeChannelId(id)
 }
 
+/**
+ * The chat's newest post, past the records of answers to questions asked elsewhere: the
+ * asker was given those, so they neither wait for the Bot nor hide a post that does.
+ */
+async function newestForBot(channelId: string, channel: AgentConversation) {
+  for (let index = channel.messageCount - 1; index >= 0; index -= 1) {
+    const newest = await agentMessages().findOne({
+      sessionId: channelId,
+      userId: channel.userId,
+      index,
+    })
+    const metadata = parseMessageMetadata(newest?.metadata)
+
+    if (!metadata?.askedBy) return { newest, metadata }
+  }
+
+  return { newest: null, metadata: undefined }
+}
+
 async function remindOne(agent: AgentConversation, channelId: string, start: StartTurn) {
   const { sessionId } = agent
   const channel = await agentConversations().findOne({ sessionId: channelId })
@@ -92,12 +111,7 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
   if (!channel?.teamId || !isChannel(channel)) return
   // A group with a lead leaves it to the lead; one without (#6346) leaves it to each Bot that was woken.
   if (channel.leadAgentSessionId && channel.leadAgentSessionId !== sessionId) return
-  const newest = await agentMessages().findOne({
-    sessionId: channelId,
-    userId: channel.userId,
-    index: channel.messageCount - 1,
-  })
-  const metadata = parseMessageMetadata(newest?.metadata)
+  const { newest, metadata } = await newestForBot(channelId, channel)
 
   // The Bot's own post is newest once it answered.
   if (!newest || metadata?.sender.type !== 'user') return

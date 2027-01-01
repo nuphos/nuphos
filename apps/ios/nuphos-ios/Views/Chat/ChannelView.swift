@@ -174,20 +174,17 @@ struct ChannelView: View {
             posts: partition.visible,
             events: channel.events,
             typing: activeCall ? [] : typing,
-            questions: channel.questions.list + Array(channel.questions.answeredCards.values),
+            questions: channel.questions.list,
+            answered: Array(channel.questions.answeredCards.values),
             cards: cards,
             submitted: channel.questions.submitted,
+            viewerId: channel.viewerId,
             fallback: activeCall ? nil : fallbackBot
         )
         if partition.deferredCount > 0 {
             items.append((id: "live-voice.transcript-held", item: .voiceTranscriptHeld))
         }
-        return items.map { row in
-            if case .question(let q) = row.item, channel.questions.answeredCards[q.request.id] != nil {
-                return ChatRow.channel(id: "resolved." + q.id, item: row.item)
-            }
-            return ChatRow.channel(id: row.id, item: row.item)
-        }
+        return items.map { ChatRow.channel(id: $0.id, item: $0.item) }
     }
 
     /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
@@ -639,8 +636,8 @@ struct ChannelView: View {
     /// Scrolls to a quoted post, if it is loaded, and flashes it.
     private func show(_ reply: ChannelReply) {
         guard let id = reply.id else { return }
-        if let original = channel.questions.answeredCards[id] {
-            jump = TranscriptJump(rowID: "resolved.\(original.id)")
+        if channel.questions.answeredCards[id] != nil || channel.posts.contains(where: { $0.askedCard?.requestId == id }) {
+            jump = TranscriptJump(rowID: "resolved.\(id)")
         } else { show(post: id) }
     }
 
@@ -728,7 +725,7 @@ struct ChannelView: View {
 
     /// Swiping a post right replies to it, where the viewer can post.
     private func replyAction(_ row: ChatRow) -> (() -> Void)? {
-        guard case .channel(_, .post(let post, _)) = row, !channel.readOnly, !post.sending else { return nil }
+        guard case .channel(_, .post(let post, _)) = row, !channel.readOnly, post.stored else { return nil }
         return { reply(to: post) }
     }
 
@@ -761,7 +758,7 @@ struct ChannelView: View {
                                    onOpenCard: { openCard = $0 },
                                    onOpenBot: post.isAgent ? openBot(post.senderId) : nil,
                                    flashed: flashed == post.id,
-                                   onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
+                                   onReply: channel.readOnly || !post.stored ? nil : { reply(to: post) },
                                    onQuote: show)
                 }
             case .paused(let text):
@@ -793,38 +790,36 @@ struct ChannelView: View {
                 ToolCardView(card: card) { openCard = card }
             case .voiceTranscriptHeld:
                 VoiceTranscriptHeldLine()
-            case .question(let question):
-                if channel.questions.answeredCards[question.request.id] != nil {
-                    Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
-                        .font(.system(size: 17))
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("chat.answeredQuestion")
-                } else {
-                    Button {
-                        round = InboxRound(only: question)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
-                                .font(.system(size: 17))
-                                .foregroundStyle(Theme.heading)
-                                .multilineTextAlignment(.leading)
-                            Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
-                        }
-                        .foregroundStyle(Theme.attention)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Open decision")
-                    .accessibilityIdentifier("chat.decision")
+            case .answeredQuestion(let title):
+                Text(title)
+                    .font(.system(size: 17))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let failure = channel.questions.failures[question.id] {
-                        Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                    .accessibilityIdentifier("chat.answeredQuestion")
+            case .question(let question):
+                Button {
+                    round = InboxRound(only: question)
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                            .font(.system(size: 17))
+                            .foregroundStyle(Theme.heading)
+                            .multilineTextAlignment(.leading)
+                        Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.attention)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Open decision")
+                .accessibilityIdentifier("chat.decision")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let failure = channel.questions.failures[question.id] {
+                    Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
                 }
             case .submitted(let answer):
                 SubmittedLine(answer: answer)
@@ -971,7 +966,7 @@ private struct ChannelPostRow: View {
     private static let avatar: CGFloat = 20
 
     /// Anyone who may post here reacts to any post the chat has stored.
-    private var canReact: Bool { channel.reactions.viewer != nil && !post.sending }
+    private var canReact: Bool { channel.reactions.viewer != nil && post.stored }
 
     /// The groups' files when the chat has read them all; else the card reads them.
     private func read(_ groupIds: [String]) -> [TransferDownloadGroup.File]? {
