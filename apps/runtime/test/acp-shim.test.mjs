@@ -4285,6 +4285,14 @@ test("a computer's Hermes daemon is stopped after a failed turn until a tool has
     assert.ok((await prompt('hi')).error)
     assert.equal(stops().length, 0)
   })
+  // A profile that cannot be written to: the turn still ends, and this agent remembers the tool.
+  await agent(await computer(), 's1', async ({ prompt, stops, children }) => {
+    const acp = children.filter(({ command }) => command.includes('acp')).at(-1)
+    await rm(acp.env.HERMES_HOME, { recursive: true })
+    assert.ok((await prompt('tool')).error)
+    assert.ok((await prompt('hi')).error)
+    assert.equal(stops().length, 0)
+  })
   // A conversation whose tools ran before that was noted.
   await agent(await computer(), 'replays', async ({ prompt, stops }) => {
     assert.ok((await prompt('hi')).error)

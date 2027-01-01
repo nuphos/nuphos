@@ -1322,9 +1322,11 @@ export function runShim({
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
   // A computer's Hermes remembers a failed install of its provider's package until its background
   // daemon stops. Stopping it kills what its tools left running, which also keeps it alive after
-  // the agent ends, so the conversation's profile notes that a tool has run.
+  // the agent ends, so the conversation's profile notes that a tool has run, and so does the shim
+  // in case that cannot be written.
+  let ranTool = false
   const recoversHermes = provider === 'hermes' && Boolean(runtimeEnv.NUPHOS_AGENT_HOME)
-  const ranTool = () => join(agentEnvironment.HERMES_HOME, 'nuphos-ran-tool')
+  const ranToolNote = () => join(agentEnvironment.HERMES_HOME, 'nuphos-ran-tool')
   const stoppedFor = new Set()
   const stopHermesDaemon = () =>
     new Promise((resolve) => {
@@ -1378,7 +1380,14 @@ export function runShim({
     }
     const kind = message.params?.update?.sessionUpdate
     // A replayed call counts too: the daemon that ran it may still be up.
-    if (recoversHermes && kind === 'tool_call') writeFileSync(ranTool(), '')
+    if (recoversHermes && kind === 'tool_call') {
+      ranTool = true
+      try {
+        writeFileSync(ranToolNote(), '')
+      } catch (error) {
+        log(`could not note that a Hermes tool ran: ${error.message}`)
+      }
+    }
     if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
@@ -1481,7 +1490,8 @@ export function runShim({
       recoversHermes &&
       message.error?.data?.details === 'admitted_turn_failed' &&
       prompts.has(message.id) &&
-      !existsSync(ranTool()) &&
+      !ranTool &&
+      !existsSync(ranToolNote()) &&
       !stoppedFor.delete(message.id)
     ) {
       stoppedFor.add(message.id)
