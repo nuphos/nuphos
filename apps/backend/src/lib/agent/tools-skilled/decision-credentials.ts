@@ -8,7 +8,7 @@ export const PERSONAL_CREDENTIAL_REF = z
     provider: z.literal('personal'),
     id: z.enum(PERSONAL_CREDENTIAL_PROVIDERS),
     another: z
-      .literal(true)
+      .boolean()
       .optional()
       .describe(
         'Only to add one more account of a provider that is already connected, when the user wants another one.',

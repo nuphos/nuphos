@@ -117,7 +117,7 @@ export function ConnectRow({
         <div className="truncate text-[13px] font-medium text-main">{item?.name ?? provider}</div>
         {item && <div className="truncate text-[12px] text-tertiary">{item.description}</div>}
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
         {canAddAnother && interactive && (status === 'connected' || status === 'available') && (
           <Button
             variant="secondary"

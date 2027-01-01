@@ -1,14 +1,10 @@
 // What the fixture agent asks the person with request_user_decision.
 import { toolsServer } from './fixture-mcp.mjs'
 
-/**
- * Asks which marker to use: a choice, a credential choice (E2E_ASK_CREDENTIAL), or a secret only
- * the person can type, in its masked card (E2E_ASK_SECRET). E2E_ASK_PERSONAL:<id> asks for the
- * member's own credential instead, which only selecting it answers; `:another` after the id asks for one more account. */ export function askSteps({
-  call,
-  log,
-  refused,
-}) {
+// Asks for a marker: a choice, a credential choice (E2E_ASK_CREDENTIAL) or a typed secret
+// (E2E_ASK_SECRET). E2E_ASK_PERSONAL:<id> asks for the member's own credential, which only
+// selecting it answers, and E2E_ASK_PERSONAL:<id>:another for one more account of it.
+export function askSteps({ call, log, refused }) {
   return async (sessionId, text) => {
     // The newest ask decides: a session reopened on another runtime is sent its history too.
     const kind = (text.match(/E2E_ASK\w*/g) ?? []).at(-1)

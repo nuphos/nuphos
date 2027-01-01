@@ -7,7 +7,7 @@
 // never parks on an answer that is not coming.
 import { randomUUID } from 'node:crypto'
 
-import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
+import { ownCredentialsUsable } from '@/lib/agent/usable-credentials'
 import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { entityLink } from '@/lib/agent/entity-link'
 import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'

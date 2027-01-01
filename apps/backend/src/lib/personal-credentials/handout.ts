@@ -182,6 +182,7 @@ export async function ownPersonalCredentialOptions(userId: string, teamId: strin
           teamId: 1,
           composioAccountId: 1,
           reconnectRequiredAt: 1,
+          createdAt: 1,
         },
       },
     )
@@ -199,6 +200,7 @@ export async function ownPersonalCredentialOptions(userId: string, teamId: strin
     provider: doc.provider,
     login: doc.login,
     status: doc.reconnectRequiredAt ? ('reconnect_required' as const) : ('connected' as const),
+    connectedAt: doc.createdAt,
   }))
 }
 

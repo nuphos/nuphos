@@ -4,9 +4,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { logError, logEvent } from '@/lib/observability'
-import { ownPersonalCredentialOptions } from '@/lib/personal-credentials'
-import { effectiveCredentialAccess } from '@/routes/agent/credential-access'
-import { resolveMcpServerOptions } from '@/routes/agent/credential-options-extra'
 
 import { credentialHeirs, getConversationBySessionId } from './db'
 import { credentialSourceOf } from './db/credential-source'
@@ -14,10 +11,10 @@ import { agentConversations } from './db/shared'
 import { openInputRequests, resolveInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { CONNECTABLE_PROVIDERS, isConnectableProvider } from './tools-skilled/decision-tools'
+import { usableOwnProviders } from './usable-credentials'
 
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { InputRequest } from './db/pending-decision'
-import type { CredentialRef } from './tools-skilled/decision-credentials'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
 import type { PersonalCredentialProvider } from '@/models'
 
@@ -41,15 +38,23 @@ export function addedCredentialIds(
   return added
 }
 
-/** The providers of `request` that `added` selects; a personal credential's id is its provider. */
-export function selectedProviders(request: InputRequest, added: AddedCredentialIds): string[] {
+/**
+ * The providers of `request` that `added` selects; a personal credential's id is its provider.
+ * One asked for as `another` account also needs to be in `joined`, those with a new account.
+ */
+export function selectedProviders(
+  request: InputRequest,
+  added: AddedCredentialIds,
+  joined: ReadonlySet<string> = new Set(),
+): string[] {
   // An exact own credential is answered only by selecting it, never by a team binding.
   if (request.credentials?.length) {
     return request.credentials
       .filter((ref) =>
         ref.provider === 'mcp'
           ? Boolean(added.mcpServerIds?.some((id) => id.toLowerCase() === ref.id.toLowerCase()))
-          : Boolean(added.personalCredentialIds?.includes(ref.id)),
+          : Boolean(added.personalCredentialIds?.includes(ref.id)) &&
+            (!ref.another || joined.has(ref.id)),
       )
       .map((ref) => `${ref.provider} ${ref.id}`)
   }
@@ -83,64 +88,6 @@ export async function answerCredentialAsks(sessionId: string, added: AddedCreden
   const heirs = await credentialHeirs(conversation).catch(() => [sessionId])
 
   await Promise.all(heirs.map((heir) => answerAsksIn(heir, added)))
-}
-
-/** The member's own providers `conversation` both selects and has a connected account for. */
-async function usableOwnProviders(conversation: AgentConversation): Promise<Set<string>> {
-  const selected: string[] =
-    (await effectiveCredentialAccess(conversation))?.personalCredentialIds ?? []
-
-  if (!selected.length || !conversation.teamId) return new Set()
-  const accounts = await ownPersonalCredentialOptions(conversation.userId, conversation.teamId)
-
-  return new Set(
-    accounts
-      .filter(({ provider, status }) => status === 'connected' && selected.includes(provider))
-      .map(({ provider }) => provider),
-  )
-}
-
-/** The custom MCP servers `conversation` selects that need no sign-in from its owner now. */
-async function usableMcpServers(conversation: AgentConversation): Promise<Set<string>> {
-  const selected: string[] =
-    (await effectiveCredentialAccess(conversation))?.mcpServerIds?.map((id) => id.toLowerCase()) ??
-    []
-
-  if (!selected.length) return new Set()
-  const servers = await resolveMcpServerOptions(conversation.teamId, conversation.userId)
-
-  return new Set(
-    servers
-      .filter(
-        ({ id, authType, oauthStatus }) =>
-          selected.includes(id) && (authType !== 'oauth' || oauthStatus === 'connected'),
-      )
-      .map(({ id }) => id),
-  )
-}
-
-/**
- * Whether everything `refs` asks for is already selected and usable: no selection save or
- * sign-in would change anything, so a question for it could never be answered. One for
- * `another` account is answered by the next sign-in, whatever is connected already.
- */
-export async function ownCredentialsUsable(
-  sessionId: string,
-  refs: CredentialRef[],
-): Promise<boolean> {
-  const conversation = await getConversationBySessionId(sessionId)
-
-  if (!conversation) return false
-  const providers = await usableOwnProviders(conversation)
-  const servers = refs.some((ref) => ref.provider === 'mcp')
-    ? await usableMcpServers(conversation)
-    : new Set<string>()
-
-  return refs.every((ref) =>
-    ref.provider === 'personal'
-      ? !ref.another && providers.has(ref.id)
-      : servers.has(ref.id.toLowerCase()),
-  )
 }
 
 /**
@@ -235,8 +182,11 @@ async function answerAsksIn(sessionId: string, added: AddedCredentialIds, exactO
     const providers = new Set<string>()
 
     for (const request of openInputRequests(conversation)) {
+      const joined = request.credentials?.some((ref) => ref.provider === 'personal' && ref.another)
+        ? await usableOwnProviders(conversation, new Date(request.askedAt))
+        : undefined
       const selected =
-        exactOnly && !request.credentials?.length ? [] : selectedProviders(request, added)
+        exactOnly && !request.credentials?.length ? [] : selectedProviders(request, added, joined)
 
       // Only the call that resolves it wakes the agent, so a question wakes it once.
       if (

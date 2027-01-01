@@ -263,16 +263,6 @@ describe('answerOwnSignInAsks', () => {
     expect(turns[0]?.text).not.toContain('q-any')
   })
 
-  // #9513: the one connected already does not count, so only a sign-in gets here.
-  test('a sign-in answers a question for another account', async () => {
-    own.credentials = [{ provider: 'personal', id: 'github', another: true }]
-    await signIn(['github'], [account, { ...account, login: 'octo-work' }])
-    own.credentials = [{ provider: 'personal', id: 'github' }]
-
-    expect(resolved).toHaveLength(1)
-    expect(turns[0]?.text).toContain('q-own')
-  })
-
   test('an account that is not selected, or still needs reconnecting, stays asked', async () => {
     await signIn([], [account])
     await signIn(['github'], [{ ...account, reconnectRequiredAt: new Date() }])
@@ -293,5 +283,67 @@ describe('answerOwnSignInAsks', () => {
     listedFirst = []
 
     expect(resolved).toHaveLength(1)
+  })
+})
+
+// #9513: only an account the conversation could not use when it asked answers these.
+describe('a question for another account', () => {
+  const before = new Date('2026-11-09T00:00:00Z')
+  const after = new Date('2026-11-11T00:00:00Z')
+  const outlook = (login: string, createdAt: Date, teamId = 't1') => ({
+    _id: { toHexString: () => login },
+    provider: 'outlook',
+    login,
+    teamId,
+    createdAt,
+  })
+  const work = outlook('work', before)
+  const setUp = (selected: string[], connected: Record<string, unknown>[]) => {
+    accounts = connected
+    conversation = {
+      sessionId: 's1',
+      userId: 'owner',
+      teamId: 't1',
+      credentialAccess: { personalCredentialIds: selected } as never,
+      inputRequests: [
+        { ...ask('q'), credentials: [{ provider: 'personal', id: 'outlook', another: true }] },
+      ],
+    }
+  }
+  const select = () => answerCredentialAsks('s1', { personalCredentialIds: ['outlook'] })
+  const signIn = () => answerOwnSignInAsks('owner', 'outlook')
+
+  test('selecting the account it already had leaves it open; the sign-in then answers it', async () => {
+    setUp(['outlook'], [work])
+    await select()
+    expect(resolved).toHaveLength(0)
+
+    accounts = [work, outlook('home', after)]
+    await signIn()
+    expect(resolved).toHaveLength(1)
+  })
+
+  test('a sign-in before the provider is selected leaves it open; selecting then answers it', async () => {
+    setUp([], [work, outlook('home', after)])
+    await signIn()
+    expect(resolved).toHaveLength(0)
+
+    setUp(['outlook'], accounts)
+    await select()
+    await woken()
+    expect(resolved).toHaveLength(1)
+    expect(turns).toHaveLength(1)
+  })
+
+  test('an account connected for another team leaves it open', async () => {
+    setUp(['outlook'], [work, outlook('home', after, 't2')])
+    await signIn()
+    expect(resolved).toHaveLength(0)
+  })
+
+  test('signing in to the same account again leaves it open', async () => {
+    setUp(['outlook'], [{ ...work, updatedAt: after }])
+    await signIn()
+    expect(resolved).toHaveLength(0)
   })
 })
