@@ -75,6 +75,9 @@ export type CustomProviderInput = {
   apiKey?: string
 }
 
+/** Sealed on the sender's device for the computer, which alone opens it. */
+export type SealedSettings = { sealed: string }
+
 export type CustomProviderCheck = z.infer<typeof customProviderCheckSchema>
 
 export const responseSchema = z.discriminatedUnion('ok', [

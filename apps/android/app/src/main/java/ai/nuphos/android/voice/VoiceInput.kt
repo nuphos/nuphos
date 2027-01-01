@@ -96,7 +96,7 @@ class VoiceInput(private val services: VoiceServices, private val scope: Corouti
                 val prompt = services.settings.prompt
                 val reply = services.transport.transcribe(file, access.token, access.teamId, prompt)
                 val words = if (reply.language == "chinese") withContext(Dispatchers.Default) {
-                    services.traditional(reply.text)
+                    services.chineseScript(reply.text)
                 } else reply.text
                 ensureActive()
                 if (words.isBlank()) {

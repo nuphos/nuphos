@@ -759,14 +759,12 @@ and the app says to check that the computer can reach that site.
 ### Terminal sign-in on a person's computer
 
 On a person's computer, the computer's own Grok Build, DeepSeek Harness, Hermes Agent,
-Cursor, CodeBuddy and MiniMax Code runtimes start signed in when the terminal CLI
+Cursor and CodeBuddy runtimes start signed in when the terminal CLI
 already is. Each runtime's home (`<provider>-home`) holds a link to only the CLI's login file,
 so its config, MCP servers and sessions stay apart from the terminal's:
 `~/.grok/auth.json`, `~/.dsh/.credentials.yaml`, `~/.hermes/auth.json`,
 Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
-elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
-MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/{en,cn}/mcode-public`
-with its region choice, `~/.minimax/preferences/mcode-region.json`.
+elsewhere), and CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
 the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
 linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos
@@ -783,8 +781,11 @@ for an API key, `omp login` in a terminal of its own for an account). An added r
 and every runtime on a computer from Nuphos keep a login of their own. When the runtime that uses
 the terminal's login is not listed, adding one in Desktop offers **Use this computer's sign-in**,
 which lists that runtime again instead. A login the CLI keeps in an OS keyring
-or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
-and is not shared: sign in once from Nuphos, or set the CLI to its file store.
+or the macOS Keychain (Cursor's default on macOS) is not a file and is not shared: sign in once
+from Nuphos, or set the CLI to its file store.
+MiniMax Code is never linked to the terminal's login: `mcode` refuses a linked credential file
+and files its login under the path of its data directory, so a copy is not found either. Links
+made by earlier versions are dropped, because it cannot sign in over one.
 GitHub Copilot is never linked to the terminal's login: its `~/.copilot/config.json` also holds
 the terminal's trusted folders and plugins, and its token is normally in the Keychain. Each
 Copilot runtime signs in with `copilot-login.mjs`, which sets `storeTokenPlaintext` in the home's

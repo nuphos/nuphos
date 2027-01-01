@@ -12,6 +12,7 @@ import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { useDb } from '@/lib/test/doubles/db'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
+import { channelInstructionsToolModule } from './channel-instructions'
 import { channelToolModule } from './channels'
 import { threadToolModule } from './threads'
 
@@ -58,6 +59,10 @@ const calls: Record<string, (text: string) => Promise<unknown>> = {
     channelToolModule()
       .handlers(ctx as PreviewToolContext)
       .channel_post?.({ label: 'x', channelId: ID, text }),
+  channel_set_instructions: async (instructions) =>
+    channelInstructionsToolModule()
+      .handlers(ctx as PreviewToolContext)
+      .channel_set_instructions?.({ label: 'x', channelId: ID, messageId: 'm', instructions }),
   report_task: async (summary) => report(summary),
 }
 const settled = async (call: Promise<unknown>) =>
@@ -84,8 +89,10 @@ test('the longest text a tool takes fits once its computer has sealed it', async
       ? summary.shape.summary.safeParse(text).success
       : (await outcome(name, text)).includes('went on')
 
+  const limits: Record<string, number> = { channel_post: 20_000, channel_set_instructions: 8000 }
+
   for (const name of Object.keys(calls)) {
-    const max = name === 'channel_post' ? 20_000 : 3000
+    const max = limits[name] ?? 3000
 
     state = 'on'
     expect([name, await fits(name, sealed(max))]).toEqual([name, true])

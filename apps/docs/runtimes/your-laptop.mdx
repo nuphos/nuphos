@@ -38,7 +38,7 @@ You'll know it worked when the runtime shows **Online** on the card and you can
 pick it in the message box of a new Task.
 
 Nuphos keeps each runtime's settings apart from your own terminal setup. Grok Build,
-DeepSeek Harness, Hermes Agent, Cursor, CodeBuddy and MiniMax Code on your own computer
+DeepSeek Harness, Hermes Agent, Cursor and CodeBuddy on your own computer
 start signed in only if the terminal tool was already signed in the first time Nuphos set up the
 agents on this computer: they link only its login file, and Hermes Agent also copies the
 [model settings](/runtimes/hermes#reusing-your-terminal-sign-in). One you add later with **+** starts signed
@@ -52,8 +52,9 @@ Harness, Nuphos uses that provider and model instead. Ollama ignores the key, bu
 Harness needs one, so save any value. Signing
 out in Nuphos removes that link and never touches your terminal's login. Nuphos does not link it again on its own. To use the terminal sign-in again, remove
 the runtime, add it with **+** and choose **Use this computer's sign-in**. Other tools may
-ask you to sign in even if they are already signed in in your terminal, and so do Cursor
-and MiniMax Code when they keep the login in the OS keychain instead of a file. Pi,
+ask you to sign in even if they are already signed in in your terminal, and so does Cursor
+when it keeps the login in the OS keychain instead of a file. MiniMax Code always needs its
+own sign-in in Nuphos. Pi,
 Claude Code and Codex reuse part of your terminal setup instead; see [Pi](/runtimes/pi),
 [Claude Code](/runtimes/claude-code) and [Codex](/runtimes/codex).
 

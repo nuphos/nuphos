@@ -269,7 +269,7 @@ impl Api {
     }
 
     /// The team key as a computer reads it with its device credential: `{ userId, deviceId,
-    /// recipients, versions }`, with only the wraps for that device.
+    /// recipients, versions, link }`, with only the wraps for that device.
     pub async fn vault_computer_team_key(&self, team: &str) -> Result<Value, ApiError> {
         self.call(Method::GET, "/vault/computer/team-key", &[("team", team)], None).await
     }
@@ -292,7 +292,8 @@ impl Api {
         self.call(Method::DELETE, &format!("/vault/items/{}", name), &[], None).await.map(|_| ())
     }
 
-    /// The team key: `{ recipients, versions (with only the caller's wraps), rotationRequired, backup }`.
+    /// The team key: `{ recipients, versions (with only the caller's wraps), link, rotationRequired,
+    /// backup }`.
     pub async fn team_key(&self, team: &str) -> Result<Value, ApiError> {
         self.call(Method::GET, &format!("/teams/{team}/vault/team-key"), &[], None).await
     }
@@ -303,11 +304,11 @@ impl Api {
         Ok(self.call(Method::POST, &path, &[], Some(&body)).await?["recipient"].take())
     }
 
-    /// `wraps` gives the recipient every version: `[{ version, wrapped }]`.
-    pub async fn team_key_approve(&self, team: &str, recipient: &str, wraps: &[Value]) -> Result<Value, ApiError> {
-        let body = json!({ "wraps": wraps });
+    /// `approval` gives the recipient every version, and what lets it and the others check that:
+    /// `{ wraps: [{ version, wrapped }], proofs: { holder, confirm } }`.
+    pub async fn team_key_approve(&self, team: &str, recipient: &str, approval: &Value) -> Result<Value, ApiError> {
         let path = format!("/teams/{team}/vault/team-key/recipients/{recipient}/approve");
-        Ok(self.call(Method::POST, &path, &[], Some(&body)).await?["recipient"].take())
+        Ok(self.call(Method::POST, &path, &[], Some(approval)).await?["recipient"].take())
     }
 
     /// A Task's Triggers, or with no Task the caller's own (the backend

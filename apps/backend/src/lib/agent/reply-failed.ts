@@ -10,6 +10,7 @@ import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
 import { historyBeyondCompaction, userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
+import { AppError } from '@/lib/errors'
 import { notifyNudge } from '@/lib/push/notify'
 
 import { getConversationBySessionId } from './db'
@@ -94,9 +95,10 @@ const QUIET_MS = 10 * 60_000
 
 /**
  * Whether the agent's last turn in the channel failed a moment ago as the next would: too long for
- * its model (#6296), until it is moved or its session is replaced, or rejected by its provider. A
- * post does not wake it to fail again, and nothing has to clear the record for it to be woken. A
- * person's post still tries a rejected one: they may have fixed it, and they wait for an answer.
+ * its model (#6296), until it is moved or its session is replaced, rejected by its provider, or on
+ * a runtime that is gone. A post does not wake it to fail again, and nothing has to clear the record
+ * for it to be woken. A person's post still tries the last two: they may have fixed it, and they
+ * wait for an answer.
  */
 export const lastTurnFailsAgain = (
   channel: Pick<AgentConversation, 'timelineEvents'>,
@@ -107,7 +109,8 @@ export const lastTurnFailsAgain = (
     (event) =>
       event.kind === 'agent_reply_failed' &&
       event.agentId === agentId &&
-      (event.cause === 'context_too_long' || (fromAgent && event.cause === 'provider_rejected')) &&
+      (event.cause === 'context_too_long' ||
+        (fromAgent && (event.cause === 'provider_rejected' || event.cause === 'runtime_gone'))) &&
       Date.now() - new Date(event.at).getTime() < QUIET_MS,
   ) === true
 
@@ -134,7 +137,9 @@ export async function noteReplyFailed(
         ? 'usage_limit'
         : PROVIDER_REJECTED.test(claudeNotice(error) ?? '')
           ? 'provider_rejected'
-          : undefined
+          : error instanceof AppError && error.code === 'runtime_not_found'
+            ? 'runtime_gone'
+            : undefined
 
   try {
     await clearReplyFailed(channelId, agentId)

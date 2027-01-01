@@ -1,10 +1,13 @@
 package ai.nuphos.android.vault
 
+import android.content.SharedPreferences
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.vault.TeamEnvelope.Place
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -21,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.lang.reflect.Proxy
 
 /** The app's side of the network against a server that answers what each test says. */
 class TeamTextInterceptorTest {
@@ -45,12 +49,13 @@ class TeamTextInterceptorTest {
     private fun ask(request: Request) = client.newCall(request).execute()
 
     @Before fun signedIn() {
-        TeamKeys.identityReset()
+        TeamKeys.lock()
+        TeamKeys.forgetEncrypted()
         TeamKeys.now = { clock }
         hold(TeamKeys.Held(mapOf(2 to key)))
     }
 
-    @After fun signedOut() { TeamKeys.identityReset(); TeamKeys.host = null }
+    @After fun signedOut() { TeamKeys.lock(); TeamKeys.forgetEncrypted(); TeamKeys.host = null }
 
     private fun hold(held: TeamKeys.Held) { TeamKeys.host = { opens++; TeamKeys.Held(held.keys, held.missing) } }
     private fun sealed(words: String, id: String = "s-1", version: Int = 2, kind: String = "message") =
@@ -84,6 +89,51 @@ class TeamTextInterceptorTest {
         assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
     }
 
+    private val ids = mutableSetOf<String>()
+
+    /** The computer uses a call once and only while it is recent, by its own id and time. */
+    private fun once(call: JsonObject) {
+        assertTrue(ids.add((call["id"] as JsonPrimitive).content))
+        assertTrue(System.currentTimeMillis() - (call["sentAt"] as JsonPrimitive).content.toLong() in 0..60_000)
+    }
+
+    @Test fun `settings for a computer leave as one sealed call, for it and that request alone`() {
+        val value = """{"baseUrl":"https://gw.example/v1","apiKey":"SECRET"}"""
+        for ((method, path, meant) in listOf(
+            Triple("PUT", "a-1/custom-provider", "setCustomProvider" to "a-1"),
+            Triple("POST", "codex/custom-provider/check", "checkCustomProvider" to "codex"),
+            Triple("PUT", "custom", "setCustomAgent" to "custom"),
+        )) {
+            val body = Http.json.parseToJsonElement(value) as JsonObject
+            val beside = mapOf("teamId" to JsonPrimitive(team), "label" to JsonPrimitive("Mine"))
+            assertEquals(path, 200, call(method, "devices/mac/agents/$path", JsonObject(body + beside).toString(), query = "").first)
+            val wire = Http.json.parseToJsonElement(sent.last().second) as JsonObject
+            assertEquals(path, beside, wire - "sealed")
+            val sealed = (wire.getValue("sealed") as JsonPrimitive).content
+            val call = Http.json.parseToJsonElement(TeamEnvelope.open({ key }, Place(team, "message", "mac", "call"), sealed)) as JsonObject
+            once(call)
+            assertEquals(path, JsonPrimitive("mac"), call["device"])
+            assertEquals(path, JsonPrimitive(meant.first), call["tool"])
+            assertEquals(path, JsonObject(mapOf("agent" to JsonPrimitive(meant.second), "value" to body)), call["args"])
+        }
+        // What a sign-in is answered with goes the same way, beside which sign-in it answers.
+        for ((runtime, agent) in listOf("local_u_mac" to "claude-code", "local_u_mac_codex" to "codex", "local_u_mac_codex_a-1" to "a-1")) {
+            val path = "$team/agent-runtimes/$runtime/login/code"
+            assertEquals(runtime, 200, call("POST", path, """{"attemptId":"t-1","code":"SECRET"}""", query = "", root = "teams").first)
+            val wire = Http.json.parseToJsonElement(sent.last().second) as JsonObject
+            assertEquals(runtime, mapOf("attemptId" to JsonPrimitive("t-1")), wire - "sealed")
+            val sealed = (wire.getValue("sealed") as JsonPrimitive).content
+            val call = Http.json.parseToJsonElement(TeamEnvelope.open({ key }, Place(team, "message", "mac", "call"), sealed)) as JsonObject
+            once(call)
+            assertEquals(runtime, listOf("mac", "answerSignIn").map(::JsonPrimitive), listOf(call["device"], call["tool"]))
+            val value = JsonObject(mapOf("code" to JsonPrimitive("SECRET")))
+            assertEquals(runtime, JsonObject(mapOf("agent" to JsonPrimitive(agent), "value" to value)), call["args"])
+        }
+        // Adding a built-in agent says nothing worth sealing.
+        call("POST", "devices/mac/agents", """{"teamId":"$team","provider":"codex"}""", query = "")
+        assertEquals("""{"teamId":"$team","provider":"codex"}""", sent.last().second)
+    }
+
     @Test fun `what was picked leaves as one sealed text, and the server's own options stay`() {
         for ((said, meant) in listOf(
             """{"choices":["us","eu"]}""" to """{"text":"us, eu"}""",
@@ -113,7 +163,8 @@ class TeamTextInterceptorTest {
         val read = """{"agents":[{"sessionId":"b-1","title":"Ada","text":"$words"}]}"""
         assertEquals(read, call("GET", "team-directory").second)
         // The team is named in the path alone, and is still to be asked about.
-        TeamKeys.identityReset()
+        TeamKeys.lock()
+        TeamKeys.forgetEncrypted()
         assertEquals(read, call("GET", "$team/triggers", query = "", root = "teams").second)
         val before = opens
         for (path in listOf("$team/vault", "$team/attachments/f"))
@@ -206,6 +257,35 @@ class TeamTextInterceptorTest {
             Http.json.parseToJsonElement(call("GET", "conversations/s-1/queue").second))
         assertTrue(TeamKeys.encrypts(team))
     }
+
+    @Test fun `a team known to encrypt is remembered by the next launch`() {
+        val kept = mutableMapOf<String, Any?>()
+        TeamKeys.remember(preferences(kept))
+        call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""")
+        val next = kept.toMutableMap()
+        TeamKeys.forgetEncrypted()
+        assertFalse(TeamKeys.encrypts(team))
+        TeamKeys.remember(preferences(next))
+        assertTrue(TeamKeys.encrypts(team))
+    }
+
+    /** Preferences over [values], with the calls [TeamKeys] makes. */
+    private fun preferences(values: MutableMap<String, Any?>): SharedPreferences {
+        lateinit var editor: SharedPreferences.Editor
+        editor = fake { name, args ->
+            when (name) {
+                "putBoolean" -> { values[args[0] as String] = args[1]; editor }
+                "clear" -> { values.clear(); editor }
+                else -> null
+            }
+        }
+        return fake { name, _ -> if (name == "edit") editor else values }
+    }
+
+    private inline fun <reified T> fake(crossinline call: (String, Array<Any?>) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+            call(method.name, args ?: emptyArray())
+        } as T
 
     @Test fun `the chats a Bot was brought into are named, each by its own conversation`() {
         reply = """{"chats":[{"sessionId":"c-1","title":"${sealed("Launch", "c-1", kind = "title")}","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}"""

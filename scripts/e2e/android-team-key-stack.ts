@@ -2,6 +2,7 @@
 // `$E2E_ARTIFACTS/team-key.json` holds the test's arguments. Encryption goes on in this throwaway database only.
 // Create `$E2E_ARTIFACTS/phone-done` when the test ends.
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -147,10 +148,6 @@ try {
     userIds: [phone.id],
   })
 
-  // The phone's user has a computer that already holds the key, for the turn the phone sends last.
-  const { key: held, version } = made
-  const macBook = await sealedComputer(phone, { apiUrl, teamId, key: held, version }, ANSWER)
-
   // What only a holder of this very key reads: the phone opens it to show it holds the key.
   const words = 'opened-on-the-phone'
   const at = { teamId, kind: 'message', recordId: 'team-key-check', field: 'text' } as const
@@ -210,6 +207,24 @@ try {
 
   if (!given.equals(made.key)) throw new Error('The teammate’s computer opened another key')
   console.log('PASS the teammate’s computer opens the key the phone gave it')
+
+  // Encryption goes on only with a linked version. No app makes one yet and none checks its values,
+  // so random ones stand in for them.
+  const proof = () => randomBytes(32).toString('base64')
+  const next = nextVersion(teamId, owner.id, (await owner.call('GET', path)) as never)
+
+  await owner.call('POST', `${path}/versions`, {
+    version: next.version,
+    link: proof(),
+    wraps: next.wraps.map((wrap) => ({ ...wrap, holder: proof() })),
+  })
+  console.log(`PASS version ${String(next.version)} is linked`)
+  const keyOf = (version: number) => (version === next.version ? next.key : made.key)
+
+  // The phone's user has a computer that already holds the key, for the turn the phone sends last.
+  const { key: held, version } = next
+  const macBook = await sealedComputer(phone, { apiUrl, teamId, key: held, version }, ANSWER)
+
   await owner.call('POST', `/teams/${teamId}/encryption`)
   console.log('PASS this test team is end-to-end encrypted')
 
@@ -219,7 +234,7 @@ try {
 
   await owner.call('POST', `${posts}/channel-messages`, {
     teamId,
-    text: sealField(made.key, made.version, inChat, POST),
+    text: sealField(next.key, next.version, inChat, POST),
   })
   const text = (messages: Json[]) =>
     messages.flatMap((m) => m.parts as Json[]).find((part) => part.type === 'text')?.text as
@@ -232,7 +247,7 @@ try {
     )
 
   await until('the phone to answer', answer, 300_000)
-  const opened = openField(() => made.key, inChat, (await answer())!)
+  const opened = openField(keyOf, inChat, (await answer())!)
 
   if (opened !== REPLY) throw new Error('The computer opened something else')
   console.log('PASS the administrator’s computer opens the phone’s answer')
@@ -259,10 +274,8 @@ try {
   const turn = (await task())!
 
   if (!macBook.asked.includes(ASK)) throw new Error('The computer’s agent was asked something else')
-  if (openField(() => made.key, turn.at, turn.asked) !== ASK)
-    throw new Error('Another turn is stored')
-  if (openField(() => made.key, turn.at, turn.said) !== ANSWER)
-    throw new Error('Another reply is stored')
+  if (openField(keyOf, turn.at, turn.asked) !== ASK) throw new Error('Another turn is stored')
+  if (openField(keyOf, turn.at, turn.said) !== ANSWER) throw new Error('Another reply is stored')
   console.log(
     'PASS the phone’s turn is stored sealed, reaches the computer’s agent, and so is the reply',
   )

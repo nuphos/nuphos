@@ -541,6 +541,34 @@ describe('waking a channel’s agents', () => {
     expect(runs).toBe(ran + 1)
   })
 
+  // Every post in the channel ran one more turn that failed at once on the missing runtime.
+  test('a Bot whose runtime is gone is not woken by each Bot’s post, but is by a person’s', async () => {
+    let runs = 0
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId }) => {
+        if (sessionId !== 'agent-a') return { status: 'completed' }
+        runs++
+        throw runtimeGone()
+      },
+    })
+    const fromBot = async (text: string) => {
+      await say(text, agentSpeaker('agent-b'), 'agent-b')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    await fromBot('one')
+    await fromBot('two')
+    await fromBot('three')
+    expect(runs).toBe(1)
+
+    // A person waits for an answer, and may have restored the runtime.
+    await say('still there?')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(runs).toBe(2)
+  })
+
   test('an agent whose owner left the team is not notified', async () => {
     departed = new Set(['agent-b-owner'])
     await say('hello')

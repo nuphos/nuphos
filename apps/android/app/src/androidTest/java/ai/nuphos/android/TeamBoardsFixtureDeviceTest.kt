@@ -77,6 +77,7 @@ class TeamBoardsFixtureDeviceTest {
             path == "teams/team-1/boards" -> boards()
             path == "teams/team-1/board-folders" -> folders()
             path.endsWith("/items") -> """{"items":[]}"""
+            path.endsWith("/runners") -> """{"runners":[]}"""
             path.endsWith("/pin") -> {
                 val id = path.split('/')[3]
                 """{"id":"$id","title":"Weekly Metrics"${if (method == "PUT") ""","pinnedAt":"2026-12-16T08:00:00Z"""" else ""}}"""
@@ -208,6 +209,55 @@ class TeamBoardsFixtureDeviceTest {
         compose.waitForIdle()
         assertTrue("b1" in opened)
     }
+
+    private fun sharedBoards() {
+        boards = { """{"boards":[
+            {"id":"b1","title":"Hiring Plan (can view)","access":"view"},
+            {"id":"b2","title":"My Private Notes (can edit)","access":"edit"},
+            {"id":"b3","title":"Weekly Metrics (legacy)"}]}""" }
+        folders = { """{"folders":[]}""" }
+    }
+
+    private fun canPin(id: String) = actions("boards.row.$id").isNotEmpty()
+
+    // The Board's own `access` decides, not the team role (#8023).
+    @Test fun anEditorCannotPinABoardSharedAsCanView() {
+        sharedBoards()
+        list(canEdit = true)
+        compose.onNodeWithTag("boards.row.b1").performTouchInput { longClick() }
+        compose.waitForIdle()
+        shot("access-view-menu")
+        assertTrue("A view-only Board offers Pin", !has("menu.pin") && !canPin("b1"))
+        assertTrue(canPin("b2"))
+        assertTrue(canPin("b3"))
+    }
+
+    @Test fun aViewerCanPinABoardWithEditAccessAndNotALegacyOne() {
+        sharedBoards()
+        list(canEdit = false)
+        assertTrue(!canPin("b1"))
+        assertTrue(!canPin("b3"))
+        compose.onNodeWithTag("boards.row.b2").performTouchInput { longClick() }
+        compose.waitForIdle()
+        shot("access-edit-menu")
+        assertTrue("A Board with edit access offers no Pin", has("menu.pin") && canPin("b2"))
+    }
+
+    private fun refreshStartsRunners(access: String, canEdit: Boolean): Boolean {
+        board = { """{"id":"b1","title":"Q4 Release Readiness","html":"<h1>Ready</h1>","access":"$access"}""" }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = canEdit, onBack = {}) }
+        waitTag("boards.webview")
+        compose.onNodeWithTag("boards.reload").assertIsEnabled().performClick()
+        compose.waitUntil(8_000) { calls.count { it == "GET teams/team-1/boards/b1" } == 2 }
+        return calls.any { "/runners" in it }
+    }
+
+    @Test fun refreshingAViewOnlyBoardStartsNoRunners() = assertTrue(!refreshStartsRunners("view", canEdit = true))
+
+    // Running a script takes a team write role on top of `edit`.
+    @Test fun aViewersRefreshOfABoardTheyHoldStartsNoRunners() = assertTrue(!refreshStartsRunners("edit", canEdit = false))
+
+    @Test fun anEditorsRefreshOfABoardWithEditAccessStartsItsRunners() = assertTrue(refreshStartsRunners("edit", canEdit = true))
 
     @Test fun theFirstAndLastRowsRestBetweenHomesBars() {
         boards = { (0 until 30).joinToString(",", "{\"boards\":[", "]}") { """{"id":"m$it","title":"Board $it"}""" } }

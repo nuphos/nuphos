@@ -143,8 +143,9 @@ export const localRuntimeStatusSchema = z.object({
   localBrowser: z.boolean().optional(),
   /** This computer's Desktop streams a dock browser tab to its owner's phone. */
   localBrowserView: z.boolean().optional(),
-  /** It opens and seals the tool calls of an end-to-end encrypted team's conversations. */
+  /** It opens and seals an encrypted team's tool calls, and settings and sign-in answers sent to it. */
   sealedTools: z.boolean().optional(),
+  sealedSettings: z.boolean().optional(),
   /** This computer opens a conversation's desktop on request (`method: 'desktop'`), or its own screen (#5321), and serves it over WebRTC (`webrtc`, #7476). */
   desktopOpen: z.boolean().optional(),
   ownScreen: z.boolean().optional(),

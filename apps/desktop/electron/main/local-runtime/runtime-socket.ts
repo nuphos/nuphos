@@ -14,8 +14,9 @@ export function runtimeSockets(
   dataDir: string,
   deviceId: () => string,
   runtime: (provider: LocalAgentProvider, instanceId?: string) => RunningRuntime | null,
+  encrypts?: (teamId?: string) => boolean,
 ): Pick<TunnelClientDeps, 'sealedTeams' | 'connectRuntime'> {
-  const teams = sealedTeams(keys, dataDir, deviceId)
+  const teams = sealedTeams(keys, dataDir, deviceId, encrypts)
   const sealing = sealingTurns(teams)
 
   return {
@@ -30,7 +31,7 @@ export function runtimeSockets(
         'acp.v1',
       ])
 
-      return sealing(socket, teamId)
+      return sealing(socket, teamId, instanceId ?? provider)
     },
   }
 }

@@ -236,9 +236,9 @@ sealed class ChatPart {
             }
 
         /**
-         * A question Desktop draws as its question card, never as a tool row. The app answers it
-         * from the Inbox and shows the answer as its answered line, so the transcript draws nothing
-         * for the call. A secret keeps its card, an integration its row, and a call that really
+         * A question Desktop draws as its question card, never as a tool row. The app asks it in
+         * its own bubble under the chat and in the Inbox, and shows the answer as its answered line,
+         * so the transcript draws nothing for the call. A secret keeps its card, an integration its row, and a call that really
          * failed its row.
          */
         val isQuestionCard: Boolean

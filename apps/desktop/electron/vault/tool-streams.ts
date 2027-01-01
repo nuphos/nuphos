@@ -5,7 +5,7 @@
 import { failed, fitFrame } from '../main/local-runtime/cua-result.ts'
 
 import { openedCall } from './computer-call.ts'
-import { newestVersion, sealField } from './envelope.ts'
+import { keyIn, newestVersion, sealField } from './envelope.ts'
 import { at, eachText, only } from './turn-seal.ts'
 
 import type { CuaElicitation, CuaToolResult } from '../main/local-runtime/cua-result.ts'
@@ -58,13 +58,7 @@ export function sealedTool(
   let held: Map<number, Buffer> | undefined
   let called = false
   let inbound = Promise.resolve()
-  const key = (version: number) => {
-    const one = held?.get(version)
-
-    if (!one) throw new Error('This computer does not hold that version of the team key.')
-
-    return one
-  }
+  const key = (version: number) => keyIn(held)(version)
   const seal: Seal = (text, field) => {
     const version = Math.max(...(held?.keys() ?? []))
 

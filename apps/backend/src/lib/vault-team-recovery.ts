@@ -8,16 +8,11 @@ import { randomUUID, verify } from 'node:crypto'
 
 import { AppError } from '@/lib/errors'
 import { exclusive } from '@/lib/vault'
-import {
-  addToEveryVersion,
-  current,
-  keys,
-  lockOf,
-  recipients,
-  requireHolder,
-} from '@/lib/vault-team'
+import { addToEveryVersion, requireHolder } from '@/lib/vault-team'
+import { current, keys, lockOf, recipients } from '@/lib/vault-team-store'
 
-import type { RecipientDoc } from '@/lib/vault-team'
+import type { ApprovalProofs } from '@/lib/vault-team'
+import type { RecipientDoc } from '@/lib/vault-team-store'
 
 /** The recovery key's device id: the unique index keeps one per team. */
 export const RECOVERY = 'recovery'
@@ -76,6 +71,7 @@ export async function getTeamRecovery(teamId: string) {
     publicKey: doc.publicKey,
     createdBy: doc.approvedBy,
     createdAt: doc.createdAt.toISOString(),
+    ...(doc.confirm ? { confirm: doc.confirm } : {}),
     ...(doc.recovery?.verifiedAt
       ? { verifiedBy: doc.recovery.verifiedBy, verifiedAt: doc.recovery.verifiedAt.toISOString() }
       : {}),
@@ -94,6 +90,7 @@ export function setTeamRecovery(
   publicKey: string,
   signingKey: string,
   wraps: { version: number; wrapped: string }[],
+  proofs?: ApprovalProofs,
 ) {
   return exclusive(lockOf(teamId), async () => {
     requireHolder(adminId, await current(teamId))
@@ -101,7 +98,8 @@ export function setTeamRecovery(
     const now = new Date()
 
     // Wrapped first: a refused or failed write keeps the old key.
-    await addToEveryVersion(teamId, id, wraps)
+    const confirm = await addToEveryVersion(teamId, id, wraps, proofs)
+
     await recipients().deleteOne({ teamId, deviceId: RECOVERY })
     await recipients().insertOne({
       _id: id,
@@ -115,6 +113,7 @@ export function setTeamRecovery(
       createdAt: now,
       approvedBy: adminId,
       approvedAt: now,
+      ...(confirm && { confirm }),
       recovery: { signingKey },
     })
   })

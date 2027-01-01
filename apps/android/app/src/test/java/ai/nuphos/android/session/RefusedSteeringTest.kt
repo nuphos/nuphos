@@ -352,7 +352,7 @@ class RefusedSteeringTest {
             assertEquals(listOf("Also this", "And that"), chat.queued)
             assertNull(device.waiting("fixture-steer", "chat"))
             chat.disposeForConsent()
-        } finally { TeamKeys.identityReset() }
+        } finally { TeamKeys.forgetEncrypted() }
     }
 
     @Test fun signingOutForgetsTheMessage() = runTest {

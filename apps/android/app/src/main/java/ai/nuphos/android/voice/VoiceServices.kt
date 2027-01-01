@@ -1,11 +1,14 @@
 package ai.nuphos.android.voice
 
+import ai.nuphos.android.data.OnboardingLanguage
 import android.content.Context
 import android.icu.text.Transliterator
+import android.os.LocaleList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.File
+import java.util.Locale
 
 const val DEFAULT_WHISPER_PROMPT = "Nuphos, Claude Code, Codex, GitHub, Linear, Slack, Discord."
 
@@ -47,7 +50,11 @@ class VoiceServices(
     val settings: VoiceSettings,
     val transport: WhisperTransport,
     val newTake: () -> VoiceTake,
-    val traditional: (String) -> String = { Transliterator.getInstance("Hans-Hant").transliterate(it) },
+    val chineseScript: (String) -> String = { text ->
+        val locales = LocaleList.getDefault()
+        if (keepsSimplified(List(locales.size()) { locales[it] })) text
+        else Transliterator.getInstance("Hans-Hant").transliterate(text)
+    },
     val microphonePermissionGranted: () -> Boolean = { false },
 )
 
@@ -60,6 +67,13 @@ fun deviceVoiceServices(context: Context): VoiceServices = VoiceServices(
         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
     },
 )
+
+/**
+ * Whisper writes Mandarin in Simplified characters: kept when the first Chinese language the app or
+ * the system lists is Simplified, else converted to Traditional.
+ */
+fun keepsSimplified(preferred: List<Locale>): Boolean =
+    preferred.firstOrNull { it.language == "zh" }?.let(OnboardingLanguage::code) == "zh-Hans"
 
 fun appendDictation(draft: String, words: String): String {
     val clean = words.trim()

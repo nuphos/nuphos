@@ -118,8 +118,8 @@ function customEnv(json) {
   }
 }
 
-// The calls that can answer the channel that woke an automatic turn.
-const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
+// The calls an automatic turn may make on the channel that woke it.
+const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'channel_set_instructions', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
 // tool and nests its input where the backend does not read them. The channel tools are named
@@ -394,14 +394,17 @@ export const PROVIDERS = {
   minimax: {
     name: 'MiniMax Code',
     command: ['mcode', 'acp'],
-    // The signed-in region: by itself the CLI may take the other one.
+    // Its login and sessions (minimax-login.mjs) stay in the runtime's home: the CLI files its
+    // login under the path of its data directory, so it does not find it through a link.
+    // The signed-in region too: by itself the CLI may take the other one.
     home: (providerHome) => {
       const region = minimaxRegion(providerHome)
 
-      return region ? { MAVIS_REGION: region } : {}
+      return {
+        MINIMAX_DATA_DIR: join(providerHome, '.minimax'),
+        ...(region ? { MAVIS_REGION: region } : {}),
+      }
     },
-    // Its login and sessions (minimax-login.mjs), under the OS home.
-    shared: ['.minimax'],
     instruct: null,
     serialPrompts: true,
   },

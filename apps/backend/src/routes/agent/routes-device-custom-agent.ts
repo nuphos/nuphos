@@ -9,6 +9,8 @@ import { requireRecentVerification } from '@/lib/identity/step-up'
 import { logEvent } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
+import { assertSealedSettings, sealedOr } from './device-settings-sealed'
+
 import type { HostDevice } from './device-agent-host'
 import type {
   forgetAgentAddition,
@@ -20,10 +22,12 @@ import type { Router } from '@/routes/registry/router'
 import type { Context } from 'hono'
 
 // The host checks the program itself. A request over the tunnel is at most 16,384 characters.
-const customSchema = z
-  .object({
-    teamId: z.string().trim().min(1).max(64).optional(),
-    label: z.string().trim().min(1).max(100).optional(),
+const beside = z.object({
+  teamId: z.string().trim().min(1).max(64).optional(),
+  label: z.string().trim().min(1).max(100).optional(),
+})
+const programSchema = beside
+  .extend({
     command: z.string().trim().min(1).max(4096),
     args: z.array(z.string()).max(64).default([]),
     env: z.record(z.string(), z.string()).default({}),
@@ -39,11 +43,14 @@ const customSchema = z
   .refine(({ command, args, env }) => JSON.stringify({ command, args, env }).length <= 16_000, {
     message: 'The program, arguments and environment are too long.',
   })
+/** In an end-to-end encrypted team the sender's device seals the program for the computer. */
+const customSchema = sealedOr(beside, programSchema)
 
 export const customAgentDeps = {
   setCustomAgent: setLocalCustomAgent,
   nameCustomAgent,
   verifyRecently: requireRecentVerification,
+  assertSealed: assertSealedSettings,
 }
 
 export type CustomAgentDeps = typeof customAgentDeps
@@ -66,9 +73,11 @@ export function customAgentRoute(
   },
 ) {
   routes.handle('agent.devices.agents.custom.put', zv('json', customSchema), async (c) => {
-    const { teamId, label, command, args, env } = c.req.valid('json')
+    const { teamId, label, ...program } = c.req.valid('json')
     const { target, device, presence } = await deps.hostDevice(c, 'owner', teamId)
     const { userId, deviceId, actorId } = target
+
+    await deps.assertSealed(target.teamId, program, presence.status)
 
     if (!presence.status?.customAgentRemote)
       throw new AppError(
@@ -89,7 +98,7 @@ export function customAgentRoute(
     // Last, so no one signs in again only to be refused. Every account proves itself, one without
     // two-factor by signing in, and only a sign-in session can: no token or agent run has one.
     await deps.verifyRecently(actorId, c.get('sessionId'), true)
-    await deps.setCustomAgent(target, { command, args, env })
+    await deps.setCustomAgent(target, program)
     // Its card says it came from another device, and when, until it is removed.
     await deps.forgetAddition(userId, deviceId, 'custom')
     await deps.recordAddition(userId, deviceId, {

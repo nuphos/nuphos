@@ -20,7 +20,8 @@ export function matchLocale(tag: string): Locale | undefined {
   const lower = tag.toLowerCase()
 
   if (lower.startsWith('zh')) {
-    return /-(tw|hk|mo|hant)\b/.test(lower) ? 'zh-TW' : 'zh-CN'
+    // The script outranks the region: zh-Hans-HK is Simplified.
+    return /-(tw|hk|mo|hant)\b/.test(lower) && !/-hans\b/.test(lower) ? 'zh-TW' : 'zh-CN'
   }
 
   return LOCALES.find((l) => l.code === lower.split('-')[0])?.code

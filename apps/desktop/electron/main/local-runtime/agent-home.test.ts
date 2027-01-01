@@ -346,13 +346,6 @@ const OWNER_LOGINS = {
   grok: ['.grok/auth.json'],
   dsh: ['.dsh/.credentials.yaml'],
   hermes: ['.hermes/auth.json'],
-  minimax: [
-    '.minimax/auth/prod/en/mcode-public/auth-state.json',
-    '.minimax/auth/prod/en/mcode-public/auth.json',
-    '.minimax/auth/prod/cn/mcode-public/auth-state.json',
-    '.minimax/auth/prod/cn/mcode-public/auth.json',
-    '.minimax/preferences/mcode-region.json',
-  ],
 } as const
 
 function ownerLogins(t: { after: (fn: () => void) => void }, files: readonly string[]) {
@@ -390,6 +383,27 @@ for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
     }
   })
 }
+
+test('the computer’s own MiniMax Code takes no terminal login, and drops one linked before', (t) => {
+  const file = '.minimax/auth/prod/cn/mcode-public/auth.json'
+  const f = ownerLogins(t, [file])
+  const dir = path.join(f.dir, 'own')
+  const home = prepareAgentHome('minimax', dir, f.dir, f.env)
+
+  assert.ok(home)
+  assert.equal(existsSync(path.join(home, file)), false)
+
+  mkdirSync(path.dirname(path.join(home, file)), { recursive: true })
+  symlinkSync(path.join(f.owner, file), path.join(home, file))
+  prepareAgentHome('minimax', dir, f.dir, f.env)
+  assert.equal(lstatSync(path.join(home, file), { throwIfNoEntry: false }), undefined)
+  assert.equal(readFileSync(path.join(f.owner, file), 'utf8'), '{"token":"terminal"}')
+
+  // A sign-in made from Nuphos stays.
+  writeFileSync(path.join(home, file), '{"token":"nuphos"}')
+  prepareAgentHome('minimax', dir, f.dir, f.env)
+  assert.equal(readFileSync(path.join(home, file), 'utf8'), '{"token":"nuphos"}')
+})
 
 test('the computer’s own Hermes takes the terminal’s provider with its login, and is signed in only with one', async (t) => {
   const f = ownerLogins(t, ['.hermes/auth.json'])

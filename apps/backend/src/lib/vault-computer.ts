@@ -12,7 +12,7 @@ import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { AppError } from '@/lib/errors'
 import { users } from '@/lib/identity/shared'
 import { addVaultDevice, devices, itemView, items } from '@/lib/vault'
-import { current, recipientView, versions } from '@/lib/vault-team'
+import { current, recipientView, versions, wrapView } from '@/lib/vault-team-store'
 
 import type { LocalExecDispatchOutcome } from '@/lib/agent/devices/dispatch'
 import type { Computer } from '@/lib/vault'
@@ -155,13 +155,16 @@ export async function getTeamKeyForComputer(teamId: string, computer: Computer) 
       'This computer does not hold the team key: ask an administrator to approve it',
     )
 
+  const all = await versions(teamId)
+
   return {
     userId: own.userId,
     deviceId: own.deviceId,
     recipients: [recipientView(own)],
-    versions: (await versions(teamId)).map((doc) => ({
+    link: all.at(-1)?.link ?? null,
+    versions: all.map((doc) => ({
       version: doc.version,
-      wraps: doc.wraps.filter((w) => w.recipientId === own._id),
+      wraps: doc.wraps.filter((w) => w.recipientId === own._id).map(wrapView),
     })),
   }
 }

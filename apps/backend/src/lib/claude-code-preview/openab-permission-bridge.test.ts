@@ -630,6 +630,11 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
       title: 'mcp__nuphos-tools__message_react',
       rawInput: { channelId: 'woke-1', messageId: 'm-1', emoji: '👀', action: 'add' },
     },
+    // Keeping that group's instructions, which its owner's post there asked for.
+    {
+      title: 'mcp__nuphos-tools__channel_set_instructions',
+      rawInput: { channelId: 'woke-1', messageId: 'm-1', instructions: 'Ada leads.' },
+    },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -646,6 +651,10 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
     { title: 'mcp__nuphos-tools__memory_get', rawInput: { query: 'q' } },
     // Posting anywhere but the channel that woke the turn still needs a person.
     { title: 'mcp__nuphos-tools__channel_post', rawInput: { channelId: 'other-2', text: 'hi' } },
+    {
+      title: 'mcp__nuphos-tools__channel_set_instructions',
+      rawInput: { channelId: 'other-2', messageId: 'm-1', instructions: 'Ada leads.' },
+    },
     // Reacting in another channel, or in the Bot's own conversation, still needs a person too.
     {
       title: 'mcp__nuphos-tools__message_react',
