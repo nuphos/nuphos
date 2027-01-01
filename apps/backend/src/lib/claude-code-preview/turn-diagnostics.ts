@@ -1,5 +1,6 @@
 import { turnDiagnosticsSchema } from '@/lib/agent/turn-diagnostics-schema'
 import { AppError } from '@/lib/errors'
+import { cutUnsealed } from '@/lib/identity/encryption'
 import { RunHandoff } from '@/lib/lifecycle'
 import { logEvent } from '@/lib/observability'
 import { errorMessage } from '@/lib/observability-sanitize'
@@ -33,7 +34,7 @@ export class RuntimeStateProbeError extends Error {
   static async from(cause: unknown): Promise<RuntimeStateProbeError> {
     const { redacted } = await redactSecrets(errorMessage(cause))
 
-    return new RuntimeStateProbeError(redacted.slice(0, 2000), cause)
+    return new RuntimeStateProbeError(cutUnsealed(redacted, 2000), cause)
   }
 }
 

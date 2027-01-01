@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { OpenAbRpcError } from './openab-acp-errors'
-import { OpenAbTimeoutError, turnDiagnostics } from './turn-diagnostics'
+import { OpenAbTimeoutError, RuntimeStateProbeError, turnDiagnostics } from './turn-diagnostics'
 
 const base = { streamId: 'run', startedAt: 1000, endedAt: 1801000, toolSteps: [] }
 
@@ -46,6 +46,16 @@ test('missing progress/build stays unknown, and secrets in errors are redacted',
   expect(result.lastOutputAt).toBeUndefined()
   expect(result.buildSha).toBeUndefined()
   expect(result.error).not.toContain('abcdefghijklmnopqrstuvwxyz')
+})
+
+test('a failed state check cuts a long reason, and keeps a sealed one whole', async () => {
+  const shown = async (reason: string) =>
+    (await RuntimeStateProbeError.from(new Error(reason))).message
+  const envelope = `e2e1.1.${'A'.repeat(3000)}`
+  const long = 'It failed. '.repeat(300)
+
+  expect(await shown(long)).toBe(`Could not check the agent's state: ${long.slice(0, 2000)}`)
+  expect(await shown(envelope)).toBe(`Could not check the agent's state: ${envelope}`)
 })
 
 test('the turn retains its observed runtime build after disconnection', async () => {

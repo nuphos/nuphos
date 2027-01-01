@@ -241,7 +241,10 @@ test('a call whose folder cannot be written never runs, and names no path', asyn
 
     await ask(seal('ls'))
     assert.deepEqual(got, [])
-    assert.match(left[0].stderr, /cannot save what it needs for an encrypted team/)
+    assert.match(
+      left[0].stderr,
+      /cannot save what it needs for an encrypted team \((ENOTDIR|EEXIST)\)/,
+    )
     assert.ok(!left[0].stderr.includes(dir))
     rmSync(path.join(dir, kept))
   }
