@@ -6,6 +6,7 @@ import {
 } from '../../../backend/src/lib/agent/bot-persona.ts'
 import { call } from '../atlas/client.ts'
 import { sealTitle, sealsIn } from '../vault/conversation.ts'
+import { UNREADABLE } from '../vault/envelope.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -44,6 +45,11 @@ export async function setBotInstructions(
   instructions: string,
   teamId?: string,
 ): Promise<{ instructions: string }> {
+  if (teamId && instructions.includes(UNREADABLE) && (await sealsIn(teamId)))
+    throw new Error(
+      'These instructions can’t be read on this device. Edit them on one that can, or replace them all.',
+    )
+
   return callJson(
     'PATCH',
     `/agent/conversations/${encodeURIComponent(sessionId)}/instructions${teamQuery(teamId)}`,

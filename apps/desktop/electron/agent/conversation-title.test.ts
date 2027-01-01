@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { before, beforeEach, mock, test } from 'node:test'
 
 import { BOT_INSTRUCTIONS_LIMIT } from '../../../backend/src/lib/agent/bot-persona.ts'
-import { NAME, openField } from '../vault/envelope.ts'
+import { NAME, UNREADABLE, openField } from '../vault/envelope.ts'
 
 import { mockTeamKeys } from './team-keys.test-helper.ts'
 
@@ -45,6 +45,19 @@ test('a Bot’s instructions leave an encrypted team’s device sealed, and empt
     'Be brief.',
   )
   assert.deepEqual([empty, plain], ['', 'Be brief.'])
+})
+
+test('instructions this device could not read are not saved back, and new ones are', async () => {
+  const shown = `${UNREADABLE} This device does not hold the team key yet.`
+
+  await assert.rejects(
+    bots.setBotInstructions('bot-1', `${shown}\n\nBe brief.`, TEAM),
+    /can’t be read on this device/,
+  )
+  assert.deepEqual(asked, [])
+  await bots.setBotInstructions('bot-1', 'Be brief.', TEAM)
+  await bots.setBotInstructions('bot-1', shown, 'plain-team')
+  assert.equal(asked.length, 2)
 })
 
 test('a personality is resolved on an encrypted team’s device, and by the backend elsewhere', async () => {

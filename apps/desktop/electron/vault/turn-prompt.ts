@@ -4,6 +4,7 @@
 import {
   NAME,
   SEALED,
+  UNREADABLE,
   envelopes,
   holdsName,
   keyIn,
@@ -34,7 +35,12 @@ function openIdentity(
       block,
       (run, chatId, inString) => {
         if (chatId !== NAME) return chatId ? `sealed-for:${chatId}:${run}` : run
-        const plain = openPost(keys, teamId, NAME, run).replace(/<(\/?\s*nuphos_)/giu, '&lt;$1')
+        const text = openPost(keys, teamId, NAME, run)
+
+        // The agent can work without its name, but not without its instructions.
+        if (!inString && text === UNREADABLE)
+          throw new Error('The Bot’s instructions could not be opened on this computer.')
+        const plain = text.replace(/<(\/?\s*nuphos_)/giu, '&lt;$1')
 
         return inString ? JSON.stringify(plain).slice(1, -1) : plain
       },

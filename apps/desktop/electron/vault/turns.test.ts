@@ -404,6 +404,27 @@ test('settings with instructions this computer cannot read start no agent, and p
   )
 })
 
+test('no turn runs without a Bot’s instructions, and one without its name does', async () => {
+  const elsewhere = `sealed-for:name:${seal(OWN)}`
+  const { sent, out, ask } = setup()
+  const start = {
+    id: 2,
+    method: 'session/new',
+    params: { cwd: '/w', _meta: { systemPrompt: { append: identity('Olive', elsewhere) } } },
+  }
+
+  await ask(prompt(identity(name('Olive'), elsewhere)))
+  await ask(start)
+  assert.equal(sent.length, 0)
+  assert.equal(out.length, 2)
+  for (const answer of out)
+    assert.match(JSON.stringify(answer), /refused: The Bot’s instructions could not be opened/)
+  await ask(prompt(identity(elsewhere, name(OWN))))
+  const { text } = (sent[0] as ReturnType<typeof prompt>).params.prompt[1]!
+
+  assert.equal(text, identity(UNREADABLE, OWN))
+})
+
 test('what an earlier tool call was given opens in the history of the next agent session', async () => {
   const { sent, out, reply, ask } = setup()
   const rawInput = { action: 'add', title: 'Check the "deploy"', steps: ['look\nagain'] }
