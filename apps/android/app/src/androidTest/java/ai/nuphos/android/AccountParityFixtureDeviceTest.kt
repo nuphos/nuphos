@@ -312,6 +312,35 @@ class AccountParityFixtureDeviceTest {
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
     private fun submits() = count("POST", "/auth/account-deletion")
 
+    /** Android restarts the screen in the picked language; Account, opened from Home, stays on its Language page. */
+    @Test fun pickingALanguageSwitchesTheAppAndSystemPutsItBack() {
+        val locales = app.getSystemService(android.app.LocaleManager::class.java)
+        val before = locales.applicationLocales
+        try {
+            awaitText(app.getString(R.string.profile_consent_title))
+            tap(app.getString(R.string.profile_consent_agree))
+            compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(app.getString(R.string.home_toolbar_account)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
+            awaitText("Signed-in devices")
+            tap("Language")
+            awaitText("Español")
+            compose.onNodeWithTag("account-language-system").assertIsSelected()
+            screenshot("language")
+            tap("繁體中文")
+            awaitText("跟隨系統")
+            compose.onNodeWithTag("language-title").assertTextEquals("語言")
+            compose.onNodeWithTag("account-language-zh-Hant").assertIsSelected()
+            assertEquals("zh-TW", locales.applicationLocales.toLanguageTags())
+            screenshot("language-zh-TW")
+            compose.onNodeWithTag("account-language-system").performScrollTo().performClick()
+            awaitText("System")
+            compose.onNodeWithTag("account-language-system").assertIsSelected()
+            assertTrue(locales.applicationLocales.isEmpty)
+            assertEquals("Switching the language signed out", 0, count("POST", "/auth/logout"))
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { locales.applicationLocales = before }
+        }
+    }
     @Test fun rejectedSavedTokenClearsDraftsBeforeAnIdentityWasRestored() {
         verifyUnauthenticatedRestoreClearsDrafts(rejectToken = true)
     }

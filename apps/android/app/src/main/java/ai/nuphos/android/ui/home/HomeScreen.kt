@@ -515,7 +515,8 @@ internal fun HomeScreen(
     // A Board opened from a link brings its tab under it, so Back lands on the Boards list.
     LaunchedEffect(selectedBoardId) { if (selectedBoardId != null) page = HomePage.Boards.route }
     val context = LocalContext.current
-    var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
+    // Saved, so Account is still open after picking the app's language there restarts the screen.
+    var showProfile by rememberSaveable { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
     var showInvitations by remember { mutableStateOf(false) }
     // Create team, as iOS's sheet of that name.
