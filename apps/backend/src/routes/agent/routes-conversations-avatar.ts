@@ -3,8 +3,13 @@ import { z } from 'zod'
 import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
 import { faceUnavailable } from '@/lib/agent/bot-faces'
-import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
-import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
+import { botInstructions } from '@/lib/agent/bot-instructions'
+import {
+  BOT_INSTRUCTIONS_LIMIT,
+  BOT_PERSONAS,
+  botPersonaFit,
+  botPersonaState,
+} from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'

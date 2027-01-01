@@ -46,7 +46,7 @@ class TeamTextInterceptor(
         val seals get() = agent != null || when (action) {
             "chat", "new", "steer", "channel-messages", "answer", "resolve" -> method == "POST"
             "transcript" -> method == "PUT"
-            "title" -> method == "PATCH"
+            "title", "instructions" -> method == "PATCH"
             else -> false
         }
     }
@@ -140,7 +140,7 @@ class TeamTextInterceptor(
             when {
                 key == "messages" && value is JsonArray -> JsonArray(value.map { text.sealMessage(it, sessionId) })
                 // One made from the history can be a whole message.
-                key == "title" -> words(value) { text.sealName(if (action == "transcript") it.take(120) else it) }
+                key == "title" || key == "instructions" -> words(value) { text.sealName(if (action == "transcript") it.take(120) else it) }
                 key == "text" || key == "reason" -> words(value)
                 key == "questions" && value is JsonArray -> JsonArray(value.map { one ->
                     if (one is JsonObject) JsonObject(answer(one).mapValues { (k, v) -> if (k == "text") words(v) else v }) else one

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { FACE_NAME } from './bot-avatars'
 import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
 import { botInstructions, refusedRewrite } from './bot-instructions'
+import { BOT_INSTRUCTIONS_LIMIT, BOT_PERSONA_HEADING } from './bot-persona'
 import {
   getConversation,
   getConversations,
@@ -188,7 +189,9 @@ export function createSessionTools(
     avatar: face.describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
-      .describe('Your complete standing instructions, replacing the old ones. Empty clears them.'),
+      .describe(
+        `Your complete standing instructions, up to ${String(BOT_INSTRUCTIONS_LIMIT)} characters, replacing the old ones. Keep a "${BOT_PERSONA_HEADING}" section as it is unless asked to change it. Empty clears them.`,
+      ),
   }
   const update_self = withLabel(
     tool({

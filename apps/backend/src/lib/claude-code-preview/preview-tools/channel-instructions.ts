@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { BOT_INSTRUCTIONS_LIMIT } from '@/lib/agent/bot-instructions'
+import { botInstructions } from '@/lib/agent/bot-instructions'
+import { BOT_INSTRUCTIONS_LIMIT } from '@/lib/agent/bot-persona'
 import { agentConversations, agentMessages, appendConversationMessages } from '@/lib/agent/db'
 import { isBotChat } from '@/lib/agent/db/archive'
 import { fromOwner } from '@/lib/agent/db/channel-notes'
 import { parseMessageMetadata, systemSender } from '@/lib/agent/message-metadata'
-import { wordsOf } from '@/lib/agent/title-schema'
 import { getTeamMembers } from '@/lib/identity'
 import { isEnvelope, isSealedTitle } from '@/lib/identity/encryption'
 import { toolError } from '@/lib/mcp/protocol'
@@ -30,16 +30,9 @@ const setInstructions = z
       .describe(
         'The messageId of the post in that channel where the group’s owner asked for this change.',
       ),
-    instructions: z
-      .string()
-      .trim()
-      .refine(
-        (text) => !text || wordsOf(BOT_INSTRUCTIONS_LIMIT).safeParse(text).success,
-        `Use at most ${String(BOT_INSTRUCTIONS_LIMIT)} characters.`,
-      )
-      .describe(
-        `The whole new text, up to ${String(BOT_INSTRUCTIONS_LIMIT)} characters: anything left out is gone. Empty clears it.`,
-      ),
+    instructions: botInstructions.describe(
+      `The whole new text, up to ${String(BOT_INSTRUCTIONS_LIMIT)} characters: anything left out is gone. Empty clears it.`,
+    ),
   })
   .strict()
 
