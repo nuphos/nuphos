@@ -153,8 +153,11 @@ test('holding an arrow key is a single undo step', async () => {
 
   await fire(node(), 'mousedown', { clientX: 10, clientY: 10 })
   await fire(window, 'mousemove', { clientX: 60, clientY: 40 })
-  await fire(window, 'mouseup', { clientX: 60, clientY: 40 })
+  await fire(window, 'mousemove', { clientX: 110, clientY: 70 })
+  await fire(window, 'mouseup', { clientX: 110, clientY: 70 })
   const dragged = node().style.transform
+
+  assert.notEqual(dragged, start, 'the drag moved the note')
 
   await fire(node(), 'keydown', { key: 'Enter', code: 'Enter' })
   await right(false)
