@@ -14,7 +14,7 @@ path = "src/main.rs"
 [dependencies]
 aes-gcm = "0.11"
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive", "env"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
 futures-util = "0.3"
