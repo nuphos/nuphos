@@ -220,6 +220,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
           onNodeDragStart={graph.onNodeDragStart}
           onNodeDrag={graph.onNodeDrag}
           onNodeDragStop={graph.onNodeDragStop}
+          onKeyDownCapture={graph.onKeyDownCapture}
           onPaneClick={() => {
             leaveModes()
             setMenu(null)

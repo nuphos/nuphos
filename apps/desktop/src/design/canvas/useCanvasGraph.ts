@@ -8,7 +8,7 @@ import { boxOf, genId } from './helpers'
 
 import type { DesignFrame, DesignLink, DesignObject, DesignPage, DesignSection } from '../schema'
 import type { useDesignHistory } from './useDesignHistory'
-import type { Connection, Edge, EdgeChangeset, Node } from '@xyflow/react'
+import type { Connection, Edge, EdgeChangeset, Node, XYPosition } from '@xyflow/react'
 import type { RefObject } from 'react'
 
 type Args = {
@@ -97,9 +97,49 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     setRfNodes((ns) => ns.map((n) => ({ ...n, selected: set.has(n.id) })))
   }, [])
 
+  const placeNodes = useCallback(
+    (posById: ReadonlyMap<string, XYPosition>) => {
+      patchPage((p) => ({
+        ...p,
+        objects: p.objects.map((o) => {
+          const pos = posById.get(o.id)
+
+          if (!pos) return o
+          // A shape's node sits at its box corner; a flipped line keeps its own origin.
+          if (o.type === 'shape') {
+            return {
+              ...o,
+              x: o.width < 0 ? pos.x - o.width : pos.x,
+              y: o.height < 0 ? pos.y - o.height : pos.y,
+            }
+          }
+
+          return { ...o, x: pos.x, y: pos.y }
+        }),
+      }))
+    },
+    [patchPage],
+  )
+
+  // A held arrow key is one undo step: only its first keydown records.
+  const keyRepeatRef = useRef(false)
+  const onKeyDownCapture = useCallback((e: { repeat: boolean }) => {
+    keyRepeatRef.current = e.repeat
+  }, [])
+
   const onNodesChange = useCallback(
     (changes: NodeChangeset<Node>) => {
       setRfNodes((ns) => changes.applyTo(ns))
+      // A drag is written on drop. Any other finished move, such as the arrow
+      // keys, has no later event, so it is written here.
+      const moved = busyRef.current
+        ? []
+        : changes.getByType('position').filter((c) => c.dragging === false && c.position)
+
+      if (moved.length) {
+        if (!keyRepeatRef.current) record()
+        placeNodes(new Map(moved.map((c) => [c.id, c.position!])))
+      }
       const removed = changes.getByType('remove').map((c) => c.id)
 
       if (removed.length === 0) return
@@ -110,7 +150,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
         links: p.links.filter((l) => !removed.includes(l.source) && !removed.includes(l.target)),
       }))
     },
-    [record, patchPage],
+    [record, patchPage, placeNodes, busyRef],
   )
 
   const onEdgesChange = useCallback(
@@ -214,25 +254,8 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
 
     // The design is untouched until now, so this records where the drag started.
     record()
-    patchPage((p) => ({
-      ...p,
-      objects: p.objects.map((o) => {
-        const pos = posById.get(o.id)
-
-        if (!pos) return o
-        // A shape's node sits at its box corner; a flipped line keeps its own origin.
-        if (o.type === 'shape') {
-          return {
-            ...o,
-            x: o.width < 0 ? pos.x - o.width : pos.x,
-            y: o.height < 0 ? pos.y - o.height : pos.y,
-          }
-        }
-
-        return { ...o, x: pos.x, y: pos.y }
-      }),
-    }))
-  }, [record, patchPage, busyRef])
+    placeNodes(posById)
+  }, [record, placeNodes, busyRef])
 
   return {
     rfNodes,
@@ -249,5 +272,6 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     onNodeDragStart,
     onNodeDrag,
     onNodeDragStop,
+    onKeyDownCapture,
   }
 }
