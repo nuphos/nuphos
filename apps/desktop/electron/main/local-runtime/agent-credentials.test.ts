@@ -310,7 +310,7 @@ test('a reset of OpenCode logs out in the agent home, and a logout that fails pr
   assert.deepEqual(steps, ['check'])
 })
 
-test('signing out of an agent linked to the terminal’s login removes the link and keeps the terminal’s file', (t) => {
+test('signing MiniMax Code out removes the login of both regions and keeps the terminal’s', (t) => {
   const own = home(t, {})
   const owner = path.join(own.root, 'owner')
   const files = [
@@ -327,7 +327,7 @@ test('signing out of an agent linked to the terminal’s login removes the link 
     mkdirSync(path.dirname(target), { recursive: true })
     writeFileSync(target, '{"status":"authenticated"}')
     mkdirSync(path.dirname(path.join(own.root, 'agent', file)), { recursive: true })
-    symlinkSync(target, path.join(own.root, 'agent', file))
+    writeFileSync(path.join(own.root, 'agent', file), '{"status":"authenticated"}')
   }
   deleteAgentCredentials('minimax', path.join(own.root, 'agent'))
   for (const file of files) {

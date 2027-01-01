@@ -27,7 +27,6 @@ export const OWNER_LOGIN_PROVIDERS: readonly LocalAgentProvider[] = [
   'hermes',
   'cursor',
   'codebuddy',
-  'minimax',
 ]
 
 /**
@@ -40,9 +39,8 @@ export const OWN_SIGN_IN_PROVIDERS: readonly LocalAgentProvider[] = [
   ...OWNER_LOGIN_PROVIDERS,
 ]
 
-/** The login files an agent's CLI writes: its LOGIN_FILE, or MiniMax's for both regions. */
+/** The login files an agent's CLI writes: its LOGIN_FILE. */
 export function ownerLoginFiles(provider: LocalAgentProvider): readonly string[] {
-  if (provider === 'minimax') return MINIMAX_LOGIN_FILES
   const file = LOGIN_FILE[provider]
 
   return file ? [file] : []
@@ -82,6 +80,22 @@ export function linkOwnerLogin(
       symlinkSync(target, link, 'file')
     } catch {
       // The agent still runs, signed out or with its own login.
+    }
+  }
+}
+
+/**
+ * Drops the links to the terminal's MiniMax Code login that Nuphos used to make. mcode reads no
+ * linked login, and cannot sign in over one (#9579).
+ */
+export function dropMinimaxLinks(home: string): void {
+  for (const file of MINIMAX_LOGIN_FILES) {
+    const link = path.join(home, file)
+
+    try {
+      if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(link)
+    } catch {
+      // The agent still runs; signing it out removes the link too.
     }
   }
 }

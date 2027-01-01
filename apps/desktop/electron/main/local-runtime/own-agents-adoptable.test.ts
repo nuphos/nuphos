@@ -17,7 +17,6 @@ import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 const LOGIN: Partial<Record<LocalAgentProvider, string>> = {
   dsh: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: made-up\n',
   hermes: '{"credential_pool":{"openrouter":[{"made":"up"}]}}',
-  minimax: '{"status":"authenticated"}',
 }
 
 /** Where the sign-in is, from the root below. Claude Code has one of its own, beside no terminal link. */

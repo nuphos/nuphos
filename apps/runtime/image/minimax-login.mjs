@@ -2,7 +2,7 @@
 // cursor-login.mjs after one `choose` of the account's region, which the CLI would otherwise
 // guess from the time zone. `mcode login --no-browser` then prints a sign-in page and its code
 // and polls until the user approves it: a `browser` step with nothing to paste back.
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
@@ -22,15 +22,12 @@ const REGIONS = [
   { value: 'cn', label: 'MiniMax China (minimax.cn)', state: 'cn' },
 ]
 
-/** Records the region for the agent, replacing a link to the terminal's file, not writing it. */
+/** Records the region for the agent. */
 async function rememberRegion(home, region) {
   const file = join(home, MINIMAX_REGION_FILE)
 
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-  await writeFile(`${file}.nuphos`, JSON.stringify({ version: 1, regions: { prod: region } }), {
-    mode: 0o600,
-  })
-  await rename(`${file}.nuphos`, file)
+  await writeFile(file, JSON.stringify({ version: 1, regions: { prod: region } }), { mode: 0o600 })
 }
 
 const option = ({ value, label }) => ({ value, label })
