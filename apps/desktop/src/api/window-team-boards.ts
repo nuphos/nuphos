@@ -5,6 +5,7 @@ import type {
   TeamBoardFolder,
   TeamBoardRunner,
   TeamBoardSummary,
+  TeamBoardUpdate,
 } from './team-board-types'
 
 export type WindowTeamBoardsApi = {
@@ -14,11 +15,7 @@ export type WindowTeamBoardsApi = {
   teamBoardFolderDelete(teamId: string, id: string): Promise<void>
   teamBoardsList(teamId: string): Promise<TeamBoardSummary[]>
   teamBoardGet(teamId: string, boardId: string): Promise<TeamBoard>
-  teamBoardUpdate(
-    teamId: string,
-    boardId: string,
-    input: { title?: string; folderId?: string | null },
-  ): Promise<TeamBoard>
+  teamBoardUpdate(teamId: string, boardId: string, input: TeamBoardUpdate): Promise<TeamBoard>
   teamBoardDelete(teamId: string, boardId: string): Promise<void>
   teamBoardItems(teamId: string, boardId: string): Promise<TeamBoardItem[]>
   teamBoardItemCreate(teamId: string, boardId: string, data: unknown): Promise<TeamBoardItem>

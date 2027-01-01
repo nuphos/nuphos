@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { api } from '../../api'
 import { DevPalette } from '../../devtools/palette'
 import { locale, t } from '../../i18n'
-import { siteUrl } from '../../lib/siteUrl'
+import { changelogUrl } from '../../lib/siteUrl'
 import { CHANGELOG_INDEX_URL } from '../../lib/whatsNew'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { Kbd } from '../ui/kbd'
@@ -70,7 +70,7 @@ function WhatsNewGroup({
         <MenuItem
           icon={<TimelineDot />}
           hint={<ArrowUpRight className="h-3.5 w-3.5" />}
-          onClick={() => void api.appOpenExternal(siteUrl(CHANGELOG_INDEX_URL, locale))}
+          onClick={() => void api.appOpenExternal(changelogUrl(CHANGELOG_INDEX_URL, locale))}
         >
           {t('Full changelog')}
         </MenuItem>

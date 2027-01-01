@@ -1,5 +1,6 @@
 // Team Boards (#5413): a team's HTML pages and the JSON items they work on, under
-// /teams/:teamId/boards. Viewers read; Editors and Administrators write.
+// /teams/:teamId/boards. On a board the team shares, Viewers read and Editors and
+// Administrators write; a private one or one for named members follows its own access.
 import { call } from './client.ts'
 import { requirePathId } from './request-path.ts'
 

@@ -11,7 +11,7 @@ export const ARTIFACT_KINDS = ['html', 'markdown', 'svg', 'code'] as const
 export const ARTIFACT_MAX_CHARS = 250_000
 
 /** The chat the artifact is shown in. Without it no saved Board is looked up. */
-type ArtifactScope = { teamId: string; sessionId: string }
+type ArtifactScope = { teamId: string; sessionId: string; userId?: string }
 
 export function createArtifactTool(
   scope?: ArtifactScope,
@@ -87,9 +87,11 @@ export function createArtifactTool(
         shown: 'The artifact is open beside the chat.',
       }
       const boardId = scope
-        ? await findBoard(scope.teamId, { sessionId: scope.sessionId, artifactId }).catch(
-            () => null,
-          )
+        ? await findBoard(
+            scope.teamId,
+            { sessionId: scope.sessionId, artifactId },
+            scope.userId,
+          ).catch(() => null)
         : null
 
       if (!boardId) return receipt

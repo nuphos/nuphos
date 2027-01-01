@@ -21,11 +21,16 @@ const { NewAgentMenu, RuntimesMenu } = await import('./BoxParts')
 const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
 
-function items(agents: RuntimeInstance[], here = false, access?: AgentDevice['access']) {
+function items(
+  agents: RuntimeInstance[],
+  here = false,
+  access?: AgentDevice['access'],
+  platform = 'darwin',
+) {
   const html = renderToStaticMarkup(
     createElement(NewAgentMenu, {
       teamId: 'team-1',
-      device: { label: 'Studio', access } as AgentDevice,
+      device: { label: 'Studio', access, platform } as AgentDevice,
       agents,
       busy: false,
       here,
@@ -55,6 +60,19 @@ test('a computer without Antigravity offers to install it', () => {
     'A computer without Antigravity cannot add it',
   )
   assert.equal(rows.filter((row) => row.disabled).length, 0)
+})
+
+test('a Windows computer is not offered a runtime that runs on macOS and Linux only', () => {
+  const names = (platform: string) => items([], false, undefined, platform).map((row) => row.text)
+
+  for (const name of ['Cursor', 'CodeBuddy', 'MiniMax Code', 'GitHub Copilot']) {
+    assert.ok(!names('win32').some((row) => row.startsWith(name)), `Windows is offered ${name}`)
+    assert.ok(
+      names('linux').some((row) => row.startsWith(name)),
+      `Linux is not offered ${name}`,
+    )
+  }
+  assert.ok(names('win32').includes('Codex'))
 })
 
 test('a signed-in Antigravity can still be added again, for another account', () => {

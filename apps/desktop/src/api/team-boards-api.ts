@@ -1,4 +1,4 @@
-import type { TeamBoardChange } from './team-board-types'
+import type { TeamBoardChange, TeamBoardUpdate } from './team-board-types'
 
 export const teamBoardsApi = {
   teamBoardFolders: (teamId: string) => window.api.teamBoardFolders(teamId),
@@ -10,11 +10,8 @@ export const teamBoardsApi = {
     window.api.teamBoardFolderDelete(teamId, id),
   teamBoardsList: (teamId: string) => window.api.teamBoardsList(teamId),
   teamBoardGet: (teamId: string, boardId: string) => window.api.teamBoardGet(teamId, boardId),
-  teamBoardUpdate: (
-    teamId: string,
-    boardId: string,
-    input: { title?: string; folderId?: string | null },
-  ) => window.api.teamBoardUpdate(teamId, boardId, input),
+  teamBoardUpdate: (teamId: string, boardId: string, input: TeamBoardUpdate) =>
+    window.api.teamBoardUpdate(teamId, boardId, input),
   teamBoardDelete: (teamId: string, boardId: string) => window.api.teamBoardDelete(teamId, boardId),
   teamBoardItems: (teamId: string, boardId: string) => window.api.teamBoardItems(teamId, boardId),
   teamBoardItemCreate: (teamId: string, boardId: string, data: unknown) =>
