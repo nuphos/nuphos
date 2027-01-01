@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { Sandbox } from '@insforge/instabox-sdk'
+import { InstaboxError, Sandbox } from '@insforge/instabox-sdk'
 
 import { AppError } from '@/lib/errors'
 import { logError, logEvent } from '@/lib/observability'
@@ -255,14 +255,13 @@ async function setUp(
   }
 }
 
-/**
- * Turns off instabox's idle pause (30 minutes by default), so the Box stays on until it is
- * paused. A plan that keeps the pause, as the free one does, refuses: the Box keeps it, and
- * a turn or a command wakes it again. Not part of making the Box, so a refusal only logs.
- */
+/** Keeps the Box on until paused. The free plan refuses and keeps its idle pause, as expected. */
 async function keepOn(userId: string, deviceId: string, sandbox: Sandbox): Promise<void> {
   await sandbox.setAutoSuspend(0).catch((error: unknown) => {
-    logError('agent.box.idle_pause_kept', error, { user_id: userId, device_id: deviceId })
+    const level =
+      error instanceof InstaboxError && error.code === 'spec_not_allowed' ? 'warn' : 'error'
+
+    logError('agent.box.idle_pause_kept', error, { user_id: userId, device_id: deviceId }, level)
   })
 }
 
