@@ -108,6 +108,27 @@ const call = async (url: string, name: string, args: object) => {
 const open = (value: string, recordId: string) =>
   openField(() => KEY, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, value)
 
+test('a call is passed on without the headers the app’s own fetch throws on', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint = meta!['dev.openab/mcpServers'][1].url as string
+  const node = globalThis.fetch
+  // In the app this is Chromium's fetch (chromium-fetch.ts), which refuses these.
+  const chromium = mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => {
+    const names = [...new Headers(init.headers).keys()]
+    const bad = names.filter((name) =>
+      ['sec-fetch-mode', 'te', 'trailer', 'upgrade'].includes(name),
+    )
+
+    return bad.length ? Promise.reject(new Error('net::ERR_INVALID_ARGUMENT')) : node(url, init)
+  })
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+  // An agent on Node: its fetch adds `sec-fetch-mode` to every request.
+  const answer = await node(endpoint, { method: 'POST', headers: { te: 'trailers' }, body })
+
+  chromium.mock.restore()
+  assert.deepEqual([answer.status, await answer.text()], [200, '{"result":"done"}'])
+})
+
 test('an encrypted turn’s messaging text reaches the backend sealed', async () => {
   const e2e = { teamId: TEAM, conversationId: 'task-1', parentId: 'parent-1' }
   const [meta, again] = await admitted(e2e, e2e)
@@ -289,6 +310,15 @@ test('an agent reads another conversation and its Tasks’ reports in words', as
       transcript(`sealed-for:chat-1:${text('posted there', 'chat-1')}`),
     ),
     transcript('posted there'),
+  )
+  // A person's message stands on its own line, after who sent it.
+  assert.deepEqual(
+    await read(
+      'read_conversation',
+      { session_id: 'task-2' },
+      transcript(`<sender>\n\n${text('on its own line', 'task-2')}`),
+    ),
+    transcript('<sender>\n\non its own line'),
   )
   // Only so much of a long message reaches the agent, a post of another chat's too.
   for (const [chatId, named] of [

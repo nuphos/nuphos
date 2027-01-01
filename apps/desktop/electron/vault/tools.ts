@@ -40,7 +40,18 @@ const OWN = new Set([
   ...ANSWERED,
 ])
 const SERVERS = 'dev.openab/mcpServers'
-const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
+/** Headers of one connection, not passed on. Chromium's fetch throws on most, `sec-fetch-mode` too. */
+const HOP = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'sec-fetch-mode',
+])
 
 /** A JSON-RPC error answered here, in place of a call that would leave unsealed. */
 const refused = (id: unknown, message: string) => ({
