@@ -35,14 +35,12 @@ enum AccountAPI {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
         guard (200..<300).contains(response.statusCode) else {
+            if let failure = NuphosAPI.reauthFailure(data) { throw failure }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let error = json?["error"] as? [String: Any]
             switch error?["code"] as? String {
             // A sign-in from before sessions. Unlike `unauthorized`, it never signs out.
             case "session_required": throw NuphosAPI.Failure.sessionRequired
-            case "reauth_required":
-                let method = (error?["details"] as? [String: Any])?["method"] as? String
-                throw method == "mfa" ? NuphosAPI.Failure.reauthRequired : NuphosAPI.Failure.signInRequired
             case "mfa_required":
                 if let token = (error?["details"] as? [String: Any])?["mfaToken"] as? String {
                     throw NuphosAPI.Failure.mfaRequired(token: token)
@@ -62,6 +60,10 @@ enum AccountAPI {
         case "invalid_mfa_code": String(localized: "That code is not valid. Check it and try again.")
         case "mfa_too_many_attempts": String(localized: "Too many wrong codes. Wait a while, then try again.")
         case "mfa_challenge_expired": String(localized: "This sign-in has expired. Sign in again.")
+        case "otp_invalid": String(localized: "Incorrect or expired code. Request a new code if needed.")
+        case "otp_too_many_attempts": String(localized: "Too many wrong codes. Request a new one.")
+        // Either a code went out in the last minute, or too many did and none will for a while.
+        case "otp_cooldown": String(localized: "No new code was sent. Enter the last one if you just got it, or try again later.")
         default: nil
         }
     }

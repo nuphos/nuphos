@@ -78,7 +78,10 @@ class AuthSession(
         if (origin == serverOrigin) return
         check(app.getSharedPreferences("nuphos.backend", Application.MODE_PRIVATE)
             .edit().putString("origin", origin).commit()) { "Could not save the server address." }
-        (app as? ai.nuphos.android.NuphosApplication)?.conversationLinks?.clear()
+        (app as? ai.nuphos.android.NuphosApplication)?.run {
+            conversationLinks.clear()
+            computersLink.value = null
+        }
         BackendOrigin.select(origin)
         serverOrigin = origin
     }
@@ -187,6 +190,9 @@ class AuthSession(
     var beforeSessionEnd: suspend () -> Unit = {}
 
     private fun beginIdentity(preserveDrafts: Boolean = false): Long {
+        // A waiting link belongs to the account being left. Not in onIdentityReset: that also runs when the
+        // server asks for AI consent, and would drop the link of someone who just signed in.
+        if (user != null) (app as? ai.nuphos.android.NuphosApplication)?.conversationLinks?.clear()
         if (state !is State.Restoring) onIdentityReset()
         if (!preserveDrafts) {
             composerDrafts.clear()

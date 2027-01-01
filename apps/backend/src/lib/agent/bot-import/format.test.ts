@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { strToU8, zipSync } from 'fflate'
 
 import { readBotBundle } from './archive'
-import { botBundleSchema } from './manifest'
+import { botBundleSchema, mayEnableSchedules } from './manifest'
 import { refusal } from './refusal.fixture'
 
 const bot = { key: 'scribe', name: 'Scribe', instructions: 'Write release notes.' }
@@ -65,4 +65,14 @@ test.each([
   const parsed = botBundleSchema.parse(bundle({ bots: [{ ...bot, manualTasks: [task] }] }))
 
   expect(parsed.bots[0]!.manualTasks).toEqual([task])
+})
+
+test('an Orca export keeps its schedules disabled and cannot greet', () => {
+  const orca = (extra: object = {}) =>
+    bundle({ source: { application: 'orca', exportedAt: '2026-12-31T00:00:00Z' }, ...extra })
+
+  expect(mayEnableSchedules(botBundleSchema.parse(orca()))).toBe(false)
+  expect(botBundleSchema.safeParse(orca({ bots: [{ ...bot, greeting: 'Hi' }] })).success).toBe(
+    false,
+  )
 })

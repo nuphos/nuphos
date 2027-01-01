@@ -1,14 +1,10 @@
 import type { ChannelAgent, ChannelMention } from './agent-types.ts'
-import type {
-  BotGuestChat,
-  BotGuestMessage,
-  BotPinnedBoard,
-  TeamDirectoryMember,
-} from './bot-directory-types.ts'
+import type { BotGuestChat, BotGuestMessage, TeamDirectoryMember } from './bot-directory-types.ts'
 import type { EntityRef, ResolvedEntityRef } from './entity-ref-types.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   BotTemplate,
@@ -33,7 +29,7 @@ export type WindowChannelsApi = {
     id: string,
     selection: BotImportSelection,
   ): Promise<BotImportPreview>
-  agentSaveGrokExportSkill(): Promise<void>
+  agentSaveBotExportSkill(source: BotImportSource): Promise<void>
   agentCreateChannel(
     teamId: string,
     group?: boolean,
@@ -62,13 +58,6 @@ export type WindowChannelsApi = {
     teamId: string,
     isPublic: boolean,
   ): Promise<{ public: boolean }>
-  agentListBotPinnedBoards(botId: string, teamId: string): Promise<{ boards: BotPinnedBoard[] }>
-  agentSetBotPinnedBoard(
-    botId: string,
-    teamId: string,
-    boardId: string,
-    pinned: boolean,
-  ): Promise<{ boards: BotPinnedBoard[] }>
   agentListBotGuestChats(botId: string, teamId: string): Promise<{ chats: BotGuestChat[] }>
   agentReadBotGuestChat(
     botId: string,

@@ -10,6 +10,7 @@
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
+import { ending } from './failure.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
 import { ended, endsReply, heldReply, isShown } from './turn-reply.ts'
@@ -164,6 +165,7 @@ function sealedSocket(
       const prompt = opened(params.prompt, was, held, sealed)
 
       if (typeof params.messageId === 'string') steers.set(params.messageId, sealed)
+      asked.set(message.id, { method: String(message.method), sessionId })
 
       return { ...message, params: { ...params, prompt } }
     }
@@ -253,11 +255,17 @@ function sealedSocket(
     const turn = request && bound.get(request.sessionId)
 
     if (request && turn) {
-      const isState = STATE.has(request.method)
+      const { method, sessionId } = request
+      const seal = sealer(turn)
+      const isState = STATE.has(method)
 
       asked.delete(answer.id)
-      replies.get(request.sessionId)?.before(!isState || ended(answer.result))
-      if (isState) return deliver({ ...answer, result: stateSealed(answer.result, sealer(turn)) })
+      replies.get(sessionId)?.before(method === 'session/prompt' || ended(answer.result))
+
+      return deliver({
+        ...ending(answer, seal),
+        ...(isState && { result: stateSealed(answer.result, seal) }),
+      })
     }
     listeners.forEach((listener) => listener(event))
   }

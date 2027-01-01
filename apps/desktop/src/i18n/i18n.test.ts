@@ -12,9 +12,10 @@ const ELECTRON = join(SRC, '..', 'electron')
 const DEFINITIONS = new Set([import.meta.dirname, join(ELECTRON, 'main', 'i18n.ts')])
 
 /** Every literal passed to t() in the app, unescaped to its runtime value. */
-function scan(): { keys: Set<string>; dynamic: string[] } {
+function scan(): { keys: Set<string>; dynamic: string[]; untranslated: string[] } {
   const keys = new Set<string>()
   const dynamic: string[] = []
+  const untranslated: string[] = []
   const call = /\bt\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/g
   const entries = [SRC, ELECTRON].flatMap((root) =>
     readdirSync(root, { recursive: true, withFileTypes: true }),
@@ -32,17 +33,23 @@ function scan(): { keys: Set<string>; dynamic: string[] } {
     }
     // A key this test cannot read could go missing from a locale unnoticed.
     if (/\bt\(\s*[^'"\s]/.test(source)) dynamic.push(entry.name)
+    if (/\bagentAction\b[^]*?\bprompt:\s*['"`]/.test(source)) untranslated.push(entry.name)
   }
 
-  return { keys, dynamic }
+  return { keys, dynamic, untranslated }
 }
 
-const { keys: used, dynamic } = scan()
+const { keys: used, dynamic, untranslated } = scan()
 
 const placeholders = (s: string) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort()
 
 test('t() is only called with a string literal', () => {
   assert.deepEqual(dynamic, [])
+})
+
+// It is sent as the user's own first message, which the agent answers in the same language.
+test('the prompt an empty state sends is translated', () => {
+  assert.deepEqual(untranslated, [])
 })
 
 test('every locale translates exactly the strings the app uses', () => {

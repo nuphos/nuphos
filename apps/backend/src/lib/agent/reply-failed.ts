@@ -1,11 +1,13 @@
 import {
+  claudeNotice,
   runtimeUsageExhaustedMessage,
   subscriptionRenewNotice,
   subscriptionRenewUrl,
 } from '@/lib/claude-code-preview/acp-refusal-notice'
+import { PROVIDER_REJECTED } from '@/lib/claude-code-preview/failure-words'
 import { withOutdatedHint } from '@/lib/claude-code-preview/host-minimum-version'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
-import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
+import { historyBeyondCompaction, userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { notifyNudge } from '@/lib/push/notify'
@@ -88,23 +90,25 @@ export async function usageResetsAtOf(
 }
 
 /** How long after such a failure a post does not wake the agent: another try then finds it fixed or fails once more. */
-const TOO_LONG_QUIET_MS = 10 * 60_000
+const QUIET_MS = 10 * 60_000
 
 /**
- * Whether the agent's last turn in the channel failed as too long for its model a moment ago
- * (#6296). Every turn would fail the same until it is moved or its session is replaced, so a
- * post does not wake it to fail again, and nothing has to clear the record for it to be woken.
+ * Whether the agent's last turn in the channel failed a moment ago as the next would: too long for
+ * its model (#6296), until it is moved or its session is replaced, or rejected by its provider. A
+ * post does not wake it to fail again, and nothing has to clear the record for it to be woken. A
+ * person's post still tries a rejected one: they may have fixed it, and they wait for an answer.
  */
-export const lastTurnTooLong = (
+export const lastTurnFailsAgain = (
   channel: Pick<AgentConversation, 'timelineEvents'>,
   agentId: string,
+  fromAgent: boolean,
 ) =>
   channel.timelineEvents?.some(
     (event) =>
       event.kind === 'agent_reply_failed' &&
       event.agentId === agentId &&
-      event.cause === 'context_too_long' &&
-      Date.now() - new Date(event.at).getTime() < TOO_LONG_QUIET_MS,
+      (event.cause === 'context_too_long' || (fromAgent && event.cause === 'provider_rejected')) &&
+      Date.now() - new Date(event.at).getTime() < QUIET_MS,
   ) === true
 
 /**
@@ -116,15 +120,21 @@ export async function noteReplyFailed(
   agentId: string,
   error: unknown,
   notify = notifyNudge,
+  gaveUp = false,
 ) {
-  // A limit that resets holds the queue instead, and the Bot's presence reads that.
-  const spent = Boolean(runtimeUsageExhaustedMessage(error)) && !outOfUsageUntilReset(error)
+  // A limit that resets holds the queue instead, and the Bot's presence reads that,
+  // until the queue gives up on it.
+  const spent =
+    Boolean(runtimeUsageExhaustedMessage(error)) && (gaveUp || !outOfUsageUntilReset(error))
+  // A history beyond compaction has had its session replaced, so the next post must wake the agent.
   const cause =
-    userSetupFailure(error) === 'context_too_long'
+    userSetupFailure(error) === 'context_too_long' && !historyBeyondCompaction(error)
       ? 'context_too_long'
       : spent
         ? 'usage_limit'
-        : undefined
+        : PROVIDER_REJECTED.test(claudeNotice(error) ?? '')
+          ? 'provider_rejected'
+          : undefined
 
   try {
     await clearReplyFailed(channelId, agentId)

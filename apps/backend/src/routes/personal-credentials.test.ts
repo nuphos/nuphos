@@ -35,6 +35,7 @@ const saved: Doc[] = []
 
 function matches(doc: Doc, filter: Doc): boolean {
   return Object.entries(filter).every(([key, value]) => {
+    if (key === '$or') return (value as Doc[]).some((either) => matches(doc, either))
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('$exists' in value) return (doc[key] !== undefined) === value.$exists
       if ('$gt' in value) return (doc[key] as Date) > (value.$gt as Date)
@@ -960,6 +961,7 @@ describe('signing in with an open question for a selected account', () => {
       collection: () => ({
         find: () => ({ toArray: () => Promise.resolve([asking]) }),
         findOne: () => Promise.resolve(asking),
+        distinct: () => Promise.resolve([]),
         updateOne: () => {
           request.status = 'answered'
 

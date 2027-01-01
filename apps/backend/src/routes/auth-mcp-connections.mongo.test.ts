@@ -583,6 +583,81 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
     await expectRefused(clientId, tokens)
   })
 
+  test('a sign-in that overlaps signing out ends with it', async () => {
+    const clientId = await register()
+    const approvedAt = new Date()
+    const insertOne = Reflect.get(Collection.prototype, 'insertOne') as Collection['insertOne']
+    let signedOut = false
+    // The code is already spent when the other request signs the person out.
+    const spy = spyOn(Collection.prototype, 'insertOne').mockImplementation(async function (
+      this: Collection,
+      ...args
+    ) {
+      if (this.collectionName === 'mcp_oauth_connections' && !signedOut) {
+        signedOut = true
+        await connections.revokeAllMcpOAuthGrants(userId)
+      }
+
+      return insertOne.apply(this, args)
+    })
+    let tokens: Tokens
+
+    try {
+      tokens = await signIn(clientId)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(signedOut).toBe(true)
+    await expectRefused(clientId, tokens)
+    // An approval from before it that is only stored now is refused too.
+    const late = await approve(clientId, LOOPBACK, userId, approvedAt)
+
+    expect((await exchange(clientId, late)).status).toBe(400)
+    // A new approval afterwards works.
+    await Bun.sleep(1100)
+    await expectWorks(clientId, await signIn(clientId))
+  })
+
+  test('signing out the other devices ends every connection', async () => {
+    const clientId = await register()
+    const tokens = await signIn(clientId)
+    const response = await app.request('/auth/sessions', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${session}` },
+    })
+
+    expect(response.status).toBe(200)
+    expect(await list()).toEqual([])
+    await expectRefused(clientId, tokens)
+    expect(await listUserSessions(userId)).toHaveLength(1)
+  })
+
+  // The clients offer the action only while another device is listed.
+  test('keeps the other devices listed when the apps cannot be disconnected', async () => {
+    await createUserSession(userId)
+    const updateMany = Reflect.get(Collection.prototype, 'updateMany') as Collection['updateMany']
+    const failing = spyOn(Collection.prototype, 'updateMany').mockImplementation(async function (
+      this: Collection,
+      ...args
+    ) {
+      if (this.collectionName === mcpConnections().collectionName) throw new Error('write failed')
+
+      return updateMany.apply(this, args)
+    })
+
+    try {
+      const response = await app.request('/auth/sessions', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${session}` },
+      })
+
+      expect(response.status).toBe(500)
+    } finally {
+      failing.mockRestore()
+    }
+    expect(await listUserSessions(userId)).toHaveLength(2)
+  })
+
   describe('only the person signed in to a session', () => {
     test('a request without a credential is refused', async () => {
       expect((await app.request('/auth/mcp-connections')).status).toBe(401)

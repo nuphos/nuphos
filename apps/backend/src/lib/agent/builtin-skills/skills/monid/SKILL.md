@@ -31,7 +31,10 @@ section):
 2. **Managed Monid (included budget)** — otherwise, if managed Monid (`id=monid`)
    is enabled, omit `MONID_KEY_FILE` so `monid-api.sh` routes through the server's
    managed proxy on the team's monthly included budget (read-only endpoints only;
-   resets at the start of the next UTC month).
+   resets at the start of the next UTC month). "Read-only" means nothing is
+   created or changed outside the response, so generation endpoints with no side
+   effects (for example, an image or audio returned by the run) are included.
+   They are billed like any other run.
 
 ## Running endpoints
 
@@ -78,8 +81,14 @@ Other routes also exist: `POST /v1/discover` and its `/categories` and
   `resetsAt`. `402 monid_not_included`: this team has no included Monid budget.
   Tell the user (they can connect their own Monid API key via Nuphos Vault); do
   not retry.
-- `503 monid_not_configured` or `monid_unavailable`: managed Monid is not
-  available on this server right now. Do not retry in a loop.
+- `503 monid_not_configured`: managed Monid is not available on this server.
+- `503 monid_unavailable`: managed Monid is temporarily unavailable on the
+  server's side (the team's budget is not the cause), including
+  runs blocked (`BLOCKED`) by a control on the server's Monid workspace. Do not
+  retry. Tell the user, and that they can select their own Monid API key from
+  Nuphos Vault for this conversation. The user cannot change that workspace: do
+  not send them to a Monid admin or workspace owner, and do not call
+  `/controls`.
 - `401` with `MONID_KEY_FILE`: the Monid API key in Nuphos Vault is invalid or
   revoked. Tell the user to update the Vault item; do not retry.
 

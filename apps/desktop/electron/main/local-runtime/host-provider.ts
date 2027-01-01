@@ -8,7 +8,7 @@ import path from 'node:path'
 
 import { applyAntigravityProvider, gcloudCredentials } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
-import { PROVIDER_KEY_ENV } from './custom-provider.ts'
+import { isAgent, PROVIDER_KEY_ENV, readCustomProviders } from './custom-provider.ts'
 import { claudeEndpointEnv, hasClaudeCredential } from './owner-login.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -142,10 +142,9 @@ function summary(env: NodeJS.ProcessEnv): string | undefined {
     const name = hostProviderName(provider, env)
     const names = providerVariables(provider, env).filter((key) => set(env, key))
 
-    const unless =
-      provider === 'claude-code' && !hostGatewayName(env)
-        ? ', unless it has its own key or gateway'
-        : ''
+    // A terminal gateway gives way to the host's, but not to an account token (owner-gateway.ts).
+    const orGateway = hostGatewayName(env) ? '' : ' or gateway'
+    const unless = provider === 'claude-code' ? `, unless it has its own key${orGateway}` : ''
 
     return name ? [`  ${provider}: ${name} (${names.join(', ')})${unless}`] : []
   })
@@ -169,16 +168,25 @@ export function withHostProvider(
 
   if (!line) return deps
   print(line)
-  // Claude Code uses a key in the agent's own settings, or the terminal's gateway, over an account
-  // token. None of the host's variables go with either, or its address would get the other's key.
-  const overAccount = (agentHome: string) =>
-    !hostGatewayName(env) &&
-    (hasClaudeCredential(claudeEndpointEnv(path.join(agentHome, 'settings.json'))) ||
-      deps.hasOwnerGateway?.(agentHome))
+  // Claude Code with a key in the agent's own settings, or with the terminal's gateway, uses that
+  // alone: none of the host's variables (key, address, model) go with it.
+  const hasItsOwn = (agentHome: string) =>
+    hasClaudeCredential(claudeEndpointEnv(path.join(agentHome, 'settings.json'))) ||
+    deps.hasOwnerGateway?.(agentHome)
+  // A provider saved in Nuphos for the agent with this home is used instead.
+  const saved = (provider: LocalAgentProvider, agentHome: string | null | undefined) =>
+    Boolean(
+      agentHome && isAgent(provider) && readCustomProviders(path.dirname(agentHome))[provider],
+    )
   // An agent signed in with a token shared through the Vault uses that token alone.
-  const own = (provider: LocalAgentProvider, runtimeEnv: NodeJS.ProcessEnv, agentHome?: string) =>
+  const own = (
+    provider: LocalAgentProvider,
+    runtimeEnv: NodeJS.ProcessEnv,
+    agentHome: string | null | undefined,
+  ) =>
     runtimeEnv.NUPHOS_VAULT_SOCKET ||
-    (provider === 'claude-code' && agentHome && overAccount(agentHome))
+    saved(provider, agentHome) ||
+    (provider === 'claude-code' && agentHome && hasItsOwn(agentHome))
       ? undefined
       : hostProviderName(provider, env)
 
@@ -194,6 +202,7 @@ export function withHostProvider(
     prepareAgentHome: (provider, userDir, workspace, runtimeEnv) => {
       const home = deps.prepareAgentHome(provider, userDir, workspace, runtimeEnv)
 
+      if (saved(provider, home)) return home
       if (provider === 'codex' && home && hostProviderName('codex', env))
         applyCodexProvider(path.join(home, 'config.toml'), {
           baseUrl: set(env, 'OPENAI_BASE_URL') ?? OPENAI_API,

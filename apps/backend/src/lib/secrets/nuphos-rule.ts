@@ -13,6 +13,7 @@
 import { AWS_SECRET_BOUNDARY, AWS_SECRET_JOINT, AWS_SECRET_NAMES } from './aws-secret-names.ts'
 import { shannonEntropy } from './entropy.ts'
 import { namedKeys } from './named-keys.ts'
+import { PEM_BLOCK } from './pem-block.ts'
 import { percentViews } from './percent-view.ts'
 import { PROVIDER_SHAPES } from './provider-shapes.ts'
 import { ASSIGNMENTS } from './secret-assignment.ts'
@@ -43,10 +44,7 @@ const SK_ARRIVING = arriving(['sk-'], String.raw`[\w-]`)
 const TOKEN_SHAPES: TokenShape[] = [
   {
     kind: 'pem-private-key',
-    // The body stops at the next BEGIN line and is capped well above an
-    // 8192-bit RSA key, so many unclosed BEGIN lines stay cheap.
-    pattern:
-      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY-----/dg,
+    pattern: PEM_BLOCK,
     arriving: null,
   },
   {
@@ -159,6 +157,23 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: SK_ARRIVING,
   },
   { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
+  // xAI and Google model keys, which the preset does not know.
+  {
+    kind: 'xai',
+    pattern: atTokenStart(/xai-(?:token-)?[A-Za-z0-9]{32,}/dg),
+    arriving: arriving(['xai-token-', 'xai-'], '[A-Za-z0-9]'),
+  },
+  // Capped: a `-` in the body lets the shape restart inside itself.
+  {
+    kind: 'google-api-key',
+    pattern: atTokenStart(/AIza[\w-]{35,128}/dg),
+    arriving: arriving(['AIza'], String.raw`[\w-]`),
+  },
+  {
+    kind: 'google-api-key',
+    pattern: atTokenStart(/AQ\.Ab[\w-]{30,}/dg),
+    arriving: arriving(['AQ.Ab'], String.raw`[\w-]`),
+  },
   ...PROVIDER_SHAPES,
 ]
 
@@ -169,7 +184,7 @@ export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ??
 
 const PEM_HEADER: Shape = {
   kind: 'pem-private-key',
-  pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/dg,
+  pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/dg,
 }
 
 const CONTEXTUAL: Shape[] = [

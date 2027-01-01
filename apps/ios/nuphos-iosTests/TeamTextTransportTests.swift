@@ -130,6 +130,23 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func whatWasPickedLeavesAsOneSealedTextAndTheServersOwnOptionsStay() async throws {
+        try await signedIn {
+            for (said, meant) in [
+                (#"{"choices":["us","eu"]}"#, #"{"text":"us, eu"}"#),
+                (#"{"choices":["us"],"text":"later"}"#, #"{"text":"later"}"#),
+                (#"{"questions":[{"choices":["us"]},{"choices":["Skip"]}]}"#, #"{"questions":[{"text":"us"},{"choices":["Skip"]}]}"#),
+                (#"{"choices":["I'm done"]}"#, #"{"choices":["I'm done"]}"#),
+            ] {
+                _ = try await call("POST", "conversations/s-1/decisions/d-1/answer", said)
+                let last = try #require(Backend.sent.last).body
+                #expect(!last.contains(#""us"#) && !last.contains("later"), "\(said)")
+                let (left, wanted) = (try opened(last), try object(meant))
+                #expect(left == wanted, "\(said)")
+            }
+        }
+    }
+
     @Test func theWatchReadsAndSendsThroughTheSameEncryption() async throws {
         try await signedIn {
             let configuration = URLSessionConfiguration.ephemeral

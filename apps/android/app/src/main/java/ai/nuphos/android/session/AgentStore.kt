@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ai.nuphos.android.data.BotActions
+import ai.nuphos.android.data.ChannelMentionsApi
 import ai.nuphos.android.data.ConversationReadApi
 import ai.nuphos.android.data.ConversationActions
 import ai.nuphos.android.data.JsonValue
@@ -767,6 +768,13 @@ class AgentStore(
         inbox?.takeIf { it.first == team.id }?.let { return it.second }
         return OpenQuestions(OpenQuestions.Api(token, team.id))
             .also { inbox = team.id to it }
+    }
+
+    /** Where the viewer is @mentioned in the workspace: listed and counted with [openQuestions]. */
+    fun channelMentions(): ChannelMentions? {
+        val team = selectedTeam ?: return null
+        if (disposed || !hasAiAccess()) return null
+        return ChannelMentions { ChannelMentionsApi.list(token, team.id) }
     }
 
     private fun resetHistory() {

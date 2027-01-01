@@ -7,6 +7,8 @@ import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.ResolvedEntity
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.chats.EntitySheet
+import ai.nuphos.android.data.ChannelMention
+import ai.nuphos.android.model.ChannelPostJump
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
@@ -29,17 +31,15 @@ import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -71,6 +71,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,21 +81,26 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import java.time.Instant
 
-/** Questions grouped by their Bot or Task, with one answer card open at a time. */
+/** The viewer's mentions, then questions grouped by their Bot or Task, with one answer card open at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean) {
+fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean, mentions: List<ChannelMention> = emptyList(),
+    viewerName: String? = null, mentionsTried: Boolean = true) {
     val openLink = rememberLinkHandler(nav)
     val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
     InboxContent(inbox, allowed, { nav.navigate("conversation/${it.sessionId}") }, openLink, connect,
         LocalAgentStore.current.channels.mapNotNull { c -> c.botId?.let { it to c.title } }.toMap(),
-        onOpenTask = { nav.navigate("conversation/$it") })
+        onOpenTask = { nav.navigate("conversation/$it") }, mentions = mentions, viewerName = viewerName, mentionsTried = mentionsTried) {
+        if (it.messageId.isNotEmpty()) ChannelPostJump.pending[it.channelId] = it.messageId
+        nav.navigate("${if (it.kind == "channel") "channel" else "conversation"}/${it.channelId}")
+    }
 }
 
 @Composable
 internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen: (BotQuestion) -> Unit,
     openLink: (String) -> Unit, connect: (BotQuestion) -> Unit, chats: Map<String, String>,
-    onOpenTask: (String) -> Unit = {}) {
+    onOpenTask: (String) -> Unit = {}, mentions: List<ChannelMention> = emptyList(), viewerName: String? = null,
+    mentionsTried: Boolean = true, onMention: (ChannelMention) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val detailsState = key(inbox?.workspaceId) { rememberSaveableStateHolder() }
     val listState = key(inbox?.workspaceId) { rememberLazyListState() }
@@ -154,40 +161,39 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("inbox")) {
         when {
             inbox == null -> InboxLoading(Modifier.align(Alignment.Center))
-            !inbox.loaded -> {
+            !inbox.loaded && mentions.isEmpty() -> {
                 val failure = inbox.loadFailure
                 if (failure == null) {
                     InboxLoading(Modifier.align(Alignment.Center))
                 } else {
-                    Column(
-                        Modifier.align(Alignment.Center).padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(failure, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                        NuphosFilledButton(onClick = { scope.launch { inbox.refresh() } }) {
-                            Text(stringResource(R.string.shell_retry))
-                        }
-                    }
+                    LoadFailure(failure, Modifier.align(Alignment.Center)) { scope.launch { inbox.refresh() } }
                 }
             }
+            // Not "caught up" before the mentions are read once.
+            !mentionsTried && groups.isEmpty() && inbox.snoozed.isEmpty() && mentions.isEmpty() -> InboxLoading(Modifier.align(Alignment.Center))
             // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.
             else -> Box(Modifier.fillMaxSize()) {
                 val chrome = LocalNuphosChromeInsets.current
                 // The empty page is a list too, so it can still be pulled.
-                if (groups.isEmpty() && inbox.snoozed.isEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = chrome) {
+                if (groups.isEmpty() && inbox.snoozed.isEmpty() && mentions.isEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = chrome) {
                     item(key = "caught-up") { CaughtUp(Modifier.fillParentMaxSize()) }
                 } else LazyColumn(
                     Modifier.fillMaxSize().testTag("inbox-list"),
                     state = listState,
                     contentPadding = PaddingValues(top = chrome.calculateTopPadding() + InboxMetrics.top, bottom = chrome.calculateBottomPadding() + InboxMetrics.groupGap),
                 ) {
-                    if (groups.isEmpty()) item(key = "caught-up") { CaughtUp(Modifier.fillMaxWidth().padding(vertical = 32.dp)) }
+                    if (mentions.isNotEmpty()) item(key = "mentions") {
+                        InboxMentions(mentions, viewerName, onMention)
+                    } else if (groups.isEmpty()) item(key = "caught-up") { CaughtUp(Modifier.fillMaxWidth().padding(vertical = 32.dp)) }
+                    // The questions could not be read: said under the mentions, which could.
+                    inbox.loadFailure?.let { failure ->
+                        item(key = "failure") { LoadFailure(failure, Modifier.fillMaxWidth()) { scope.launch { inbox.refresh() } } }
+                    }
                     groups.forEachIndexed { index, group ->
                         val source = group.first()
                         item(key = "source:${source.sourceId}") {
                             InboxSource(source, chats[source.sourceId], group.size,
-                                Modifier.padding(top = if (index == 0) 0.dp else InboxMetrics.groupGap)) {
+                                Modifier.padding(top = if (index == 0 && mentions.isEmpty()) 0.dp else InboxMetrics.groupGap)) {
                                 review(group)
                             }
                         }
@@ -209,7 +215,7 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
 }
 
 /** iOS `InboxPage`'s numbers, on iPhone. */
-private object InboxMetrics {
+internal object InboxMetrics {
     /** Above the list (`.padding(.top, 16)`). */
     val top = 16.dp
     /** Between a group and the screen's edge (`InboxPage.margin`). */
@@ -222,6 +228,8 @@ private object InboxMetrics {
     val groupGap = 18.dp
     /** Under a group's header. */
     val headerGap = 6.dp
+    /** Between the parts of a row. */
+    val rowGap = 8.dp
 }
 
 /** iOS `InboxSource`: the Bot's face or the Task's runtime mark at 18, and its name in 13 semibold. */
@@ -252,40 +260,80 @@ private fun InboxSource(question: BotQuestion, chat: String?, count: Int, modifi
  */
 @Composable
 private fun InboxRow(question: BotQuestion, first: Boolean, last: Boolean, failure: String?, onClick: () -> Unit) {
+    InboxCard(first, last, "inbox-question", onClick) {
+        InboxRowLayout(trailing = {
+            val count = question.form?.size ?: 1
+            if (count > 1) Text(pluralStringResource(R.plurals.decision_questions, count, count), color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }) {
+            InboxTitle(question.request.question, Modifier.testTag("inbox-question-text"))
+            val meta = listOfNotNull(question.title.takeIf { question.sessionId != question.sourceId }, question.kindLabel())
+                .joinToString(" · ").ifBlank { question.summary.orEmpty() }
+            if (meta.isNotBlank()) InboxDetail(AnnotatedString(meta))
+        }
+        if (failure != null) Text(stringResource(R.string.chats_question_send_failed, failure),
+            Modifier.padding(bottom = 8.dp), style = IosText.footnote, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** A row's [lines], [leading] before them, then [trailing] and the chevron. */
+@Composable
+internal fun InboxRowLayout(leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit = {}, lines: @Composable ColumnScope.() -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(InboxMetrics.rowGap)) {
+        leading()
+        Column(Modifier.weight(1f).heightIn(min = 64.dp).padding(vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically), content = lines)
+        trailing()
+        // `LucideIcon("chevron-right")` keeps its 16pt frame: the `.font` iOS sets does not size an image.
+        Icon(painterResource(R.drawable.chats_lucide_chevron_right), null,
+            Modifier.size(16.dp).testTag("inbox-chevron"), tint = LocalMuted.current)
+    }
+}
+
+/** A row's first line. */
+@Composable
+internal fun InboxTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    Text(text, modifier, color = MaterialTheme.colorScheme.primary,
+        fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+/** The smaller lines under it. */
+@Composable
+internal fun InboxDetail(text: AnnotatedString, maxLines: Int = 2) {
+    Text(text, color = LocalMuted.current, fontSize = 13.sp, lineHeight = 17.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+/** A tappable row of a card, [first] and [last] with its corners, over a hairline from [separator] unless [last]. */
+@Composable
+internal fun InboxCard(first: Boolean, last: Boolean, tag: String, onClick: () -> Unit,
+    separator: Dp = InboxMetrics.inset, content: @Composable ColumnScope.() -> Unit) {
     val radius = NuphosRadius.cardCorner
     val shape = RoundedCornerShape(
         topStart = if (first) radius else 0.dp, topEnd = if (first) radius else 0.dp,
         bottomStart = if (last) radius else 0.dp, bottomEnd = if (last) radius else 0.dp,
     )
-    val heading = MaterialTheme.colorScheme.primary
-    val faint = LocalMuted.current
-    val separator = heading.copy(alpha = 0.08f)
     Box(
         Modifier.fillMaxWidth().padding(horizontal = InboxMetrics.margin).clip(shape).background(LocalChatCanvas.current)
-            .clickable(role = Role.Button, onClick = onClick).testTag("inbox-question"),
+            .clickable(role = Role.Button, onClick = onClick).testTag(tag),
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = InboxMetrics.rowHeight).padding(horizontal = InboxMetrics.inset),
-            verticalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).heightIn(min = 64.dp).padding(vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-                    Text(question.request.question, Modifier.testTag("inbox-question-text"), color = heading,
-                        fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(question.title.takeIf { question.sessionId != question.sourceId }, question.kindLabel())
-                        .joinToString(" · ").ifBlank { question.summary.orEmpty() }
-                    if (meta.isNotBlank()) Text(meta, color = faint, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                val count = question.form?.size ?: 1
-                if (count > 1) Text(pluralStringResource(R.plurals.decision_questions, count, count), color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                // `LucideIcon("chevron-right")` keeps its 16pt frame: the `.font` iOS sets does not size an image.
-                Icon(painterResource(R.drawable.chats_lucide_chevron_right), null,
-                    Modifier.size(16.dp).testTag("inbox-chevron"), tint = faint)
-            }
-            if (failure != null) Text(stringResource(R.string.chats_question_send_failed, failure),
-                Modifier.padding(bottom = 8.dp), style = IosText.footnote, color = MaterialTheme.colorScheme.error)
-        }
-        if (!last) HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = InboxMetrics.inset)
-            .testTag("inbox-separator"), thickness = 0.5.dp, color = separator)
+            verticalArrangement = Arrangement.Center, content = content)
+        if (!last) HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = separator)
+            .testTag("inbox-separator"), thickness = 0.5.dp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+    }
+}
+
+@Composable
+internal fun InboxSectionTitle(title: String) {
+    Text(title, Modifier.padding(start = InboxMetrics.margin + 4.dp, end = InboxMetrics.margin, bottom = InboxMetrics.headerGap),
+        style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Why the questions could not be read, and Retry. */
+@Composable
+private fun LoadFailure(failure: String, modifier: Modifier, onRetry: () -> Unit) {
+    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(failure, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        NuphosFilledButton(onClick = onRetry) { Text(stringResource(R.string.shell_retry)) }
     }
 }
 
@@ -327,8 +375,7 @@ private fun Snoozed(
     val faint = LocalMuted.current
     val radius = NuphosRadius.cardCorner
     Column(modifier.fillMaxWidth().padding(top = InboxMetrics.groupGap).testTag("inbox-snoozed")) {
-        Text(stringResource(R.string.shell_inbox_snoozed), Modifier.padding(start = InboxMetrics.margin + 4.dp, end = InboxMetrics.margin, bottom = InboxMetrics.headerGap),
-            style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        InboxSectionTitle(stringResource(R.string.shell_inbox_snoozed))
         questions.forEachIndexed { index, question ->
             val shape = RoundedCornerShape(
                 topStart = if (index == 0) radius else 0.dp, topEnd = if (index == 0) radius else 0.dp,

@@ -1,5 +1,6 @@
 package ai.nuphos.android.data
 
+import android.os.LocaleList
 import java.io.IOException
 import java.time.LocalDate
 import java.util.Locale
@@ -18,9 +19,8 @@ import okhttp3.Request
 
 data class ChangelogEntry(val slug: String, val title: String, val summary: String, val date: LocalDate, val url: String)
 
-/** The public changelog on nuphos.ai. Its text is English; only the page around an article is translated. */
+/** The public changelog on nuphos.ai, in the website's languages; an entry not translated yet stays in English. */
 object ChangelogFeed {
-    const val URL = "https://nuphos.ai/changelog/feed.json"
     private const val HOST = "nuphos.ai"
     private const val MAX_BYTES = 1L shl 20
 
@@ -30,8 +30,13 @@ object ChangelogFeed {
     /** No session, cookies or app headers: this is a public file on another host. */
     private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
 
-    suspend fun download(): String = withContext(Dispatchers.IO) {
-        client.newCall(Request.Builder().url(URL).header("Accept", "application/json").build()).execute().use { response ->
+    /** The feed in [prefix]'s language; without a prefix, in English. */
+    fun feedUrl(prefix: String): String =
+        HttpUrl.Builder().scheme("https").host(HOST).apply { if (prefix.isNotEmpty()) addPathSegment(prefix) }
+            .addPathSegments("changelog/feed.json").build().toString()
+
+    suspend fun download(prefix: String): String = withContext(Dispatchers.IO) {
+        client.newCall(Request.Builder().url(feedUrl(prefix)).header("Accept", "application/json").build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Changelog feed answered ${response.code}")
             val source = response.body.source()
             if (source.request(MAX_BYTES + 1)) throw IOException("Changelog feed is too large")
@@ -63,9 +68,9 @@ object ChangelogFeed {
 
     /**
      * The page the app opens for a changelog address: without the site's header and footer, and in [prefix]'s language
-     * when given. Null for any other address, which belongs in the browser.
+     * when given. Not [embedded], the same page for the browser. Null for any other address.
      */
-    fun articleUrl(address: String, prefix: String?): String? {
+    fun articleUrl(address: String, prefix: String?, embedded: Boolean = true): String? {
         val url = address.toHttpUrlOrNull()?.takeIf(::isArticle) ?: return null
         val slug = url.pathSegments.drop(url.pathSegments.indexOf("changelog") + 1)
         val language = prefix ?: url.pathSegments.first().takeIf { it != "changelog" }.orEmpty()
@@ -73,7 +78,8 @@ object ChangelogFeed {
             if (language.isNotEmpty()) addPathSegment(language)
             addPathSegment("changelog")
             slug.forEach(::addPathSegment)
-        }.setQueryParameter("embed", "1").build().toString()
+            if (embedded) setQueryParameter("embed", "1") else removeAllQueryParameters("embed")
+        }.build().toString()
     }
 
     private fun isArticle(url: HttpUrl): Boolean {
@@ -81,6 +87,8 @@ object ChangelogFeed {
         val path = url.pathSegments.let { if (it.first() in sitePrefixes) it.drop(1) else it }
         return path.size >= 2 && path[0] == "changelog" && path[1].isNotEmpty()
     }
+
+    fun sitePrefix(locales: LocaleList): String = sitePrefix(List(locales.size()) { locales[it] })
 
     /** The website prefix for the first of [locales] the app itself is translated into; French has no website version. */
     fun sitePrefix(locales: List<Locale>): String {

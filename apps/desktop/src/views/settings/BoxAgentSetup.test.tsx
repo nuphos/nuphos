@@ -79,6 +79,9 @@ Object.assign(dom, {
 
       return {}
     },
+    boxSetCustomProvider: async (...args: unknown[]) => {
+      calls.saved.push(args)
+    },
     boxRemoveAgent: async (_deviceId: string, _teamId: string, instanceId: string) => {
       calls.removed.push(instanceId)
     },
@@ -164,14 +167,14 @@ function type(field: Element, value: string) {
   )
 }
 
-async function addOpenCode(container: HTMLElement, provider = 'opencode') {
+async function addOpenCode(container: HTMLElement, provider = 'opencode', device = {}) {
   const root = createRoot(container)
 
   await act(() =>
     root.render(
       createElement(BoxAgentSetup, {
         teamId: 't1',
-        device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
+        device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio', ...device },
         provider,
         agents: [],
         onDone: () => {},
@@ -190,6 +193,29 @@ async function addOpenCode(container: HTMLElement, provider = 'opencode') {
 
   return root
 }
+
+test('one added on another computer that takes a custom provider saves it there', async () => {
+  const container = dom.document.createElement('div') as unknown as HTMLElement
+
+  dom.document.body.append(container as never)
+  calls.saved = []
+  calls.logins = 0
+  const root = await addOpenCode(container, 'opencode', {
+    deviceId: 'box',
+    customProviders: ['claude-code', 'codex', 'opencode'],
+  })
+
+  try {
+    assert.deepEqual(calls.saved, [
+      ['box', 't1', 'i1', { baseUrl: 'http://127.0.0.1:4000/v1', models: ['llama3', 'qwen3'] }],
+    ])
+    assert.equal(calls.logins, 0)
+    assert.match(container.textContent ?? '', /OpenCode is ready on Atlas Studio/)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
 
 test('an OpenCode here with its own provider saves it and skips the sign-in', async () => {
   const container = dom.document.createElement('div') as unknown as HTMLElement

@@ -1,4 +1,4 @@
-import { requeueTurnQueue } from '@/lib/agent/session-released'
+import { requeueOrReport } from '@/lib/agent/requeue-report'
 import { previewSessionAccess } from '@/lib/claude-code-preview/credentials-mcp'
 
 import type { PreparedPreviewTurn } from './chat-preview-prepare'
@@ -24,10 +24,16 @@ export async function previewTurnAccess(
     })
   } catch (err) {
     release()
-    await requeueTurnQueue(userId, sessionId, prepared.carried, args.queued, {
-      waiting: !args.direct,
-    })
-    await prepared.clearActiveTurn()
+    const held = { waiting: !args.direct }
+
+    await requeueOrReport(
+      userId,
+      sessionId,
+      prepared.carried,
+      args.queued,
+      held,
+      args.direct,
+    ).finally(() => prepared.clearActiveTurn())
     throw err
   }
 }

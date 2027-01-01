@@ -22,6 +22,9 @@ const TEAMMATE = '222222222222222222222222'
 let viewer = OWNER
 let member = true
 let agentToken = false
+let personalToken = false
+// What each answer left in the channel its question was asked in.
+const posts: unknown[] = []
 let memory = portabilityDb()
 let conversation: AgentConversation
 
@@ -29,6 +32,7 @@ useIdentity({
   authenticateToken: async () => ({
     user: { id: viewer },
     ...(agentToken ? { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } } : {}),
+    ...(personalToken ? { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } } : {}),
   }),
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
@@ -36,6 +40,14 @@ useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 useAgentDb({
   getReadableConversation: async (id, _viewer, team) =>
     id === 'session' && team === TEAM ? conversation : null,
+  getConversationBySessionId: async (id) =>
+    (memory.rows('agent_conversations').find((row) => row.sessionId === id) ??
+      null) as unknown as AgentConversation | null,
+  appendConversationMessages: async ({ messages }) => {
+    posts.push(...messages.map((message) => message.metadata))
+
+    return true
+  },
 })
 
 // The product events the routes captured.
@@ -67,6 +79,8 @@ beforeEach(() => {
   viewer = OWNER
   member = true
   agentToken = false
+  personalToken = false
+  posts.length = 0
   memory = portabilityDb()
   conversation = {
     sessionId: 'session',
@@ -243,6 +257,26 @@ test('an agent token can neither answer nor resolve its person’s question', as
   expect((await post('question-1/answer', { choices: ['Left'] })).status).toBe(403)
   expect(statusOf('question-1')).toBe('open')
   expect(told).toHaveLength(0)
+})
+
+test('an answer sent with a personal CLI token leaves that token on its channel post', async () => {
+  memory.rows('agent_conversations').push({
+    sessionId: 'chat',
+    userId: OWNER,
+    teamId: TEAM,
+    kind: 'channel',
+    agentSessionIds: ['session'],
+    generalAccess: 'none',
+  })
+  for (const request of conversation.inputRequests ?? []) request.channelId = 'chat'
+
+  expect((await post('question-1/answer', { text: 'Left' })).status).toBe(200)
+  personalToken = true
+  expect((await post('question-2/answer', { text: 'Dark' })).status).toBe(200)
+
+  expect(posts).toHaveLength(2)
+  expect(posts[0]).not.toHaveProperty('cliTokenId')
+  expect(posts[1]).toMatchObject({ sender: { type: 'user', id: OWNER }, cliTokenId: 'k2' })
 })
 
 test('a different team scope cannot resolve this question', async () => {

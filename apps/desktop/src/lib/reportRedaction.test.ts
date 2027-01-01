@@ -9,6 +9,12 @@ test('bearer tokens and provider keys are redacted', () => {
   assert.equal(redactMessage('token xoxb-ABCdef0123456789'), 'token [redacted_key]')
   assert.equal(redactMessage('token nus_ABCdef0123456789'), 'token [redacted_key]')
   assert.equal(redactMessage('token nup_ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token xai-ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token xai-token-ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token AIzaSyA1234567890abc'), 'token [redacted_key]')
+  assert.equal(redactMessage('token AQ.Ab0123456789abcdef'), 'token [redacted_key]')
+  assert.equal(redactMessage('see FAQ.Abstractions'), 'see FAQ.Abstractions')
+  assert.equal(redactMessage('code xai_request_failed'), 'code xai_request_failed')
 })
 
 test('DevOps credentials are redacted', () => {
@@ -125,13 +131,15 @@ test('paths with spaces or non-ASCII names are redacted whole', () => {
 })
 
 test('PEM private keys and their trailing content are redacted', () => {
-  const pem = [
-    'unable to load -----BEGIN PRIVATE KEY-----',
-    'c3VwZXItc2VjcmV0LWtleQ==',
-    '-----END PRIVATE KEY----- from disk',
-  ].join('\n')
+  for (const label of ['PRIVATE KEY', 'PGP PRIVATE KEY BLOCK']) {
+    const pem = [
+      `unable to load -----BEGIN ${label}-----`,
+      'c3VwZXItc2VjcmV0LWtleQ==',
+      `-----END ${label}----- from disk`,
+    ].join('\n')
 
-  assert.equal(redactMessage(pem), 'unable to load [redacted_private_key]')
+    assert.equal(redactMessage(pem), 'unable to load [redacted_private_key]')
+  }
 })
 
 test('an ordinary address is redacted whole', () => {
@@ -413,4 +421,14 @@ test('a long run of assignments is redacted in linear time', () => {
 
   assert.equal(redactMessage('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
   assert.ok(performance.now() - started < 2_000)
+})
+
+test('an underscore does not hide where a key starts', () => {
+  const key = 'sk-proj-' + 'a1'.repeat(10)
+
+  assert.equal(redactMessage(`bad OPENAI_KEY_${key}`), 'bad OPENAI_KEY_[redacted_key]')
+  assert.equal(redactMessage('risk-assessment disk_usage'), 'risk-assessment disk_usage')
+  for (const field of ['__Host-access_token=', '_x-token=', '{"_x-api_key":"', '1_foo-token=']) {
+    assert.ok(!redactMessage(`${field}madeupvalue1`).includes('madeupvalue1'), field)
+  }
 })

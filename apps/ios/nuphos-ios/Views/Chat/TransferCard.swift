@@ -70,6 +70,7 @@ struct TransferCard: View {
     }
 
     @State private var opening: String?
+    @State private var document: TransferDownloadGroup.File?
     @State private var preview: URL?
     /// What the preview can swipe through: the message's media, or the one file.
     @State private var previewItems: [URL] = []
@@ -116,6 +117,22 @@ struct TransferCard: View {
         // Also on the files arriving: a chip can be tapped before they load.
         .onChange(of: references?.opening.wrappedValue) { openReferenced() }
         .onChange(of: files.map(\.id), initial: true) { openReferenced() }
+        .sheet(item: $document) { file in
+            MarkdownAttachmentSheet(file: file) {
+                let (groups, errors) = await read()
+                let fresh = groups.flatMap(\.readyFiles)
+                guard let current = fresh.first(where: { $0.id == file.id }),
+                      current.fileName == file.fileName, MarkdownAttachment.accepts(current),
+                      let link = current.downloadUrl.flatMap(URL.init(string:)),
+                      MarkdownAttachment.downloadAllowed(link) else {
+                    // The file is gone only when every group that failed is.
+                    throw errors.first { !TransferDownloadGroup.isGone($0) } ?? errors.first ?? URLError(.noPermissionsToReadFile)
+                }
+                let copies = try await TransferFiles.localCopies(of: [file], tapped: file) { fresh }
+                guard let url = copies[file.id] else { throw URLError(.fileDoesNotExist) }
+                return url
+            }
+        }
         .quickLookPreview($preview, in: previewItems)
         #if os(iOS)
         .fullScreenCover(isPresented: Binding(get: { pagerStart != nil }, set: { if !$0 { pagerStart = nil } })) {
@@ -297,6 +314,10 @@ struct TransferCard: View {
     }
 
     private func open(_ file: TransferDownloadGroup.File) async {
+        if MarkdownAttachment.accepts(file) {
+            document = file
+            return
+        }
         opening = file.id
         failed = false
         defer { opening = nil }

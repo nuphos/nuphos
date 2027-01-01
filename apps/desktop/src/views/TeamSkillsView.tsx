@@ -244,8 +244,9 @@ export function TeamSkillsView({
                 ? undefined
                 : {
                     label: t('Create a skill for me'),
-                    prompt:
+                    prompt: t(
                       'Create a team skill for me — ask me what workflow or convention it should teach, then write and save it.',
+                    ),
                   }
             }
             onOpenAgentChat={onOpenAgentChat}

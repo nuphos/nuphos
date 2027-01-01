@@ -35,6 +35,7 @@ const RULES = {
   webfetch: 'ask',
   'nuphos-tools_*': 'ask',
   'nuphos-credentials_*': 'ask',
+  'nuphos-desktop_*': 'ask',
   'nuphos-tools_memory_get': 'allow',
   'nuphos-tools_channel_read': 'allow',
   'nuphos-tools_channel_post': 'allow',

@@ -11,6 +11,16 @@ build needs the network. Without the framework (visionOS) the desktop stays on i
 
 The iPhone target embeds the [watchOS companion](WatchDevelopment/README.md). On iPhone, open Account → Apple Watch to enable sync. Choose the conversation on the paired watch.
 
+## CarPlay voice conversations
+
+The iPhone app uses Apple's [voice-based conversational category](https://developer.apple.com/documentation/carplay/voice-based-conversation) on iOS 26.4 and later. A communication profile for Siri messaging does not grant microphone access for this feature. Request the voice capability for the existing iOS App ID and issue a new provisioning profile before enabling it. No separate iOS app, call service or server flag is needed.
+
+The iOS release job runs `python3 scripts/configure-carplay.py <decoded-profile.plist>` in a fresh checkout before archiving. It adds the voice entitlement, CarPlay scene and background audio only to the phone app when that profile includes the grant. With an older profile, the original phone settings stay intact. For development use a disposable checkout and the decoded matching development profile. For a voice-enabled archive pass `NUPHOS_GENERATE_SCENE_MANIFEST=NO` to xcodebuild to retain the custom scene. Keep provisioning files outside the repository. Check `python3 tests/carplay-profile.py` without signing material.
+
+Keep the current distribution profile in the release secret until a matching development build passes the checks below. After Apple approves the voice category, first capture Bots, Recent Calls, empty states, a live call and a notice in both appearances in CarPlay Simulator. Exercise starting a call from a row, ending it, disconnecting and switching teams or signing out mid-call. Then check two-way audio and echo in a parked car. Only after those checks pass, replace the release profile. The next release built with the new profile will enable CarPlay without a separate feature flag.
+
+Before distribution, verify the signed app entitlements and embedded profile, the Watch companion and regular launch without CarPlay. With the car parked, use a test team with voice minutes. Launch from the car first, grant microphone access from the phone, and explicitly select a Bot. Verify two-way speech through lock, switching apps and navigation. Check mute, hang-up, unplugging, and loss of team access. Confirm the phone does not resume capture after disconnection. Reconnect and check recents without redialing. Voice calls consume minutes and may trigger Bot actions.
+
 ## Run on a simulator
 
 ```sh
@@ -66,8 +76,9 @@ It also checks a locally updated asynchronous card: its measured height must
 match the allocated cell height, and the following message must sit below it.
 Step expansion is sampled for title drift, and new sends must install their
 short presentation-only arrival animation without changing the scroll geometry.
-Finally it rotates to landscape and back; on every frame no row may be
-animating, since an animated rotation draws rows over each other.
+Finally, on iPhone, it rotates to landscape and back; on every frame no row may be
+animating, since an animated rotation draws rows over each other. iPadOS refuses an
+app's request to rotate, so the iPad run skips these two cases.
 Relaunch without `-scroll-regression` to return to the signed-in app.
 
 The iOS transcript uses ChatLayout 2.5.2 and self-sizing UIKit cells hosting

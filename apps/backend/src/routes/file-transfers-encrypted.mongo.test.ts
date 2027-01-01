@@ -30,6 +30,7 @@ useStorage({
     id: 's3',
     bucket: 'test',
     region: 'test',
+    headObject: async () => ({ size: 1 }),
     presignUpload: async () => ({ url: 'https://upload.test', expiresAt: new Date() }),
   }),
 })
@@ -97,5 +98,29 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('files in an encrypted team', () 
 
     expect(response.status).toBe(status)
     expect(await fileTransferGroups().countDocuments({ teamId })).toBe(stored)
+  })
+
+  test('a file admitted before encryption was turned on is not delivered after', async () => {
+    const team = `/teams/${PLAIN.toHexString()}/file-transfers`
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+    const post = (path: string, body = {}) =>
+      app.request(`${team}${path}`, { method: 'POST', headers, body: JSON.stringify(body) })
+    const created = await post('', {
+      direction: 'download',
+      files: [{ fileName: 'a.txt', size: 1 }],
+    })
+    const { groupId } = (await created.json()) as { groupId: string }
+
+    expect(created.status).toBe(201)
+    await teams().updateOne(
+      { _id: PLAIN },
+      { $set: { encryption: { state: 'enabling', since: new Date() } } },
+    )
+    const finalized = await post(`/${groupId}/finalize`)
+
+    expect(finalized.status).toBe(409)
+    expect((await fileTransferGroups().findOne({ _id: new ObjectId(groupId) }))?.status).toBe(
+      'pending',
+    )
   })
 })

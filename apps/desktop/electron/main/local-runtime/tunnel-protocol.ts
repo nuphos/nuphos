@@ -73,6 +73,8 @@ export type LocalRuntimeTunnelStatus = {
           installed: boolean
           loggedIn: boolean | null
           apiKey?: true
+          /** The custom provider it runs on, by host (or name, one from the host's environment). */
+          customProvider?: string
           /** An added agent's CLI being installed, or why that failed. */
           installing?: true
           installError?: string

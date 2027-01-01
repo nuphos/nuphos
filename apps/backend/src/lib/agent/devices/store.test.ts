@@ -16,13 +16,13 @@ type Push = { $each: Doc[]; $slice: number }
 
 // One `$elemMatch` term on a pending entry's agent; `$exists: false` is the only operator.
 const agentField = (entry: Doc, key: string, value: unknown) =>
-  (entry.agent as Doc)[key.replace('agent.', '')] ===
+  ((entry.agent ?? entry) as Doc)[key.replace('agent.', '')] ===
   (typeof value === 'object' ? undefined : value)
 
 // The operator filters the store uses: no added agent with that instance id yet, and no
-// pending entry for that agent yet.
+// pending or registered entry for that agent yet.
 function matches(doc: Doc, [key, value]: [string, unknown]): boolean {
-  if (key === 'removedAgents' || key === 'pendingResets') {
+  if (key === 'agents' || key === 'removedAgents' || key === 'pendingResets') {
     const same = (value as { $not: { $elemMatch: Doc } }).$not.$elemMatch
 
     return !((doc[key] ?? []) as Doc[]).some((entry) =>
@@ -146,6 +146,7 @@ const {
   retireAgentResets,
   recordDeviceAgents,
   removeDeviceAgent,
+  nameCustomAgent,
   renameDeviceAgent,
 } = await import('./agent-registry-store')
 
@@ -262,6 +263,21 @@ describe('agent names', () => {
       undefined,
       work,
     ])
+  })
+
+  test('a Custom ACP is named before or after the computer reports it, and stays so', async () => {
+    const withCustom = {
+      ...report,
+      agents: { ...report.agents, custom: { cli: { installed: true, loggedIn: true } } },
+    } as unknown as LocalRuntimeStatus
+    const custom = async () =>
+      (await getAgentDevice('u1', 'mac-1'))?.agents?.filter((a) => a.provider === 'custom')
+
+    await nameCustomAgent('u1', 'mac-1', 'Mine')
+    await recordDeviceAgents('u1', 'mac-1', withCustom)
+    expect(await custom()).toEqual([{ provider: 'custom', label: 'Mine', signedIn: true }])
+    await nameCustomAgent('u1', 'mac-1', 'Other')
+    expect(await custom()).toEqual([{ provider: 'custom', label: 'Other', signedIn: true }])
   })
 
   test('an agent or device that is not registered is not renamed', async () => {

@@ -1,5 +1,6 @@
 package ai.nuphos.android.model
 
+import androidx.compose.runtime.mutableStateMapOf
 import ai.nuphos.android.data.JsonValue
 
 /** Attribution is read only from the transcript's metadata, never its text parts. */
@@ -100,7 +101,35 @@ data class ChannelPostPreview(
     }
 }
 
-/** The post a channel opens at, by channel: set just before a wake-up's line opens it. */
+/** The message a chat, Bot or Task opens at, by conversation: set just before a wake-up's line or an Inbox mention opens it. */
 object ChannelPostJump {
-    val pending = mutableMapOf<String, String>()
+    val pending = mutableStateMapOf<String, String>()
+
+    /** Chats at the message they were opened at, whose newest post has not been on screen since; true once the way there is over. */
+    private val behind = mutableStateMapOf<String, Boolean>()
+
+    /** What is below the message a chat was opened at has not been on screen, so the chat stays unread. */
+    fun isBehind(chat: String) = chat in pending || chat in behind
+
+    /** The chat goes to its message now. The end it opened at does not count: [arrive] says when it does. */
+    fun depart(chat: String) {
+        pending.remove(chat)
+        behind[chat] = false
+    }
+
+    fun arrive(chat: String) { if (chat in behind) behind[chat] = true }
+
+    /** The chat's newest post is on screen. */
+    fun reachEnd(chat: String) { if (behind[chat] == true) behind.remove(chat) }
+
+    fun hasArrived(chat: String) = behind[chat] == true
+
+    /** The chat is on its way to its message. */
+    fun isOnTheWay(chat: String) = behind[chat] == false
+
+    /** The chat was left: opened again without a message to go to, it opens as usual. */
+    fun leave(chat: String) {
+        pending.remove(chat)
+        behind.remove(chat)
+    }
 }

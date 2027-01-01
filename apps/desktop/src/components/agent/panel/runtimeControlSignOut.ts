@@ -94,6 +94,9 @@ export function runtimeGoneText(control: Pick<RuntimeControl, 'value'>): string 
 
 /** Why the next message cannot go, or null when it can: no agent, or one that cannot take it. */
 export function runtimeControlSendBlock(control: RuntimeControl | undefined): string | null {
+  // A refused sign-in may work again (renewed outside Nuphos), and only a turn can tell.
+  const refused = control?.options?.find((i) => i.id === control.value?.id)?.local?.signInRefused
+
   if (control?.onSelect && (!control.value || control.value.status === 'disabled'))
     return t('Choose a runtime to send')
   // Its agent was removed: a message would only come back as runtime_not_found.
@@ -102,7 +105,7 @@ export function runtimeControlSendBlock(control: RuntimeControl | undefined): st
   const reachability = selectedAgentReachability(control)
 
   if (reachability === 'offline') return t('Its computer is offline')
-  if (reachability === 'signIn') return t('The runtime needs to sign in')
+  if (reachability === 'signIn' && !refused) return t('The runtime needs to sign in')
 
   return null
 }

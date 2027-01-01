@@ -238,7 +238,11 @@ test("OpenCode Go's rolling window is its session line", async () => {
   }
 })
 
-const gemini = windows(
+const antigravity = (...used: Parameters<typeof windows>): RuntimeQuota => ({
+  ...windows(...used),
+  provider: 'antigravity',
+})
+const gemini = antigravity(
   ['gemini-5h', 'Gemini · 5-hour', 13.3],
   ['gemini-weekly', 'Gemini · Weekly', 14.7],
   ['3p-5h', 'Claude & GPT · 5-hour', 100],
@@ -253,6 +257,29 @@ test('a runtime that meters per model reads its tightest 5h and Week windows, na
     assert.doesNotMatch(container.textContent ?? '', /Gemini/u)
   } finally {
     await unmount()
+  }
+})
+
+test('with its model known, a runtime reads the usage that model draws on', async () => {
+  const text = async (node: ReturnType<typeof createElement>) => {
+    const { container, unmount } = await render(node)
+
+    try {
+      return container.textContent ?? ''
+    } finally {
+      await unmount()
+    }
+  }
+
+  for (const chip of [
+    (model: string) => createElement(RuntimeUsageBar, { quota: gemini, model, chip: true }),
+    (model: string) => createElement(RuntimeUsageRows, { quota: gemini, model }),
+  ]) {
+    const onGemini = await text(chip('gemini-3-pro'))
+
+    assert.match(onGemini, /5h Gemini.*86%.*Week Gemini.*85%/u)
+    assert.doesNotMatch(onGemini, /Claude/u)
+    assert.match(await text(chip('claude-opus')), /5h Claude & GPT.*0%.*Week Claude & GPT.*70%/u)
   }
 })
 
@@ -344,18 +371,15 @@ test('a used-up picker row with no known reset still says it has nothing left', 
   assert.doesNotMatch(line.classes, /\btext-error\b/u)
 })
 
-test('a picker row that meters per model names its tightest window without the model', async () => {
-  const session = windows(
-    ['gemini-weekly', 'Gemini · Weekly', 20],
-    ['3p-5h', 'Claude & GPT · 5-hour', 60],
-  )
-  const week = windows(
-    ['gemini-weekly', 'Gemini · Weekly', 70],
-    ['3p-5h', 'Claude & GPT · 5-hour', 60],
+test('a picker row that meters per model names the family with the most left', async () => {
+  // Gemini's tightest window, not Claude and GPT's used-up one.
+  assert.equal((await usageLine(gemini)).text, 'Week Gemini85%')
+  const spent = antigravity(
+    ['gemini-weekly', 'Gemini · Weekly', 100],
+    ['3p-5h', 'Claude & GPT · 5-hour', 100],
   )
 
-  assert.equal((await usageLine(session)).text, '5h40%')
-  assert.equal((await usageLine(week)).text, 'Week30%')
+  assert.equal((await usageLine(spent)).text, '2h 1m')
 })
 
 test('a picker row with no usage says so only when asked to', async () => {

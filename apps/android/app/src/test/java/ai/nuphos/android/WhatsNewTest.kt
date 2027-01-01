@@ -2,9 +2,14 @@ package ai.nuphos.android
 
 import ai.nuphos.android.data.ChangelogFeed
 import ai.nuphos.android.session.WhatsNew
+import android.content.SharedPreferences
 import java.io.File
+import java.io.IOException
+import java.lang.reflect.Proxy
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +51,13 @@ class WhatsNewTest {
         )) assertNull(address, ChangelogFeed.articleUrl(address, null))
     }
 
+    @Test fun opensTheBrowserWithTheSitesHeader() {
+        fun browser(address: String, prefix: String?) = ChangelogFeed.articleUrl(address, prefix, embedded = false)
+        assertEquals("https://nuphos.ai/changelog/a", browser("https://nuphos.ai/changelog/a", ""))
+        assertEquals("https://nuphos.ai/ja/changelog/a", browser("https://nuphos.ai/changelog/a?embed=1", "ja"))
+        assertEquals("https://nuphos.ai/ja/changelog/a?from=app#part", browser("https://nuphos.ai/changelog/a?embed=1&from=app#part", "ja"))
+    }
+
     @Test fun picksTheWebsiteLanguageTheAppShows() {
         fun prefix(vararg tags: String) = ChangelogFeed.sitePrefix(tags.map(Locale::forLanguageTag))
         assertEquals("zh-TW", prefix("zh-TW"))
@@ -58,6 +70,80 @@ class WhatsNewTest {
         assertEquals("", prefix("fr-FR", "ja-JP"))
         assertEquals("ko", prefix("de-DE", "ko-KR"))
         assertEquals("", prefix("de-DE"))
+    }
+
+    @Test fun readsTheFeedInTheWebsiteLanguage() {
+        assertEquals("https://nuphos.ai/changelog/feed.json", ChangelogFeed.feedUrl(""))
+        assertEquals("https://nuphos.ai/zh-TW/changelog/feed.json", ChangelogFeed.feedUrl("zh-TW"))
+    }
+
+    private val saved = mutableMapOf<String, Any?>()
+    private var prefix = ""
+    private val asked = mutableListOf<String>()
+    private var broken = mapOf<String, String?>()
+
+    /** Answers with a title naming the language; [broken] languages answer their text, or fail when it is null. */
+    private fun store() = WhatsNew(preferences(saved), { prefix }, download = {
+        asked += it
+        if (it in broken) broken[it] ?: throw IOException("offline")
+        else feed(entry("b"), entry("a")).replace("Title", "Title in ${it.ifEmpty { "English" }}")
+    })
+
+    private fun WhatsNew.read(): String? { runBlocking { refresh() }; return entries?.first()?.title }
+
+    @Test fun aNewLanguageReadsTheFeedAgainAndKeepsWhatWasSeen() {
+        val store = store()
+        assertEquals("Title in English", store.read())
+        store.markSeen()
+        prefix = "zh-TW"
+        assertEquals("a recent copy in another language is not kept", "Title in zh-TW", store.read())
+        assertFalse(store.unread)
+        store.read()
+        assertEquals("a recent copy in the same language is", listOf("", "zh-TW"), asked)
+
+        val relaunched = store()
+        assertEquals("Title in zh-TW", relaunched.entries!!.first().title)
+        assertEquals("zh-TW", relaunched.entriesPrefix)
+        relaunched.read()
+        assertEquals(2, asked.size)
+        prefix = ""
+        assertEquals("Title in English", relaunched.read())
+        assertFalse(relaunched.unread)
+    }
+
+    @Test fun aCopySavedBeforeLanguagesWereKeptIsEnglish() {
+        saved += mapOf("feed" to feed(entry("b")), "fetchedAt" to System.currentTimeMillis(), "seenSlug" to "b")
+        val store = store()
+        store.read()
+        assertEquals(emptyList<String>(), asked)
+        prefix = "ja"
+        assertEquals("Title in ja", store.read())
+        assertFalse(store.unread)
+    }
+
+    @Test fun aLanguageThatCannotBeReadShowsEnglishAndIsAskedForAgain() {
+        prefix = "ja"
+        for (answer in listOf(null, "<html>", feed(entry("a"), version = "2"))) {
+            asked.clear()
+            broken = mapOf("ja" to answer)
+            val store = store()
+            assertEquals("Title in English", store.read())
+            assertFalse(store.failed)
+            assertEquals("", store.entriesPrefix)
+            broken = emptyMap()
+            assertEquals("Title in ja", store.read())
+            assertEquals(listOf("ja", "", "ja"), asked)
+            saved.clear()
+        }
+    }
+
+    @Test fun keepsTheSavedCopyWhenEnglishFailsToo() {
+        val store = store()
+        store.read()
+        prefix = "ja"
+        broken = mapOf("ja" to null, "" to null)
+        assertEquals("Title in English", store.read())
+        assertTrue(store.failed)
     }
 
     @Test fun marksArticlesPublishedAfterTheLastOneSeen() {
@@ -83,4 +169,25 @@ class WhatsNewTest {
             for ((key, text) in translated) assertTrue("${dir.name} leaves $key in English", text.isNotBlank() && text != base[key])
         }
     }
+
+    /** Preferences over [values], with the calls [WhatsNew] makes. */
+    private fun preferences(values: MutableMap<String, Any?>): SharedPreferences {
+        lateinit var editor: SharedPreferences.Editor
+        editor = fake { name, args ->
+            if (name.startsWith("put")) values[args[0] as String] = args[1] else check(name == "apply") { name }
+            editor.takeIf { name != "apply" }
+        }
+        return fake { name, args ->
+            when (name) {
+                "getString", "getLong" -> values[args[0]] ?: args[1]
+                "edit" -> editor
+                else -> error(name)
+            }
+        }
+    }
+
+    private inline fun <reified T> fake(crossinline call: (String, Array<Any?>) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+            call(method.name, args ?: emptyArray())
+        } as T
 }

@@ -74,6 +74,8 @@ export type LocalRuntimeSummary = {
   signedIn: boolean | null
   /** Someone lost access since it was signed in; only a sign-in through Nuphos renews it. */
   signInEnded?: true
+  /** The provider refused its last turn's sign-in: read as signed out, though a message can try it. */
+  signInRefused?: true
   /** Why the runtime CLI failed its existing startup probe. */
   probeError?: string
   /** Who signed it in through Nuphos, and when, while it is signed in. */

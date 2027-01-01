@@ -370,7 +370,7 @@ class HomeChromeParityFixtureDeviceTest {
         val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
         val saved = field.get(app)
         var downloads = 0
-        val store = WhatsNew(preferences, download = { downloads++; feed })
+        val store = WhatsNew(preferences, { "" }, download = { downloads++; feed })
         field.set(app, lazyOf(store))
         try {
             compose.runOnIdle { state(auth, "serverOrigin").value = "https://nuphos.example.com" }
@@ -414,7 +414,7 @@ class HomeChromeParityFixtureDeviceTest {
         val preferences = app.getSharedPreferences("home-chrome-whats-new", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
         val field = NuphosApplication::class.java.getDeclaredField("whatsNew\$delegate").also { it.isAccessible = true }
         val saved = field.get(app)
-        field.set(app, lazyOf(WhatsNew(preferences, download = { feed })))
+        field.set(app, lazyOf(WhatsNew(preferences, { "" }, download = { feed })))
         try {
             // At 1 pixel per dp the 2dp gap is lost in whole-pixel layout, so a coarser screen draws at 2.
             val density = maxOf(2f, compose.density.density)

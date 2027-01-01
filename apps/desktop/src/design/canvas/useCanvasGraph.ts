@@ -16,6 +16,7 @@ type Args = {
   patchPage: (fn: (p: DesignPage) => DesignPage) => void
   history: ReturnType<typeof useDesignHistory>
   busyRef: RefObject<boolean>
+  canEdit: boolean
 }
 
 /**
@@ -23,9 +24,9 @@ type Args = {
  * the source of truth: nodes are rebuilt from the page whenever it changes for
  * a non-drag reason, and a drag commits its positions back when it stops.
  */
-export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
+export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: Args) {
   // The history object is rebuilt every render; its functions are stable.
-  const { record, begin, commit } = history
+  const { record } = history
   const [rfNodes, setRfNodes] = useState<Node[]>([])
   const [rfEdges, setRfEdges] = useState<Edge[]>([])
   const [dragging, setDragging] = useState(false)
@@ -66,8 +67,8 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
     [page, selectedIds],
   )
   const buildEdges = useCallback(
-    () => (page ? buildFlowEdges(page, onLabelChange) : []),
-    [page, onLabelChange],
+    () => (page ? buildFlowEdges(page, canEdit ? onLabelChange : undefined) : []),
+    [page, canEdit, onLabelChange],
   )
   const [nodeSource, setNodeSource] = useState<(() => Node[]) | null>(null)
   const [edgeSource, setEdgeSource] = useState<(() => Edge[]) | null>(null)
@@ -171,7 +172,6 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
     (_e: unknown, node: Node) => {
       busyRef.current = true
       setDragging(true)
-      begin()
       const section = page?.objects.find((o) => o.id === node.id)
 
       sectionDrag.current = null
@@ -187,7 +187,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
       }
       sectionDrag.current = { origin: { ...node.position }, members }
     },
-    [begin, page, selectedIds, busyRef],
+    [page, selectedIds, busyRef],
   )
 
   const onNodeDrag = useCallback((_e: unknown, node: Node) => {
@@ -212,6 +212,8 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
     sectionDrag.current = null
     const posById = new Map(rfNodesRef.current.map((n) => [n.id, n.position]))
 
+    // The design is untouched until now, so this records where the drag started.
+    record()
     patchPage((p) => ({
       ...p,
       objects: p.objects.map((o) => {
@@ -230,8 +232,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef }: Args) {
         return { ...o, x: pos.x, y: pos.y }
       }),
     }))
-    commit()
-  }, [commit, patchPage, busyRef])
+  }, [record, patchPage, busyRef])
 
   return {
     rfNodes,

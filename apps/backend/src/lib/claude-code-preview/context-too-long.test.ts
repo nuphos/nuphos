@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test'
 
 import { CodexTurnFailedError } from './codex-turn-failure'
-import { COMPACTION_THRASH_MESSAGE, CONTEXT_TOO_LONG_MESSAGE } from './plain-failure'
+import {
+  COMPACTION_THRASH_MESSAGE,
+  CONTEXT_TOO_LONG_MESSAGE,
+  HISTORY_STARTED_OVER_MESSAGE,
+} from './plain-failure'
 import { OpenAbRpcError } from './openab-acp-errors'
 import { classifyPreviewInterruption } from './preview-transcript'
 
@@ -31,6 +35,12 @@ const overflows = {
     '**Internal Error** (code: -32603)\nInternal error: The total text input size exceeds 8 MB\n> {"errorName":"APIError","service":"session"}',
     -32603,
   ),
+  codex: new CodexTurnFailedError(
+    "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
+  ),
+}
+
+const beyondCompaction = {
   // The agent's CLI, when even compacting its history would not fit (#6296).
   compaction: new OpenAbRpcError(
     '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
@@ -41,10 +51,14 @@ const overflows = {
     '**Internal Error** (code: -32603)\nInternal error: Session too large to compact - context exceeds model limit even after stripping media',
     -32603,
   ),
-  codex: new CodexTurnFailedError(
-    "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
-  ),
 }
+
+test('a history too large to compact says the next message starts from the recent part', () => {
+  for (const error of Object.values(beyondCompaction)) {
+    expect(formatAgentStreamError(error)).toBe(HISTORY_STARTED_OVER_MESSAGE)
+    expect(classifyPreviewInterruption(error, false).message).toBe(HISTORY_STARTED_OVER_MESSAGE)
+  }
+})
 
 test('a conversation too long for the model is one plain sentence, live and stored alike', () => {
   for (const [agent, error] of Object.entries(overflows)) {

@@ -83,13 +83,14 @@ internal fun WhatsNewPage(whatsNew: WhatsNew, onBack: () -> Unit, onOpen: (Chang
             entries == null -> Loading()
             entries.isEmpty() -> PageEmptyState(R.drawable.composer_lucide_sparkles, stringResource(R.string.whats_new_empty_title),
                 stringResource(R.string.whats_new_empty_message), tag = "whats-new-empty")
-            else -> ArticleList(entries, WhatsNew.newCount(entries, seenBefore), stale = whatsNew.failed, onOpen)
+            else -> ArticleList(entries, language = whatsNew.entriesPrefix.ifEmpty { "en" }, WhatsNew.newCount(entries, seenBefore),
+                stale = whatsNew.failed, onOpen)
         }
     }
 }
 
 @Composable
-private fun ArticleList(entries: List<ChangelogEntry>, newCount: Int, stale: Boolean, onOpen: (ChangelogEntry) -> Unit) {
+private fun ArticleList(entries: List<ChangelogEntry>, language: String, newCount: Int, stale: Boolean, onOpen: (ChangelogEntry) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val dates = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val newLabel = stringResource(R.string.whats_new_item_new)
@@ -99,7 +100,7 @@ private fun ArticleList(entries: List<ChangelogEntry>, newCount: Int, stale: Boo
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         itemsIndexed(entries) { index, entry ->
-            ArticleRow(english(entry.title), english(entry.summary), dates.format(entry.date),
+            ArticleRow(spoken(entry.title, language), spoken(entry.summary, language), dates.format(entry.date),
                 unreadLabel = newLabel.takeIf { index < newCount }, first = index == 0, last = index == entries.lastIndex,
                 onClick = { onOpen(entry) }, Modifier.widthIn(max = 600.dp).testTag("whats-new-row"))
         }
@@ -107,9 +108,9 @@ private fun ArticleList(entries: List<ChangelogEntry>, newCount: Int, stale: Boo
     }
 }
 
-/** Articles are written in English, so a screen reader set to another language reads them as English. */
-private fun english(text: String) = buildAnnotatedString {
-    withStyle(SpanStyle(localeList = LocaleList("en"))) { append(text) }
+/** Marked with the language of the feed, so a screen reader set to another one still reads it right. */
+private fun spoken(text: String, language: String) = buildAnnotatedString {
+    withStyle(SpanStyle(localeList = LocaleList(language))) { append(text) }
 }
 
 @Composable
@@ -137,10 +138,11 @@ private enum class PageState { Loading, Shown, Failed }
 internal fun ChangelogArticlePage(address: String, onBack: () -> Unit) {
     val uri = LocalUriHandler.current
     val locales = LocalConfiguration.current.locales
-    val url = remember(address, locales) {
-        ChangelogFeed.articleUrl(address, ChangelogFeed.sitePrefix(List(locales.size()) { locales[it] }))
-    } ?: return
-    val openInBrowser: () -> Unit = { runCatching { uri.openUri(address) } }
+    val prefix = remember(locales) { ChangelogFeed.sitePrefix(locales) }
+    val url = remember(address, prefix) { ChangelogFeed.articleUrl(address, prefix) } ?: return
+    val openInBrowser: () -> Unit = {
+        runCatching { uri.openUri(ChangelogFeed.articleUrl(address, prefix, embedded = false) ?: address) }
+    }
     var attempt by remember { mutableIntStateOf(0) }
     var state by remember(attempt) { mutableStateOf(PageState.Loading) }
     LaunchedEffect(attempt) {

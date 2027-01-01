@@ -13,14 +13,7 @@ import {
 import { isPersonalMcpProvider } from '@/models'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
-import {
-  ANTIGRAVITY_DECLARATION_BUDGET,
-  ANTIGRAVITY_NUPHOS_RESERVE,
-  customDeclarationFits,
-  declarationBytes,
-} from './declaration-budget'
 import { forwardMcpHttpRequest, passthroughMcpRequestHeaders } from './proxy'
-import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
 import { mcpServerUrlReason } from './team-servers'
 
 import type { McpProxyFetch } from './proxy'
@@ -154,13 +147,11 @@ export type SelectedPersonalMcpArgs = {
   humanTurn?: boolean
   /** Sub-agent Tasks carry a delegated actor claim and never attach personal brokerage MCP servers. */
   isSubAgent?: boolean
-  agentRuntime?: string
   proxy: CustomMcpProxyTarget
   isEnabled?: () => boolean
   resolveToken?: typeof personalRobinhoodToken
   mcpUrl?: string
   checkEgress?: (url: string) => Promise<void>
-  listDeclaration?: typeof listRemoteMcpDeclaration
 }
 
 /**
@@ -229,38 +220,6 @@ export async function selectedPersonalMcpServers(
       err instanceof OutboundBlockedError ? err.message : 'it is not allowed by the outbound policy'
 
     return { servers: [], notices: [`robinhood was not added: ${reason}`] }
-  }
-
-  const runtime = args.agentRuntime ?? source.agentRuntime
-
-  if (runtime === 'antigravity') {
-    const listDecl = args.listDeclaration ?? listRemoteMcpDeclaration
-
-    try {
-      const declared = await listDecl(
-        targetUrl,
-        [{ name: 'Authorization', value: `Bearer ${auth.token}` }],
-        undefined,
-        ANTIGRAVITY_DECLARATION_BUDGET - ANTIGRAVITY_NUPHOS_RESERVE,
-      )
-      const bytes = declarationBytes(declared.tools, declared.instructions)
-
-      if (!customDeclarationFits(ANTIGRAVITY_NUPHOS_RESERVE, bytes)) {
-        return {
-          servers: [],
-          notices: [
-            `robinhood was not added: its tool declaration is ${String(bytes)} bytes, which exceeds Antigravity's ${String(ANTIGRAVITY_DECLARATION_BUDGET)}-byte MCP budget.`,
-          ],
-        }
-      }
-    } catch (err) {
-      return {
-        servers: [],
-        notices: [
-          `robinhood was not added: its tool list could not be read: ${mcpListFailure(err)}.`,
-        ],
-      }
-    }
   }
 
   const base = args.proxy.baseUrl.endsWith('/')

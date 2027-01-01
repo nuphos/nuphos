@@ -2,8 +2,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
 
 import { api } from '../api'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { reportFrontendError } from '../lib/frontendErrorReporter'
+import { siteUrl } from '../lib/siteUrl'
 
 import { Modal } from './Modal'
 
@@ -12,11 +13,12 @@ import type { ChangelogEntry } from '../types/team'
 const LOAD_TIMEOUT_MS = 12_000
 
 function formatDate(iso: string): string {
-  const ms = Date.parse(iso)
+  // A date alone parses as midnight UTC, which is the day before in the Americas.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso)
 
-  return Number.isNaN(ms)
+  return Number.isNaN(date.getTime())
     ? iso
-    : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    : date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
 }
 
 /**
@@ -28,13 +30,14 @@ function formatDate(iso: string): string {
 export function WhatsNewReader({ entry, onClose }: { entry: ChangelogEntry; onClose: () => void }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const fellBackRef = useRef(false)
+  const url = siteUrl(entry.url, locale)
 
   const openInBrowser = useCallback(() => {
     if (fellBackRef.current) return
     fellBackRef.current = true
-    void api.appOpenExternal(entry.url)
+    void api.appOpenExternal(url)
     onClose()
-  }, [entry.url, onClose])
+  }, [url, onClose])
   const fallbackToBrowser = useCallback(
     (reason: string) => {
       if (fellBackRef.current) return
@@ -48,7 +51,7 @@ export function WhatsNewReader({ entry, onClose }: { entry: ChangelogEntry; onCl
     [openInBrowser],
   )
 
-  // The webview-creating effect below only depends on [entry.url] so a
+  // The webview-creating effect below only depends on [url] so a
   // reader stays mounted (no reload, no timer restart) across re-renders
   // that don't change which entry is open. It reads the latest
   // fallbackToBrowser through this ref rather than closing over it directly.
@@ -64,7 +67,7 @@ export function WhatsNewReader({ entry, onClose }: { entry: ChangelogEntry; onCl
     if (!host) return
 
     const view = document.createElement('webview')
-    const embedUrl = new URL(entry.url)
+    const embedUrl = new URL(url)
 
     embedUrl.searchParams.set('embed', '1')
     view.setAttribute('src', embedUrl.toString())
@@ -102,7 +105,7 @@ export function WhatsNewReader({ entry, onClose }: { entry: ChangelogEntry; onCl
       view.removeEventListener('did-fail-load', onFail)
       view.remove()
     }
-  }, [entry.url])
+  }, [url])
 
   return (
     <Modal

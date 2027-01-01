@@ -108,14 +108,19 @@ struct MfaCodeEntry: View {
 /// The step-up prompt: shown over everything while a request waits for a code.
 struct StepUpSheet: View {
     @Bindable var prompt: StepUpPrompt
+    let email: String
     @Environment(\.dismiss) private var dismiss
     @State private var recovery = false
+    @State private var sending = false
+    @State private var unsent: String?
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 Group {
-                    if recovery {
+                    if prompt.signIn {
+                        Text("This needs a recent sign-in. Enter the 6-digit code sent to \(email).")
+                    } else if recovery {
                         Text("Enter one of the recovery codes you saved when you turned on two-factor authentication.")
                     } else {
                         Text("Enter a code from your authenticator app to continue.")
@@ -123,8 +128,17 @@ struct StepUpSheet: View {
                 }
                 .foregroundStyle(Theme.body)
                 .accessibilityIdentifier("mfa.subtitle")
-                MfaCodeEntry(submitLabel: "Continue", submit: { try await prompt.submit(code: $0) },
-                             passkey: { try await prompt.submitPasskey() }, recovery: $recovery)
+                if prompt.signIn {
+                    if let unsent { Text(unsent).font(.footnote).foregroundStyle(.red) }
+                    MfaCodeEntry(submitLabel: "Continue", submit: { try await prompt.submitSignIn(email: email, code: $0) },
+                                 allowsRecovery: false)
+                    Button("Resend code") { Task { await sendCode() } }
+                        .font(.subheadline).buttonStyle(.plain).foregroundStyle(Theme.body).frame(minHeight: 44)
+                        .disabled(sending)
+                } else {
+                    MfaCodeEntry(submitLabel: "Continue", submit: { try await prompt.submit(code: $0) },
+                                 passkey: { try await prompt.submitPasskey() }, recovery: $recovery)
+                }
                 Spacer()
             }
             .padding(24)
@@ -138,5 +152,17 @@ struct StepUpSheet: View {
         // Cancel answers the waiting request; a swipe would leave it hanging.
         .interactiveDismissDisabled()
         .onChange(of: prompt.token) { _, token in if token == nil { dismiss() } }
+        .task { if prompt.signIn { await sendCode() } }
+    }
+
+    private func sendCode() async {
+        sending = true
+        unsent = nil
+        defer { sending = false }
+        do {
+            let _: AccountAPI.OK = try await AccountAPI.request("email/request-code", method: "POST", body: ["email": email])
+        } catch {
+            unsent = error.localizedDescription
+        }
     }
 }

@@ -7,10 +7,7 @@ import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
-import { QUICK_TIMEOUT_MS } from './box-instabox-client'
 import { agentDevices } from './store'
-
-import type { Sandbox } from '@insforge/instabox-sdk'
 
 /** What the key may spend, in US dollars, ever: OpenRouter refuses requests past it. */
 export const GIFT_USD = 1
@@ -111,17 +108,15 @@ export async function readOpenRouterKey(hash: string): Promise<OpenRouterKeyUsag
 }
 
 /**
- * Gives the Box `deviceId` its key: recorded on the Box first, so deleting the Box revokes it,
- * then written to its OpenCode on the machine `connect` reaches. Returns the key's hash, or
- * undefined when there is none. A key OpenRouter refuses, or a config that cannot be written,
- * leaves a Box that still works; a Box deleted meanwhile throws, after revoking the key.
+ * Makes the Box `deviceId` its key, recorded on the Box so deleting the Box revokes it.
+ * Undefined when there is none: a key OpenRouter refuses leaves a Box that still works.
+ * A Box deleted meanwhile throws, after revoking the key.
  */
 export async function giveBoxOpenRouterKey(
   userId: string,
   deviceId: string,
   teamId: string,
-  connect: () => Promise<Sandbox>,
-): Promise<string | undefined> {
+): Promise<{ key: string; hash: string } | undefined> {
   const gift = await giftOpenRouterKey(teamId).catch((error: unknown) => {
     logError('agent.box.openrouter_gift_failed', error, { user_id: userId, team_id: teamId })
 
@@ -138,21 +133,8 @@ export async function giveBoxOpenRouterKey(
     await revokeOpenRouterKey(gift.hash)
     throw new AppError(409, 'box_gone', 'The computer was deleted while it was being created')
   }
-  await connect()
-    .then((sandbox) =>
-      sandbox.commands.run(OPENCODE_CONFIG_COMMAND, {
-        envs: { NUPHOS_USER_ID: userId, OPENCODE_CONFIG: openCodeConfig(gift.key) },
-        timeoutMs: QUICK_TIMEOUT_MS,
-      }),
-    )
-    .catch((error: unknown) => {
-      logError('agent.box.openrouter_config_failed', error, {
-        user_id: userId,
-        device_id: deviceId,
-      })
-    })
 
-  return gift.hash
+  return gift
 }
 
 /** OpenCode's config on the gifted key. */
@@ -164,11 +146,23 @@ export function openCodeConfig(key: string): string {
   })
 }
 
+/** What OPENCODE_CONFIG_COMMAND reads: the key comes in the environment, never on the command line. */
+export function openCodeEnvs(userId: string, key: string): Record<string, string> {
+  return { NUPHOS_USER_ID: userId, OPENCODE_CONFIG: openCodeConfig(key) }
+}
+
+/**
+ * `install` with the config written first, in a subshell that keeps its umask to itself; the
+ * variable is then unset, so installers do not inherit it.
+ */
+export function withOpenCodeConfig(install: string): string {
+  return ['set -e', '(', OPENCODE_CONFIG_COMMAND, ')', 'unset OPENCODE_CONFIG', install].join('\n')
+}
+
 /**
  * Writes OPENCODE_CONFIG as OpenCode's config in the OpenCode home the Box's runtime gives
  * NUPHOS_USER_ID (`nuphos agent`'s data dir, then users/<id>/opencode-home), which every
- * conversation's home shares. It replaces the whole file: on a Box just installed there is
- * none yet. The key comes in the environment, never on the command line.
+ * conversation's home shares. It replaces the whole file: on a new Box there is none yet.
  */
 export const OPENCODE_CONFIG_COMMAND = [
   'set -e',

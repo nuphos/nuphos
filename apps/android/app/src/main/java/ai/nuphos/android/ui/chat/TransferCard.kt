@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import ai.nuphos.android.data.TransferDownloadFile
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.data.TransferDownloads
+import ai.nuphos.android.data.isTransferGone
 import ai.nuphos.android.model.TransferUpload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ internal fun TransferCard(
     allowed: () -> Boolean,
     downloads: TransferDownloads = remember { TransferDownloads() },
     compact: Boolean = false,
+    onLink: ((String) -> Unit)? = null,
 ) {
     if (!canAccess) {
         Text(stringResource(R.string.composer_attachments_unavailable), style = MaterialTheme.typography.bodySmall)
@@ -51,6 +53,7 @@ internal fun TransferCard(
     var files by remember(attachment.groupId) { mutableStateOf<List<TransferDownloadFile>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var unavailable by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -82,13 +85,13 @@ internal fun TransferCard(
     LaunchedEffect(attachment.groupId, retry) {
         loading = true
         unavailable = false
+        gone = false
         try {
             val group = latestLoad()
             check(latestAllowed())
             files = group.readyFiles(attachment.groupId)
-            unavailable = files.isEmpty()
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { files = emptyList(); unavailable = true }
+        catch (error: Exception) { files = emptyList(); unavailable = true; gone = error.isTransferGone }
         finally { loading = false }
     }
     suspend fun fresh(fileId: String): TransferDownloadFile {
@@ -117,6 +120,8 @@ internal fun TransferCard(
             catch (_: Exception) { null }
         }
     }
+    // Read, with no files in it: nothing to draw, as on iOS.
+    if (!loading && !unavailable && files.isEmpty()) return
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(if (compact) 4.dp else 12.dp).widthIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!compact) Text(stringResource(R.string.composer_attachments), style = MaterialTheme.typography.labelMedium)
@@ -131,10 +136,10 @@ internal fun TransferCard(
                     remote.safeName
                 })
             files.forEach { file ->
-                if (!compact) Text(file.fileName, style = MaterialTheme.typography.bodySmall)
+                if (!compact && !file.isMarkdown) Text(file.fileName, style = MaterialTheme.typography.bodySmall)
                 val saveLabel = stringResource(R.string.composer_save_file, file.fileName)
-                NuphosTextButton(modifier = Modifier.semantics { contentDescription = saveLabel },
-                    enabled = busy == null && pendingSave == null, onClick = {
+                val idle = busy == null && pendingSave == null
+                val download: () -> Unit = {
                     busy = file.id
                     failed = false
                     scope.launch {
@@ -152,14 +157,22 @@ internal fun TransferCard(
                         catch (_: Exception) { failed = true }
                         finally { local?.delete(); busy = null }
                     }
-                }) {
+                }
+                var reading by remember(attachment.groupId, file.id) { mutableStateOf(false) }
+                if (reading && latestAllowed()) {
+                    MarkdownAttachment(file, downloads, { fresh(file.id) }, { latestAllowed() }, onLink,
+                        close = { reading = false }, save = { reading = false; if (idle) download() })
+                }
+                NuphosTextButton(modifier = Modifier.semantics {
+                    if (!file.isMarkdown) contentDescription = saveLabel
+                }, enabled = idle, onClick = { if (file.isMarkdown) reading = true else download() }) {
                     if (compact) Icon(Icons.Outlined.InsertDriveFile, null, modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                    Text(if (busy == file.id) stringResource(R.string.composer_downloading) else if (compact) file.fileName else saveLabel)
+                    Text(if (busy == file.id) stringResource(R.string.composer_downloading) else if (compact || file.isMarkdown) file.fileName else saveLabel)
                 }
             }
-            if (unavailable) Text(stringResource(R.string.composer_attachments_expired), style = MaterialTheme.typography.bodySmall)
+            if (unavailable) Text(stringResource(if (gone) R.string.composer_attachments_expired else R.string.entity_unavailable), style = MaterialTheme.typography.bodySmall)
             if (failed) Text(stringResource(R.string.composer_save_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (unavailable || failed) NuphosTextButton(enabled = !loading && busy == null, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.composer_retry_attachments)) }
+            if ((unavailable && !gone) || failed) NuphosTextButton(enabled = !loading && busy == null, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.composer_retry_attachments)) }
         }
     }
 }

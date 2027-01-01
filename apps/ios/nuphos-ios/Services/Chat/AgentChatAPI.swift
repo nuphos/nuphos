@@ -612,7 +612,7 @@ enum AgentChatAPI {
     static let encoder = ChatMessage.wireEncoder
 
     /// The language the app shows, which the backend writes an offline Bot's sentence in (#7214).
-    static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
+    nonisolated static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
 
     static var clientVersion: String {
         "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")"
@@ -623,8 +623,10 @@ enum AgentChatAPI {
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
         timeout: TimeInterval = 30, zipBody: Data? = nil, imageBody: Data? = nil
     ) async throws -> Data {
-        try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
+        try await StepUp.signingInAgain(token: token) { token in
+            try await StepUp.retrying(token: token) {
+                try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
+            }
         }
     }
 
@@ -666,10 +668,10 @@ enum AgentChatAPI {
         }
         let (data, response) = try await TeamTextTransport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
+        if http.statusCode == 403, let failure = NuphosAPI.reauthFailure(data) { throw failure }
         switch http.statusCode {
         case 200..<300: return data
         case 401: throw NuphosAPI.Failure.unauthorized
-        case 403 where NuphosAPI.needsStepUp(data): throw NuphosAPI.Failure.reauthRequired
         default: throw conflict(status: http.statusCode, body: String(data: data, encoding: .utf8))
         }
     }

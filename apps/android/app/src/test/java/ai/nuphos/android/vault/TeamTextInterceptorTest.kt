@@ -84,6 +84,20 @@ class TeamTextInterceptorTest {
         assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
     }
 
+    @Test fun `what was picked leaves as one sealed text, and the server's own options stay`() {
+        for ((said, meant) in listOf(
+            """{"choices":["us","eu"]}""" to """{"text":"us, eu"}""",
+            """{"choices":["us"],"text":"later"}""" to """{"text":"later"}""",
+            """{"questions":[{"choices":["us"]},{"choices":["Skip"]}]}""" to """{"questions":[{"text":"us"},{"choices":["Skip"]}]}""",
+            """{"choices":["I'm done"]}""" to """{"choices":["I'm done"]}""",
+        )) {
+            call("POST", "conversations/s-1/decisions/d-1/answer", said)
+            val wire = sent.last().second
+            assertFalse(said, "\"us" in wire || "later" in wire)
+            assertEquals(said, Http.json.parseToJsonElement(meant), open(wire))
+        }
+    }
+
     @Test fun `a title is sealed as a name, and one made from the history is cut`() {
         for ((method, path, kept) in listOf(Triple("PATCH", "conversations/s-1/title", 300), Triple("PUT", "conversations/s-1/transcript", 120))) {
             call(method, path, """{"title":"${"é".repeat(300)}"}""")

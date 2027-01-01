@@ -1,16 +1,20 @@
 import { getAgentDevice } from '@/lib/agent/devices/store'
+import { usageTriesSpent } from '@/lib/agent/pending-message-types'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
 import { NEVER_RESETS, providerNotice } from './acp-refusal-notice'
 import { withoutFailureNotice } from './codex-turn-failure'
+import { PROVIDER_RATE_LIMIT } from './failure-words'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
 import { runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
+import { codexAccountLookupFailed } from './plain-failure'
 
 import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
 import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 /**
  * The runtime will not take this message now: admission saw it busy, or another
@@ -25,13 +29,6 @@ export const isRuntimeRefusal = (error: unknown) =>
 /** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
   Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(providerNotice(error) ?? '')
-
-/**
- * The provider's own 429, in the form each adapter reports it: Claude Code's `API Error: <status>`
- * and Codex's last retry status. Anchored, because a notice that merely quotes a 429 — an MCP
- * server's upstream failure, a count — is a failure of the turn's work, not a refusal to run it.
- */
-const PROVIDER_RATE_LIMIT = /^(?:API Error: 429\b|exceeded retry limit, last status: 429\b)/u
 
 /**
  * The errors of turns that answered, thought or ran a tool before they failed. The queues above a
@@ -68,23 +65,30 @@ export const markTurnProduced = (error: unknown) => {
 export const providerRateLimited = (error: unknown) =>
   !turnProduced(error) && PROVIDER_RATE_LIMIT.test(providerNotice(error) ?? '')
 
+/**
+ * Codex could not look up the signed-in ChatGPT account before the turn made anything
+ * (openai/codex#67205): nothing ran, so the queue can send it again.
+ */
+export const accountUnchecked = (error: unknown) =>
+  !turnProduced(error) && codexAccountLookupFailed(error)
+
 /** A turn the runtime or its provider will take later: a busy runtime, or a provider rate limit. */
 export const refusedForNow = (error: unknown) =>
   isRuntimeRefusal(error) || providerRateLimited(error)
 
 /**
  * Whether the queue sends this turn again, so it is not recorded: a refusal for a
- * client that resends, an agent host away or offline or a provider rate limit that the
- * conversation queue waits for, or an agent out of usage that a queued turn waits for.
- * A direct send says so at once. `made` is what the turn made before it failed; only a provider
- * rate limit reads it, because only that one claims the turn never ran.
+ * client that resends, an agent host away or offline, a failed account lookup or a provider
+ * rate limit that the conversation queue waits for, or an agent out of usage that a queued turn waits for.
+ * A direct send says so at once. `made` is what the turn made before it failed; a provider
+ * rate limit and a failed account lookup read it, because both claim the turn never ran.
  */
 export const resentAfter = (
   error: unknown,
   turn: {
     clientResendsRefusal?: boolean
     waitsOutUsage?: boolean
-    queued?: unknown
+    queued?: PendingUserMessage
     direct?: boolean
   },
   made?: TurnOutput,
@@ -94,9 +98,13 @@ export const resentAfter = (
   return (
     ((turn.clientResendsRefusal || Boolean(turn.queued)) && isRuntimeRefusal(error)) ||
     ((turn.waitsOutUsage || (Boolean(turn.queued) && !turn.direct)) &&
-      outOfUsageUntilReset(error)) ||
+      outOfUsageUntilReset(error) &&
+      !usageTriesSpent(turn.queued)) ||
     (Boolean(turn.clientResendsRefusal) &&
-      (agentHostAway(error) || turnFailureCause(error) === 'offline' || providerRateLimited(error)))
+      (agentHostAway(error) ||
+        turnFailureCause(error) === 'offline' ||
+        accountUnchecked(error) ||
+        providerRateLimited(error)))
   )
 }
 

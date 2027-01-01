@@ -6,6 +6,8 @@ import SwiftUI
 struct RuntimesPage: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    /// The computer whose screen a link asked for; cleared once it opens.
+    private let linkedDeviceId: Binding<String?>
     /// A computer's own desktop, opened from its box.
     @State private var showSetup = false
     @State private var showWorkspaceSetup = false
@@ -21,6 +23,10 @@ struct RuntimesPage: View {
     @State private var restarts: [String: ComputerUpdate.Restart] = [:]
     /// The computer whose software sheet is open.
     @State private var software: SoftwareTarget?
+
+    init(linkedDeviceId: Binding<String?> = .constant(nil)) {
+        self.linkedDeviceId = linkedDeviceId
+    }
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
@@ -95,6 +101,15 @@ struct RuntimesPage: View {
             }
         }
         .desktop($desktop)
+        // Waits for a device list read with this page open, which names only the computers this viewer may
+        // open: a list kept from before may be out of date.
+        .onChange(of: store.agentDevicesReads) { _, _ in
+            guard let deviceId = linkedDeviceId.wrappedValue, let team = store.selectedTeam else { return }
+            // An offline computer stays on the list; its screen must not open by itself later.
+            linkedDeviceId.wrappedValue = nil
+            guard let runtimeId = store.agentDevices.first(where: { $0.deviceId == deviceId })?.desktopRuntimeId else { return }
+            desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
+        }
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
             if store.teams.isEmpty { await store.loadTeams() }
@@ -183,7 +198,7 @@ struct RuntimesPage: View {
             ForEach(orderedBoxes) { box in
                 Section {
                     SelectorBoxHeader(box: box, current: false, expanded: true, metricsUnavailable: store.agentDevicesError, showsChevron: false,
-                                      accessory: AnyView(actions(box)), compact: true,
+                                      accessory: AnyView(menu(box)), compact: true,
                                       statusAccessory: AnyView(softwareChip(box)))
                         .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 4, trailing: 12))
                     #if os(iOS) && !NUPHOS_SHARE_EXTENSION
@@ -343,6 +358,27 @@ struct RuntimesPage: View {
                 .accessibilityLabel("Computer actions")
                 .accessibilityIdentifier("actions-\(box.id)")
             }
+        }
+    }
+
+    /// The page renders with every load reading, every few seconds, and an open menu that is built again
+    /// drops the tap being made on it: this one is built again only when what it offers can change.
+    private func menu(_ box: SelectorBox) -> some View {
+        Steady(device: box.device?.withoutMetrics, agents: box.agents, waits: waitsForThisIPhone(box),
+               restarting: box.device.map { restarts[$0.deviceId] != nil } ?? false, menu: actions(box))
+            .equatable()
+    }
+
+    /// The menu comes built, so that nothing read to build it, such as the computers, renders this view.
+    private struct Steady<Menu: View>: View, Equatable {
+        let device: AgentDevice?
+        let agents: [RuntimeInstance]
+        let waits: Bool
+        let restarting: Bool
+        let menu: Menu
+        var body: some View { menu }
+        static func == (old: Self, new: Self) -> Bool {
+            old.device == new.device && old.agents == new.agents && old.waits == new.waits && old.restarting == new.restarting
         }
     }
 
