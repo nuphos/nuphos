@@ -120,8 +120,7 @@ router.handle('auth.email.verifyCode.create', async (c) => {
 
   await recordSignupSource(user, 'email', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  // nuphos.ai's server says so when it makes this call; Google sign-in below is
-  // recorded the same way. It only leaves an address out, never supplies one.
+  // Sent by nuphos.ai's server; recorded the same way as Google sign-in below.
   return c.json(await startSession(c, { user, signedInAt }, body?.viaWebsite === true))
 })
 
