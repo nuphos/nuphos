@@ -9,6 +9,9 @@ const UPSTREAM = REDIS_URL ? new URL(REDIS_URL) : null
 const DELAY_MS = 800
 // The next request containing this command word gets its reply (and what follows) 800 ms late.
 let lateCommand = ''
+// The next one runs on Redis, and the connection closes before its reply arrives.
+let lostCommand = ''
+let losing = false
 // Replies the proxy held back: a test that reached no proxy proves nothing.
 let delayed = 0
 let proxy: net.Server | undefined
@@ -29,11 +32,22 @@ beforeAll(async () => {
         delayed++
         due = Date.now() + DELAY_MS
       }
+      if (lostCommand && d.toString().toUpperCase().includes(lostCommand)) {
+        lostCommand = ''
+        losing = true
+        delayed++
+      }
       up.write(d)
     })
 
     // Replies stay in order: once one is late, everything after it waits behind it.
     up.on('data', (d) => {
+      if (losing) {
+        losing = false
+        client.destroy()
+
+        return
+      }
       written = written
         .then(() => new Promise((r) => setTimeout(r, Math.max(0, due - Date.now()))))
         .then(() => {
@@ -127,6 +141,32 @@ run('a late Redis reply', () => {
 
     expect(accepted).toBe(false)
     expect(left.map((message) => message.renderedText)).toEqual(['first'])
+  })
+
+  test('requeue: a message is put back when the reply is late, not dropped', async () => {
+    const pm = await import('./pending-messages')
+    const pq = await import('./pending-queue')
+    const msg = pm.buildPendingUserMessage({ renderedText: 'again', source: 'agent.thread' })
+
+    await pm.clearPendingUserMessages('u6', 's6')
+    lateCommand = 'EVAL'
+    await pq.requeuePendingAtHead('u6', 's6', [msg])
+    const left = await pq.listPendingUserMessages('u6', 's6')
+
+    expect(left.map((message) => message.renderedText)).toEqual(['again'])
+  })
+
+  test('requeue: a write ioredis sends again after a lost reply stores the message once', async () => {
+    const pm = await import('./pending-messages')
+    const pq = await import('./pending-queue')
+    const msg = pm.buildPendingUserMessage({ renderedText: 'once', source: 'agent.thread' })
+
+    await pm.clearPendingUserMessages('u7', 's7')
+    lostCommand = 'EVAL'
+    await pq.requeuePendingAtHead('u7', 's7', [msg])
+    const left = await pq.listPendingUserMessages('u7', 's7')
+
+    expect(left.map((message) => message.renderedText)).toEqual(['once'])
   })
 
   // 0 delays the first reply (the read, or main's one script), 2 the removal of the message.

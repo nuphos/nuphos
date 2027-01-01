@@ -129,17 +129,11 @@ export async function requeuePendingAtHead(
     return
   }
   const raws = messages.map((message) => JSON.stringify(message))
-  const conflicts = await tryRedis((c) =>
-    c.eval(
-      REQUEUE_SCRIPT,
-      2,
-      key,
-      QUEUED_SESSIONS_KEY,
-      queuedSession(userId, sessionId),
-      waitingId,
-      unlessWaiting ? '1' : '',
-      ...raws,
-    ),
+  const args = [queuedSession(userId, sessionId), waitingId, unlessWaiting ? '1' : '', ...raws]
+  // A slow reply is not a failed write.
+  const conflicts = await withRedis(
+    (c) => c.eval(REQUEUE_SCRIPT, 2, key, QUEUED_SESSIONS_KEY, ...args),
+    { untilAnswered: true },
   )
 
   if (conflicts !== null) {
@@ -152,7 +146,7 @@ export async function requeuePendingAtHead(
 
   // A waiting head never left.
   if (left.length === 0) return
-  // No reply is not "not stored": the push may still land. Redis runs the withdraw after it, so
+  // No reply is not "not stored": the push may have landed. Redis runs the withdraw after it, so
   // a message reported as lost does not run too.
   await tryRedis((c) => Promise.all(left.map((raw) => c.lrem(key, 1, raw))))
   throw notRequeued(userId, sessionId)

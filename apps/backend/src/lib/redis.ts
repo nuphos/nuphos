@@ -154,8 +154,14 @@ export function redisClientEnded(): boolean {
  *  no-op `.catch` so a late rejection from that abandoned promise doesn't
  *  surface as an unhandled rejection (which Bun treats as fatal). The server-
  *  side side-effect can still land later — callers that need stronger
- *  semantics (e.g. compare-and-delete) use Lua scripts. */
-export async function withRedis<T>(op: (client: Redis) => Promise<T>): Promise<T | null> {
+ *  semantics (e.g. compare-and-delete) use Lua scripts.
+ *
+ *  `untilAnswered` drops the timeout, for a write where giving up loses data:
+ *  ioredis still fails the command when the connection is lost. */
+export async function withRedis<T>(
+  op: (client: Redis) => Promise<T>,
+  { untilAnswered = false } = {},
+): Promise<T | null> {
   if (!redisEnabled()) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   let tracked: ReturnType<typeof trackRedisOp> | undefined
@@ -174,14 +180,13 @@ export async function withRedis<T>(op: (client: Redis) => Promise<T>): Promise<T
         if (slow) logEvent('warn', 'redis.operation.slow', { replica_id: replicaId, ...slow })
       })
       .catch(() => {})
-    const result = await Promise.race<T>([
-      opPromise,
-      new Promise<T>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error(REDIS_OP_TIMEOUT_MESSAGE))
-        }, config.redis.opTimeoutMs)
-      }),
-    ])
+    const timeout = new Promise<T>((_, reject) => {
+      if (untilAnswered) return
+      timer = setTimeout(() => {
+        reject(new Error(REDIS_OP_TIMEOUT_MESSAGE))
+      }, config.redis.opTimeoutMs)
+    })
+    const result = await Promise.race<T>([opPromise, timeout])
 
     return result
   } catch (err) {
