@@ -4,6 +4,8 @@
  * Android apps use (`POST /teams/:teamId/voice-transcriptions`).
  */
 
+import { matchLocale } from '../../../i18n/languages.ts'
+
 /** Spelling hints for Whisper, the same list the iOS and Android apps send by default. */
 export const VOICE_PROMPT = 'Nuphos, Claude Code, Codex, GitHub, Linear, Slack, Discord.'
 
@@ -88,15 +90,20 @@ export function formatElapsed(ms: number): string {
 }
 
 /**
- * Whisper writes Mandarin in Simplified characters; like the iOS and Android
- * apps, a Chinese transcript is converted to Traditional ones, unless the app
- * is set to Simplified Chinese. The converter loads on the first such take.
+ * Whisper writes Mandarin in Simplified characters. Like the iOS and Android
+ * apps, they are kept when the first Chinese language the app or the system
+ * lists is Simplified, else converted to Traditional. The converter loads on
+ * the first such take.
  */
 export async function dictationText(
   { text, language }: { text: string; language: string | null },
   locale: string,
+  preferred: readonly string[] = navigator.languages,
 ): Promise<string> {
-  if (language !== 'chinese' || locale === 'zh-CN') return text
+  if (language !== 'chinese') return text
+  const chinese = [locale, ...preferred].find((tag) => /^zh\b/i.test(tag))
+
+  if (chinese && matchLocale(chinese) === 'zh-CN') return text
   const { Converter } = await import('opencc-js/cn2t')
 
   return Converter({ from: 'cn', to: 'tw' })(text)

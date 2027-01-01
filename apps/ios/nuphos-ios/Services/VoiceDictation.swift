@@ -146,6 +146,14 @@ enum Whisper {
         return request
     }
 
+    /// Whisper writes Mandarin in Simplified characters: kept when the first Chinese language the
+    /// app or the system lists is Simplified, else converted to Traditional.
+    static func chineseScript(_ text: String, preferred: [String] = Locale.preferredLanguages) -> String {
+        let chinese = preferred.map { Locale.Language(identifier: $0) }.first { $0.languageCode == .chinese }
+        if chinese?.script == .hanSimplified { return text }
+        return text.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? text
+    }
+
     static func transcribe(_ file: URL, token: String, teamId: String) async throws -> String {
         let boundary = UUID().uuidString
         var request = apiRequest(token: token, teamId: teamId, path: "voice-transcriptions")
@@ -175,9 +183,8 @@ enum Whisper {
         guard var text = json?["text"]?.stringValue else {
             throw Failure(errorDescription: "The recording couldn't be transcribed.")
         }
-        // Whisper writes Mandarin in Simplified Chinese by default; convert it to Traditional.
         if json?["language"]?.stringValue == "chinese" {
-            text = text.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? text
+            text = chineseScript(text)
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
