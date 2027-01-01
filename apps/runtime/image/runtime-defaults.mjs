@@ -103,9 +103,9 @@ export async function nuphosSyncRuntimeSkills(params, run) {
 
   // Storage that does not answer must not hold every prompt (#8716). After a sync that
   // ran out its time limit, the next prompt starts on the skills on disk and syncs behind its turn. The
-  // prompt after that waits again, so a removed skill lasts one extra turn at most. A
-  // sync nobody waits for is stopped, and has ended, before a newer one in this process
-  // starts, so it never writes over the newer result.
+  // prompt after that waits again, so a removed skill lasts one extra turn at most.
+  // Syncs in this process run one at a time, so an older one never writes over a newer
+  // one's result; one nobody waits for is stopped rather than waited out.
   let failed = false
   // Set by a fetch that ran out its time limit. A quick error costs no wait.
   let unanswered = false
@@ -114,17 +114,15 @@ export async function nuphosSyncRuntimeSkills(params, run) {
     const previous = globalThis.nuphosSkillSync
 
     if (previous?.unawaited) previous.stop.abort()
-    // Kept on each entry, so a sync that starts after this one waits for it too.
-    const older = previous?.unawaited ? previous.done : previous?.older
     const stop = new AbortController()
-    const entry = { stop, older, unawaited: afterTurn }
+    const entry = { stop, unawaited: afterTurn }
     let start
 
     // Resolves once it is known whether this caller waits.
     const started = new Promise((resolve) => (start = resolve))
 
     entry.done = (async () => {
-      await older
+      await previous?.done
       const found = await clear()
       // A member whose skills were just cleared waits for their own.
       const skip = Boolean(prompt) && failed && !skipped && !found?.switched

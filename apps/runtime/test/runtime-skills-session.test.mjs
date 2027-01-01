@@ -743,6 +743,18 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
       await answer(60, 'none')
       await Promise.all([older, prompt()])
       assert.deepEqual(await readdir(personal), [])
+
+      // The older one answers late and the newer one right away: the newer one still wins.
+      await credential('alice')
+      await answer(0, 'own')
+      await prompt()
+      await answer(1, 'slow')
+      const slow = prompt()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await credential('bob')
+      await answer(0, 'fast')
+      await Promise.all([slow, prompt()])
+      assert.deepEqual(await readdir(personal), ['fast'])
       delete globalThis.nuphosRefreshSkills
     })
   } finally {
