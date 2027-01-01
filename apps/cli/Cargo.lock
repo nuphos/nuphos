@@ -1875,6 +1875,7 @@ dependencies = [
  "crossterm",
  "futures-util",
  "hkdf",
+ "hmac",
  "hpke",
  "keyring-core",
  "open",

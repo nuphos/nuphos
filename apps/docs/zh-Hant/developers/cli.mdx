@@ -225,8 +225,9 @@ nuphos agent --allow-custom-acp on   # 改用 off 可再次關閉
 | `nuphos vault get <name>` | 印出項目的值。在從桌面版 App 加入保險庫的電腦上，`--computer` 會以該電腦自己的登入來讀取 |
 | `nuphos vault list` / `rm <name>` | 列出項目名稱，或刪除一個項目 |
 | `nuphos vault team status` | 在端對端加密的團隊中：這台機器是否持有團隊金鑰、金鑰是否已備份，以及誰持有它 |
-| `nuphos vault team join` | 在這台機器上請求團隊金鑰，這台機器必須已在你的保險庫中。它會印出供管理員核對的指紋 |
-| `nuphos vault team approve <id>` | 以管理員身分，在你核對指紋之後，把團隊金鑰交給一台等待中的手機或電腦 |
+| `nuphos vault team join` | 在這台機器上請求團隊金鑰，這台機器必須已在你的保險庫中。它會印出管理員核准時要輸入的代碼 |
+| `nuphos vault team approve <id> [代碼]` | 以管理員身分，輸入等待中的手機或電腦顯示的代碼，把團隊金鑰交給它。沒有附上代碼時會詢問 |
+| `nuphos vault team code --team <id>` | 在保險庫中的遠端電腦上執行：顯示管理員核准它時要輸入的代碼。`--user` 指定它在誰的保險庫中，預設是電腦的擁有者 |
 
 在端對端加密的團隊裡，沒有裝桌面版 App、只執行 `nuphos agent` 的電腦也能處理團隊的對話。先從桌面版 App 把這台電腦加入你的保險庫，再請管理員把團隊金鑰交給它。在那之前，它會拒絕處理團隊的對話。
 
