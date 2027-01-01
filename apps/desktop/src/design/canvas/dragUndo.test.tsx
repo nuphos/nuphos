@@ -54,7 +54,7 @@ const design = {
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
-async function open() {
+async function open(initial: object = design) {
   const container = document.createElement('div')
 
   document.body.append(container)
@@ -65,7 +65,7 @@ async function open() {
       createElement(
         ThemeContext.Provider,
         { value: { resolved: 'light' } as never },
-        createElement(DesignCanvas, { teamId: 'team-1', initial: design as never }),
+        createElement(DesignCanvas, { teamId: 'team-1', initial: initial as never }),
       ),
     ),
   )
@@ -170,3 +170,53 @@ test('holding an arrow key is a single undo step', async () => {
 
   await close()
 })
+
+test('a drop keeps what a teammate moved during the drag', async () => {
+  const note = { type: 'note', text: 'Note', width: 200, height: 120 }
+  const section = { id: 'section-1', type: 'section', name: 'Group', x: 0, y: 0 }
+  const inside = { ...note, id: 'inside', x: 20, y: 20 }
+  const outside = { ...note, id: 'outside', x: 600, y: 0 }
+  const shared = (objects: object[], updatedAt: string) => ({
+    ...design,
+    pages: [{ id: 'page-1', name: 'Page 1', links: [], objects }],
+    updatedAt,
+  })
+  const frame = { ...section, width: 400, height: 300 }
+  let arrive = () => {}
+
+  Object.assign(Reflect.get(dom, 'api') as object, {
+    designsStamp: () => Promise.resolve({ updatedAt: 'later' }),
+    designsGet: () =>
+      new Promise((done) => {
+        arrive = () => done(shared([frame, inside, { ...outside, x: 900 }], 'later'))
+      }),
+  })
+  const { close } = await open(shared([frame, inside, outside], design.updatedAt))
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  const mouse = (target: EventTarget, type: string, x: number, y: number) =>
+    act(async () => {
+      target.dispatchEvent(
+        new dom.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: dom }) as never,
+      )
+    })
+  const start = at('inside').style.transform
+
+  // Let a poll go out, so its answer can land in the middle of the drag.
+  await act(() => new Promise((done) => setTimeout(done, 2100)))
+  saves.length = 0
+  await mouse(at('section-1'), 'mousedown', 10, 10)
+  await mouse(window, 'mousemove', 60, 40)
+  await mouse(window, 'mousemove', 110, 70)
+  // Outside act, which never settles around an update that lands mid-drag here.
+  arrive()
+  await new Promise((done) => setTimeout(done, 100))
+  await mouse(window, 'mouseup', 110, 70)
+
+  assert.equal(at('outside').style.transform, 'translate(900px,0px)', 'their move stays')
+  assert.notEqual(at('inside').style.transform, start, 'the section carried its note')
+  await act(() => new Promise((done) => setTimeout(done, 700)))
+  assert.match(JSON.stringify(saves), /"inside"/, 'the carried note is saved')
+  assert.doesNotMatch(JSON.stringify(saves), /"outside"/, 'their note is not written back')
+
+  await close()
+}, 15_000)
