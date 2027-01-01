@@ -137,3 +137,12 @@ test('two edits to different fields of one object both survive, saved or polled'
     { op: 'upsertObjects', pageId: 'p', objects: both, changed: { n: ['x'] } },
   ])
 })
+
+test('an upsert that changes the type replaces the whole object', () => {
+  const doc = design([page('p', [note('n')])])
+  const next = applyDesignOps(doc, [
+    { op: 'upsertObjects', pageId: 'p', objects: [frame('n')], changed: { n: ['type'] } },
+  ])
+
+  assert.deepEqual(next.pages[0]!.objects, [frame('n')])
+})

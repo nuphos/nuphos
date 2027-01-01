@@ -75,7 +75,8 @@ change one frame's HTML, GET the design, find the frame, and upsert it with the
 same `id` and the complete new `html`, and name what you edited:
 `"changed": { "login": ["html"] }` on the op (also on `upsertLinks`). Only those
 fields are then replaced, so a move or retitle someone made since your GET
-survives. Generate stable unique string ids
+survives. A name that is not a field of that item fails the whole request with
+`design_unknown_field`. Generate stable unique string ids
 locally. Deleting a frame drops the links attached to it.
 
 Link to the design in your answer so the user can open it:

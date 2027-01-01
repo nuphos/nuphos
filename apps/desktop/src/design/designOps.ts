@@ -8,7 +8,7 @@ import type { Design, DesignLink, DesignObject, DesignOp, DesignPage } from './s
 type Doc = Pick<Design, 'name' | 'pages'>
 
 function overlay<T extends object>(item: T, next: T, fields: string[] | undefined): T {
-  if (!fields) return next
+  if (!fields || ('type' in item && 'type' in next && item.type !== next.type)) return next
 
   return { ...item, ...Object.fromEntries(fields.map((key) => [key, next[key as keyof T]])) }
 }
