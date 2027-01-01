@@ -3,6 +3,7 @@ package ai.nuphos.android.ui.boards
 import ai.nuphos.android.R
 import ai.nuphos.android.model.TeamBoardOrder
 import ai.nuphos.android.model.TeamBoardSummary
+import ai.nuphos.android.model.canEditBoard
 import ai.nuphos.android.session.TeamBoardsStore
 import ai.nuphos.android.ui.agent.ConversationRowInteractions
 import ai.nuphos.android.ui.agent.dismissRowActionsOnOutsidePress
@@ -114,7 +115,7 @@ private fun BoardList(boards: TeamBoardsStore, canEdit: Boolean, wide: Boolean, 
     @Composable
     fun BoardEntry(board: TeamBoardSummary, tag: String, first: Boolean, last: Boolean, pin: Boolean = board.isPinned, nested: Boolean = false) =
         BoardRow(board, "$tag.${board.id}", first, last, pin, nested, rowHeight, wide, wide && board.id == selectedId, interactions,
-            onOpen = { onOpen(board.id) }, onTogglePin = if (canEdit) ({ scope.launch { boards.togglePin(board) } }) else null)
+            onOpen = { onOpen(board.id) }, onTogglePin = if (canEditBoard(board.access, canEdit)) ({ scope.launch { boards.togglePin(board) } }) else null)
 
     LazyColumn(
         Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(interactions).testTag("boards.list"),
