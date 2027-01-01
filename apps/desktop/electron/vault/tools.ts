@@ -10,6 +10,8 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
+import { BOT_INSTRUCTIONS_LIMIT } from '../../../backend/src/lib/agent/bot-persona.ts'
+
 import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
 import { callProblem, callSealed, runsOnComputer } from './computer-call.ts'
 import { NAME, holdsName, newestVersion, openPost, openRuns } from './envelope.ts'
@@ -91,9 +93,10 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
  * The most an agent gets of one text on another conversation's page, as the backend sends a sealed
  * one whole. A group's instructions are on that page too, and may be this long.
  */
-const LONGEST = 8000
 const clipped = (text: string) =>
-  text.length > LONGEST ? `${text.slice(0, LONGEST)}… [truncated]` : text
+  text.length > BOT_INSTRUCTIONS_LIMIT
+    ? `${text.slice(0, BOT_INSTRUCTIONS_LIMIT)}… [truncated]`
+    : text
 
 /**
  * A tool's answer with its names and what it `opens` opened; an envelope for any other place stays
