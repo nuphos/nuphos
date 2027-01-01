@@ -38,12 +38,6 @@ export function backgroundWorkNotice(uncertain: boolean): string {
 }
 
 /**
- * Records the loss against the conversation, where it survives both the
- * in-memory session object and the replica that observed it. Returns true so
- * a caller that detects it mid-turn can fold it into `fresh` in one
- * expression, while the record outlives a turn cancelled before it reports.
- */
-/**
  * A resume found the agent session gone: its work is lost, and what replaces it starts on the
  * saved pick rather than `defaults`, which may name what the lost one fell back to.
  */
@@ -54,6 +48,12 @@ export async function noteLostInnerSession(session: TeamSession, defaults?: Runt
   return { fresh, defaults: restarted ?? defaults }
 }
 
+/**
+ * Records the loss against the conversation, where it survives both the
+ * in-memory session object and the replica that observed it. Returns true so
+ * a caller that detects it mid-turn can fold it into `fresh` in one
+ * expression, while the record outlives a turn cancelled before it reports.
+ */
 export async function markBackgroundWorkLost(
   session: TeamSession,
   reason: BackgroundWorkLoss,
