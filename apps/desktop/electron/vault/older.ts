@@ -38,9 +38,15 @@ function readsTheSame(keys: Map<number, Buffer>, at: Place, { texts, copy }: Old
   }
 }
 
+/** A record is given to be sealed, then to be checked. One given this often does not get there. */
+const ROUNDS = 4
+/** So many that fail are not about the records. */
+const MOST_SKIPPED = 20
+
 async function sealAll(teamId: string) {
   const route = `/teams/${encodeURIComponent(teamId)}/encryption/older`
-  const sealed = new Set<string>()
+  const given = new Map<string, number>()
+  const skipped: string[] = []
   let left = Infinity
 
   for (;;) {
@@ -49,34 +55,40 @@ async function sealAll(teamId: string) {
     const key = keys.get(version)
 
     if (!key) throw new Error('this device holds no team key yet')
-    const next = await call<{ records: Older[]; conversations: number }>('GET', route, undefined, {
-      timeoutMs: 60_000,
-    })
-
-    if (!next.records.length) {
-      if (!next.conversations) return
-      if (next.conversations >= left) throw new Error('the backend did not go on')
-      left = next.conversations
-      continue
-    }
-    const records = next.records.map((record) => {
-      const { id, revision, texts, copy } = record
-      const at = placeOf(teamId, record.for)
-
-      if (copy && readsTheSame(keys, at, record)) return { id, revision, checked: copy.id }
-      if (copy && sealed.has(`${id} ${revision}`)) throw new Error('a stored copy reads otherwise')
-      sealed.add(`${id} ${revision}`)
-
-      return { id, revision, sealed: texts.map((text) => sealField(key, version, at, text)) }
-    })
-    const { saved } = await call<{ saved: number }>(
-      'POST',
-      route,
-      { records },
+    const query = skipped.length
+      ? `?${new URLSearchParams(skipped.map((id): [string, string] => ['skip', id]))}`
+      : ''
+    const next = await call<{ records: Older[]; conversations: number }>(
+      'GET',
+      route + query,
+      undefined,
       { timeoutMs: 60_000 },
     )
 
-    if (!saved) throw new Error('the records changed meanwhile')
+    if (!next.records.length) {
+      if (!next.conversations) return
+      if (next.conversations >= left) throw new Error(`${next.conversations} are not finished`)
+      left = next.conversations
+      continue
+    }
+    const records = next.records.flatMap<{ id: string; revision: string }>((record) => {
+      const { id, revision, texts, copy } = record
+      const at = placeOf(teamId, record.for)
+      const rounds = (given.get(id) ?? 0) + 1
+
+      given.set(id, rounds)
+      if (rounds > ROUNDS) {
+        skipped.push(id)
+
+        return []
+      }
+      if (copy && readsTheSame(keys, at, record)) return [{ id, revision, checked: copy.id }]
+
+      return [{ id, revision, sealed: texts.map((text) => sealField(key, version, at, text)) }]
+    })
+
+    if (skipped.length > MOST_SKIPPED) throw new Error('too many records could not be sealed')
+    if (records.length) await call('POST', route, { records }, { timeoutMs: 60_000 })
   }
 }
 

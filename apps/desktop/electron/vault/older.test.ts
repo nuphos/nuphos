@@ -18,7 +18,7 @@ type Row = {
 
 // The backend: its records, and what it keeps of the copies given for them.
 let rows: Row[] = []
-let keep = (given: string[]) => given
+let keep = (given: string[], _id: string) => given
 let posts = 0
 let offline = false
 let account = new AbortController()
@@ -29,14 +29,16 @@ mock.module('../account-request.ts', {
 mock.module('./held-keys.ts', { namedExports: { keysFor: async () => new Map([[1, KEY]]) } })
 mock.module('../atlas/client.ts', {
   namedExports: {
-    call: async (method: string, _url: string, body?: { records: Given[] }) => {
+    call: async (method: string, url: string, body?: { records: Given[] }) => {
       if (offline) throw new Error('offline')
       if (method === 'GET') {
+        const skip = new URL(url, 'https://atlas.test').searchParams.getAll('skip')
         const waiting = rows.filter((row) => !row.checked)
 
         return {
           conversations: new Set(waiting.map((row) => row.for)).size,
           records: waiting
+            .filter((row) => !skip.includes(row.id))
             .slice(0, 2)
             .map(({ checked: _checked, ...row }) => ({ ...row, revision: `of ${row.id}` })),
         }
@@ -45,7 +47,7 @@ mock.module('../atlas/client.ts', {
       for (const { id, sealed, checked } of body?.records ?? []) {
         const row = rows.find((one) => one.id === id)!
 
-        if (sealed) row.copy = { id: randomUUID(), sealed: keep(sealed) }
+        if (sealed) row.copy = { id: randomUUID(), sealed: keep(sealed, id) }
         else row.checked = row.copy?.id === checked
       }
 
@@ -97,7 +99,7 @@ test('goes on from the copies that are stored already', async () => {
   assert.ok(rows.every((row) => row.checked))
 })
 
-test('a stored copy that reads otherwise is made again once, and never said to be right', async () => {
+test('a stored copy that reads otherwise is made again, and never said to be right', async () => {
   const other = sealField(KEY, 1, at('session-1', 'older'), 'other words')
 
   rows[0].copy = { id: randomUUID(), sealed: [other, other] }
@@ -110,6 +112,23 @@ test('a stored copy that reads otherwise is made again once, and never said to b
   await sealOlder(TEAM)
   assert.ok(rows.every((row) => !row.checked))
   assert.equal(warnings.length, 1)
+})
+
+test('a record that never reads right is left, and the others are finished', async () => {
+  const other = sealField(KEY, 1, at('session-1', 'older'), 'other words')
+
+  keep = (given, id) => (id === 'a' ? [other, other] : given)
+  await sealOlder(TEAM)
+  assert.deepEqual(
+    rows.map((row) => Boolean(row.checked)),
+    [false, true, true],
+  )
+  assert.equal(warnings.length, 1)
+
+  // The next run tries it again.
+  keep = (given) => given
+  await sealOlder(TEAM)
+  assert.ok(rows.every((row) => row.checked))
 })
 
 test('runs once for a sign-in, and again after one that failed', async () => {

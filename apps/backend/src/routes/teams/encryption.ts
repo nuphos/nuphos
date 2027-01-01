@@ -17,7 +17,12 @@ export function registerTeamEncryptionRoutes(teamScoped: Hono<{ Variables: TeamA
   )
   // What the member wrote before that, which their own app seals (#7151).
   router.handle('teams.encryption.older.list', async (c) =>
-    c.json(await nextOlder({ teamId: c.get('teamId'), userId: c.get('userId') })),
+    c.json(
+      await nextOlder(
+        { teamId: c.get('teamId'), userId: c.get('userId') },
+        new Set(c.req.queries('skip')),
+      ),
+    ),
   )
   router.handle('teams.encryption.older.create', async (c) => {
     const body = olderCopies.safeParse(await c.req.json().catch(() => null))

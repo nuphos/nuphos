@@ -5,7 +5,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 
-import { ObjectId } from 'mongodb'
+import { MongoServerError, ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { agentConversations } from '@/lib/agent/db/shared'
@@ -55,26 +55,34 @@ const revisionOf = ({ sealFor, words }: Source) =>
 const sealedBytes = (words: string[]) =>
   words.reduce((sum, text) => sum + (Buffer.byteLength(text) * 4) / 3 + 130, 0)
 
-const store = (
+/** Stores a copy, unless a checked one of the same words is there. */
+const store = async (
   { teamId }: Owner,
   source: Source,
   copy: Pick<SealedCopy, 'sealed' | 'checkedAt'>,
 ) => {
   const { id, sessionId, sealFor, index } = source
 
-  return sealedCopies().replaceOne(
-    { _id: id },
-    {
-      teamId,
-      sessionId,
-      sealFor,
-      ...(index !== undefined && { index }),
-      revision: revisionOf(source),
-      copyId: randomUUID(),
-      ...copy,
-    },
-    { upsert: true },
-  )
+  const revision = revisionOf(source)
+
+  try {
+    await sealedCopies().replaceOne(
+      { _id: id, $nor: [{ revision, checkedAt: { $exists: true } }] },
+      {
+        teamId,
+        sessionId,
+        sealFor,
+        ...(index !== undefined && { index }),
+        revision,
+        copyId: randomUUID(),
+        ...copy,
+      },
+      { upsert: true },
+    )
+  } catch (error) {
+    // The checked copy, or one another app stored at the same moment.
+    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
+  }
 }
 
 /** When the team turned encryption on, if it is. */
@@ -87,26 +95,41 @@ async function encryptedSince(teamId: string): Promise<Date | undefined> {
   return team?.encryption && team.encryption.state !== 'off' ? team.encryption.since : undefined
 }
 
-/** The records of one conversation that have no checked copy yet, as many as one answer carries. */
-async function waitingIn(conversation: AgentConversation, owner: Owner, since: Date) {
+/** Whose records are asked for, and those an app goes on without for now. */
+type Asked = { owner: Owner; since: Date; skip: ReadonlySet<string> }
+
+/** The records of one conversation, its messages from `index` on, that have no checked copy of
+ *  their words yet: as many as one answer carries. */
+async function waitingFrom(
+  index: number,
+  conversation: AgentConversation,
+  { owner, since, skip }: Asked,
+) {
   const { sessionId } = conversation
-  // Messages are copied in order, so the last checked one says where to go on.
-  const last = await sealedCopies().findOne(
-    { sessionId, index: { $exists: true }, checkedAt: { $exists: true } },
-    { sort: { index: -1 }, projection: { index: 1 } },
-  )
+  const checked = new Map<string, string>()
   const records: OlderRecord[] = []
+  let skipped = false
   let bytes = 0
 
-  for await (const source of sourcesOf(conversation, owner, since, last?.index ?? 0)) {
-    const { id, sealFor, words } = source
+  for await (const { _id, revision } of sealedCopies().find(
+    // A record without a place in the conversation is always looked at.
+    { sessionId, checkedAt: { $exists: true }, index: { $not: { $lt: index } } },
+    { projection: { revision: 1 } },
+  ))
+    checked.set(_id, revision)
 
-    if (!words.length) continue
+  for await (const source of sourcesOf(conversation, owner, since, index)) {
+    const { id, sealFor, words } = source
     const revision = revisionOf(source)
+
+    if (!words.length || checked.get(id) === revision) continue
+    if (skip.has(id)) {
+      skipped = true
+      continue
+    }
     const copy = await sealedCopies().findOne({ _id: id, revision })
     const size = sealedBytes(words)
 
-    if (copy?.checkedAt) continue
     if (size > COPY_BYTES) {
       await store(owner, source, { checkedAt: new Date() })
       continue
@@ -123,7 +146,23 @@ async function waitingIn(conversation: AgentConversation, owner: Owner, since: D
     if (records.length === BATCH) break
   }
 
-  return records
+  return { records, skipped }
+}
+
+/** The next records of one conversation. Going on from its last checked message finds them at
+ *  once; only its whole length says that there are none. */
+async function waitingIn(conversation: AgentConversation, asked: Asked) {
+  const last = await sealedCopies().findOne(
+    {
+      sessionId: conversation.sessionId,
+      index: { $exists: true },
+      checkedAt: { $exists: true },
+    },
+    { sort: { index: -1 }, projection: { index: 1 } },
+  )
+  const next = last?.index && (await waitingFrom(last.index, conversation, asked))
+
+  return next && next.records.length ? next : waitingFrom(0, conversation, asked)
 }
 
 type OlderRecord = {
@@ -139,6 +178,7 @@ type OlderRecord = {
 /** The next records of this member to seal or check, and how many conversations are left. */
 export async function nextOlder(
   owner: Owner,
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<{ records: OlderRecord[]; conversations: number }> {
   const since = await encryptedSince(owner.teamId)
   const none = { records: [], conversations: 0 }
@@ -146,21 +186,23 @@ export async function nextOlder(
   if (!since) return none
   const waiting = { ...owner, createdAt: { $lt: since }, olderSealedAt: { $exists: false } }
 
-  for (let looked = 0; looked < BATCH; looked++) {
-    const conversation = await agentConversations().findOne(waiting, { sort: { _id: 1 } })
+  const left = () => agentConversations().countDocuments(waiting)
 
-    if (!conversation) return none
-    const records = await waitingIn(conversation, owner, since)
+  for await (const conversation of agentConversations()
+    .find(waiting)
+    .sort({ _id: 1 })
+    .limit(BATCH)) {
+    const { records, skipped } = await waitingIn(conversation, { owner, since, skip })
 
-    if (records.length)
-      return { records, conversations: await agentConversations().countDocuments(waiting) }
-    await agentConversations().updateOne(
-      { _id: conversation._id },
-      { $set: { olderSealedAt: new Date() } },
-    )
+    if (records.length) return { records, conversations: await left() }
+    if (!skipped)
+      await agentConversations().updateOne(
+        { _id: conversation._id },
+        { $set: { olderSealedAt: new Date() } },
+      )
   }
 
-  return { ...none, conversations: await agentConversations().countDocuments(waiting) }
+  return { ...none, conversations: await left() }
 }
 
 const record = { id: z.string().max(200), revision: z.string().length(64) }

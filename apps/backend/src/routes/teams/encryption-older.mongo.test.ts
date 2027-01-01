@@ -51,8 +51,11 @@ type Listed = {
   }[]
 }
 
-const older = (init?: RequestInit, user = MEMBER) =>
-  app.request(`/teams/${teamId}/encryption/older`, { ...init, headers: { 'x-test-user': user } })
+const older = (init?: RequestInit, user = MEMBER, query = '') =>
+  app.request(`/teams/${teamId}/encryption/older${query}`, {
+    ...init,
+    headers: { 'x-test-user': user },
+  })
 const next = async (user = MEMBER) => (await (await older(undefined, user)).json()) as Listed
 const nextRecord = async () => {
   const [record] = (await next()).records
@@ -81,12 +84,7 @@ async function work(user = MEMBER, rounds = 100) {
     if (!records.length && !conversations) return seen
     if (!records.length) continue
     seen.push(...records.filter((one) => !one.copy).flatMap((one) => one.texts))
-    await saved(
-      records.map((one) =>
-        one.copy ? { id: one.id, revision: one.revision, checked: one.copy.id } : sealedFor(one),
-      ),
-      user,
-    )
+    await saved(records.map(answerTo), user)
   }
 
   return seen
@@ -114,6 +112,24 @@ async function conversation(sessionId: string, userId = MEMBER, more: object = {
     updatedAt: before,
     ...more,
   } as never)
+}
+
+const answerTo = (one: Listed['records'][number]) =>
+  one.copy ? { id: one.id, revision: one.revision, checked: one.copy.id } : sealedFor(one)
+
+/** The places of the messages whose copy was not checked, once nothing is left to do. */
+async function unchecked(sessionId: string) {
+  await work()
+  const copies = await sealedCopies()
+    .find({ sessionId, checkedAt: { $exists: true } })
+    .toArray()
+  const places = new Set(copies.map((one) => one.index))
+
+  expect(await agentConversations().findOne({ sessionId })).toHaveProperty('olderSealedAt')
+
+  return (await agentMessages().find({ sessionId }).toArray())
+    .map((one) => one.index)
+    .filter((index) => !places.has(index))
 }
 
 const live = async () =>
@@ -157,6 +173,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sealed copies of older text on M
       await each.deleteMany({})
   })
   afterAll(async () => {
+    await agentConversations().deleteMany({ teamId })
+    await agentMessages().deleteMany({ userId: MEMBER })
+    await sealedCopies().deleteMany({ teamId })
     await teams().deleteOne({ _id: TEAM })
     await closeDb()
   })
@@ -164,6 +183,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sealed copies of older text on M
   test('hands a member every older text of theirs once, and changes no record', async () => {
     await conversation('mine', MEMBER, {
       parentSessionId: 'parent',
+      firstMessage: 'the first words',
       instructions: 'be brief',
       taskReport: { summary: 'last report' },
     })
@@ -212,6 +232,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sealed copies of older text on M
     })
     expect(await work()).toEqual([
       'title of mine',
+      'the first words',
       'be brief',
       'last report',
       'a note',
@@ -300,24 +321,111 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sealed copies of older text on M
 
     for (let answer = await next(); answer.records.length; answer = await next()) {
       sizes.push(answer.records.filter((one) => !one.copy).length)
-      await saved(
-        answer.records.map((one) =>
-          one.copy ? { id: one.id, revision: one.revision, checked: one.copy.id } : sealedFor(one),
-        ),
-      )
+      await saved(answer.records.map(answerTo))
     }
     expect(sizes.reduce((sum, one) => sum + one, 0)).toBe(3)
     expect(Math.max(...sizes)).toBe(2)
     expect((await sealedCopies().findOne({ index: 0 }))?.sealed).toBeUndefined()
   })
 
+  const long = 'x'.repeat(10_000_000)
+
+  test.each([0, 1])(
+    'finishes only with every message checked, a large one among them (%p)',
+    async (stops) => {
+      await conversation('mixed')
+      await agentMessages().insertMany([
+        message('mixed', 0, 'small'),
+        message('mixed', 1, long),
+        message('mixed', 2, 'small too'),
+      ] as never)
+      // An app that stops after its first answer.
+      if (stops) await next()
+      expect(await unchecked('mixed')).toEqual([])
+    },
+  )
+
+  test('finishes only with the words a message has now', async () => {
+    await conversation('reworded')
+    await agentMessages().insertMany(
+      [0, 1, 2].map((index) => message('reworded', index, `word ${index}`)) as never,
+    )
+    const { records } = await next()
+
+    await agentMessages().updateOne(
+      { messageId: 'reworded-1' },
+      { $set: { parts: [text('other words')] as never } },
+    )
+    expect(await saved(records.map(answerTo))).toBe(records.length - 1)
+    expect(await unchecked('reworded')).toEqual([])
+  })
+
+  test('copies a message again whose words changed after its copy was checked', async () => {
+    await conversation('later words')
+    await agentMessages().insertOne(message('later words', 0, 'one') as never)
+    await work(MEMBER, 2)
+    expect(await sealedCopies().countDocuments({ checkedAt: { $exists: true } })).toBe(2)
+    await agentMessages().updateOne(
+      { sessionId: 'later words' },
+      { $set: { parts: [text('one'), text('two')] as never } },
+    )
+    expect(await unchecked('later words')).toEqual([])
+    expect((await sealedCopies().findOne({ index: 0 }))?.sealed).toHaveLength(2)
+  })
+
+  test('keeps a checked copy when another app gives its own late', async () => {
+    await conversation('shared')
+    await agentMessages().insertMany(
+      Array.from({ length: 120 }, (_, index) => message('shared', index, `word ${index}`)) as never,
+    )
+    const late = (await next()).records
+
+    await work(MEMBER, 2)
+    const checked = await sealedCopies()
+      .find({ checkedAt: { $exists: true } })
+      .toArray()
+
+    expect(checked).toHaveLength(50)
+    await saved(late.map(sealedFor))
+    expect(
+      await sealedCopies()
+        .find({ checkedAt: { $exists: true } })
+        .toArray(),
+    ).toEqual(checked)
+    expect(await unchecked('shared')).toEqual([])
+  })
+
+  test('goes on without the records an app names, and leaves their conversation unfinished', async () => {
+    await conversation('first')
+    await conversation('second')
+    await agentMessages().insertOne(message('first', 0, 'hello') as never)
+    const without = async () =>
+      (await (
+        await older(undefined, MEMBER, `?skip=${encodeURIComponent('conversation:first')}`)
+      ).json()) as Listed
+
+    for (const id of ['message:', 'conversation:second'])
+      for (const stored of [false, true]) {
+        const { records } = await without()
+
+        expect(records.map((one) => one.id.startsWith(id))).toEqual([true])
+        expect(Boolean(records[0]?.copy)).toBe(stored)
+        await saved(records.map(answerTo))
+      }
+    expect(await without()).toEqual({ records: [], conversations: 1 })
+    expect((await next()).records.map((one) => one.id)).toEqual(['conversation:first'])
+  })
+
   test('a team that is not encrypted has none to make', async () => {
     await teams().updateOne({ _id: TEAM }, { $unset: { encryption: '' } })
-    await conversation('plain')
+    await conversation('not sealed')
     expect(await next()).toEqual({ records: [], conversations: 0 })
     expect(
-      (await post([{ id: 'conversation:plain', revision: 'a'.repeat(64), sealed: [envelope()] }]))
-        .status,
+      (
+        await post([
+          { id: 'conversation:not sealed', revision: 'a'.repeat(64), sealed: [envelope()] },
+        ])
+      ).status,
     ).toBe(409)
   })
 })

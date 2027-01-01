@@ -11,9 +11,9 @@ import type { Fields, Seal } from '@/lib/sealed-transcript-parts'
 type Walk = (seal: Seal) => unknown
 
 export const conversationWords =
-  ({ title, instructions, compactionSummary }: Partial<AgentConversation>): Walk =>
+  ({ title, firstMessage, instructions, compactionSummary }: Partial<AgentConversation>): Walk =>
   (seal) =>
-    answered({ title, instructions, compactionSummary }, seal)
+    answered({ title, firstMessage, instructions, compactionSummary }, seal)
 
 /** A to-do's, a reminder's or a report's words. */
 export const listedWords =
