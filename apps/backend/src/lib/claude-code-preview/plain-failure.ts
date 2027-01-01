@@ -38,11 +38,10 @@ const MODEL_UNAVAILABLE =
  * API (<code>)`, its `Connection refused — … (ECONNREFUSED)`, or OpenCode's
  * `Cannot connect to API: <code>: …` for a TLS failure, a refusal, a reset or a timeout, which the
  * computer's own network, proxy, VPN or base URL causes. Codex says `workspace routing
- * discovery timed out` when ChatGPT does not answer it in time. DeepSeek Harness says
- * `DeepSeek Messages transport failed` when a request fails without an answer from the API.
+ * discovery timed out` when ChatGPT does not answer it in time.
  */
 const PROVIDER_UNREACHABLE =
-  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out|DeepSeek Messages transport failed)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out)\b/u
 /**
  * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
  * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
