@@ -29,7 +29,7 @@ permissions: {}
 
 jobs:
   shots:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # One app takes every shot in turn, so a full run of each locale and theme is long.
     timeout-minutes: 45
     permissions:
