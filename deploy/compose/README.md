@@ -178,6 +178,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://nuphos-host.lan:9000/health   # 
 docker compose exec runtime curl -s -o /dev/null -w '%{http_code}\n' http://nuphos-host.lan:9000/health   # on the stack's host
 ```
 
+RustFS deletes files sent in chats, stored under `transfers/` in the `nuphos-file-transfers` bucket, once they are older than a day. After you upgrade a stack without this rule, files of that age that are already there are deleted too. Every start of the `rustfs` service replaces all lifecycle rules of that bucket, so rules you added to it yourself are lost.
+
 ## Live voice calls (optional)
 
 Desktop, the iOS app and the Android app can hold a live voice call with a
