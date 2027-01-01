@@ -246,16 +246,25 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     )
   }, [])
 
-  const onNodeDragStop = useCallback(() => {
-    busyRef.current = false
-    setDragging(false)
-    sectionDrag.current = null
-    const posById = new Map(rfNodesRef.current.map((n) => [n.id, n.position]))
+  const onNodeDragStop = useCallback(
+    (_e: unknown, _node: Node, dragged: Node[]) => {
+      // Only what the drag moved is written: someone else may have moved the rest meanwhile.
+      const moved = new Set([
+        ...dragged.map((n) => n.id),
+        ...(sectionDrag.current?.members.keys() ?? []),
+      ])
 
-    // The design is untouched until now, so this records where the drag started.
-    record()
-    placeNodes(posById)
-  }, [record, placeNodes, busyRef])
+      busyRef.current = false
+      setDragging(false)
+      sectionDrag.current = null
+      // The design is untouched until now, so this records where the drag started.
+      record()
+      placeNodes(
+        new Map(rfNodesRef.current.filter((n) => moved.has(n.id)).map((n) => [n.id, n.position])),
+      )
+    },
+    [record, placeNodes, busyRef],
+  )
 
   return {
     rfNodes,
