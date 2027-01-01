@@ -35,11 +35,13 @@ struct WhatsNewTests {
         func opened(_ address: String, _ prefix: String? = nil) -> String? {
             ChangelogFeed.articleURL(URL(string: address)!, prefix: prefix)?.absoluteString
         }
-        #expect(opened("https://nuphos.ai/changelog/a", "") == "https://nuphos.ai/changelog/a?embed=1")
-        #expect(opened("https://nuphos.ai/changelog/a", "zh-TW") == "https://nuphos.ai/zh-TW/changelog/a?embed=1")
-        #expect(opened("https://nuphos.ai/ja/changelog/a") == "https://nuphos.ai/ja/changelog/a?embed=1")
-        let embedded = "https://nuphos.ai/ja/changelog/a?embed=1"
+        #expect(opened("https://nuphos.ai/changelog/a", "") == "https://nuphos.ai/changelog/a?embed=1&lang=en")
+        #expect(opened("https://nuphos.ai/changelog/a", "zh-TW") == "https://nuphos.ai/zh-TW/changelog/a?embed=1&lang=zh-TW")
+        #expect(opened("https://nuphos.ai/ja/changelog/a") == "https://nuphos.ai/ja/changelog/a?embed=1&lang=ja")
+        let embedded = "https://nuphos.ai/ja/changelog/a?embed=1&lang=ja"
         #expect(opened(embedded) == embedded)
+        #expect(opened("https://nuphos.ai/changelog/a?lang=ko&from=app&lang=th#part", "ja")
+            == "https://nuphos.ai/ja/changelog/a?from=app&embed=1&lang=ja#part")
         for outside in ["http://nuphos.ai/changelog/a", "https://nuphos.ai/changelog", "https://nuphos.ai/changelog/../pricing",
                         "https://nuphos.ai/pricing", "https://nuphos.ai.example.com/changelog/a", "https://nuphos.ai:8443/changelog/a",
                         "https://user@nuphos.ai/changelog/a", "https://nuphos.ai/fr/changelog/a", "mailto:hi@nuphos.ai"] {
@@ -52,10 +54,10 @@ struct WhatsNewTests {
             ChangelogArticleView(address: URL(string: address)!, language: language).address.absoluteString
         }
         let article = "https://nuphos.ai/changelog/a"
-        #expect(opened(article, "zh-Hant") == "https://nuphos.ai/zh-TW/changelog/a")
-        #expect(opened(article, "ja") == "https://nuphos.ai/ja/changelog/a")
-        #expect(opened("\(article)?embed=1&from=app#part", "ja") == "https://nuphos.ai/ja/changelog/a?from=app#part")
-        for language in ["en", "fr"] { #expect(opened(article, language) == article, Comment(rawValue: language)) }
+        #expect(opened(article, "zh-Hant") == "https://nuphos.ai/zh-TW/changelog/a?lang=zh-TW")
+        #expect(opened(article, "ja") == "https://nuphos.ai/ja/changelog/a?lang=ja")
+        #expect(opened("\(article)?embed=1&from=app#part", "ja") == "https://nuphos.ai/ja/changelog/a?from=app&lang=ja#part")
+        for language in ["en", "fr"] { #expect(opened(article, language) == "\(article)?lang=en", Comment(rawValue: language)) }
     }
 
     @Test func picksTheWebsiteLanguage() {
