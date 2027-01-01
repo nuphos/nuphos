@@ -111,7 +111,6 @@ useRedis({
     op({
       multi: () => batch,
       pipeline: () => batch,
-      xadd: async () => '1-0',
       expire: async () => 1,
       hgetall: async () => Object.fromEntries(stored),
       hmget: async (_key: string, ...fields: string[]) =>

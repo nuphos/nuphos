@@ -23,6 +23,8 @@ const { mirrorAgentRunFrame } = await import('./mirror')
 
 /** Bytes of commands Redis still gets before the next connection is cut; null: none. */
 let cutAfter: number | null = null
+/** Redis runs the next commands, but the connection closes before their replies arrive. */
+let loseReplies = false
 
 // Stands between the client and Redis so that a connection can be dropped mid-burst.
 const proxy = createServer((client) => {
@@ -37,6 +39,12 @@ const proxy = createServer((client) => {
     cutAfter = null
   })
   server.on('data', (data) => {
+    if (loseReplies) {
+      loseReplies = false
+      client.destroy()
+
+      return
+    }
     client.write(data)
     // The replies to what got through arrive, then the connection closes.
     if (cutting) setTimeout(() => client.destroy(), 50)
@@ -126,5 +134,18 @@ describe.skipIf(!url)('a burst of mirrored run frames', () => {
 
     expect(await stored(userId, 'run')).toEqual(burst)
     expect(cutAfter).toBeNull()
+  }, 15_000)
+
+  // A resume skips by frame count, so a frame stored twice replays old output (#9520).
+  test('stores each frame once when replies are lost and the commands are resent', async () => {
+    const userId = `mirror-resend-${randomUUID()}`
+
+    loseReplies = true
+    for (const f of burst.slice(0, 400)) mirrorAgentRunFrame(userId, 'session', 'run', f)
+    await new Promise((resolve) => setImmediate(resolve))
+    for (const f of burst.slice(400)) mirrorAgentRunFrame(userId, 'session', 'run', f)
+
+    expect(await stored(userId, 'run')).toEqual(burst)
+    expect(loseReplies).toBeFalse()
   }, 15_000)
 })
