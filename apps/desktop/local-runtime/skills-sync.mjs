@@ -185,18 +185,19 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   // Storage that does not answer must not hold every prompt (#8716). After a sync that
   // ran out its time limit, the next prompt starts on the skills on disk and syncs behind its turn. The
   // prompt after that waits again, so a removed skill lasts one extra turn at most.
-  // Syncs in this process run one at a time, so an older one never writes over a newer
-  // one's result; one nobody waits for is stopped rather than waited out.
+  // A newer sync stops the one before it and starts once that has ended, so an older one
+  // never writes over a newer result. Whoever waited for a stopped sync waits for the
+  // newest one instead, so waits do not add up.
   let failed = false
   // Set by a fetch that ran out its time limit. A quick error costs no wait.
   let unanswered = false
   let skipped = false
-  const refresh = (clear, sync, { prompt, afterTurn } = {}) => {
+  const refresh = (clear, sync, { prompt } = {}) => {
     const previous = globalThis.nuphosSkillSync
 
-    if (previous?.unawaited) previous.stop.abort()
+    previous?.stop.abort()
     const stop = new AbortController()
-    const entry = { stop, unawaited: afterTurn }
+    const entry = { stop }
     let start
 
     // Resolves once it is known whether this caller waits.
@@ -209,7 +210,6 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
       const skip = Boolean(prompt) && failed && !skipped && !found?.switched
 
       if (prompt) skipped = skip
-      if (skip) entry.unawaited = true
       start(skip)
       if (stop.signal.aborted) return
       unanswered = false
@@ -220,7 +220,11 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
       .finally(() => start(false))
     globalThis.nuphosSkillSync = entry
 
-    return started.then((skip) => (skip ? undefined : entry.done))
+    return started.then(async (skip) => {
+      if (skip) return
+      for (let last; last !== globalThis.nuphosSkillSync;)
+        await (last = globalThis.nuphosSkillSync).done
+    })
   }
   const teamClaude = path.join(workspace, '.claude')
 
@@ -337,7 +341,7 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
 
         return team && own
       },
-      { prompt: !afterTurn, afterTurn },
+      { prompt: !afterTurn },
     )
 
     return (await reload) ?? false
