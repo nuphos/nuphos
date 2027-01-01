@@ -66,12 +66,13 @@ final class InboxUITests: XCTestCase {
         let question = "Roll out 1.4 to production now, or wait until the remaining QA checks on the staging cluster have finished?"
         var ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
         ask["question"] = question
-        try listQuestions([InboxUITests.row("agent-ops", "Release ops", ask)])
         responses["GET /agent/conversations/agent-ops"] = ["status": 200, "body": [
             "title": "Release ops", "isOwner": true, "readOnly": false, "timelineEvents": [],
             "messages": [["id": "m1", "role": "assistant", "parts": [["type": "text", "text": "The build is green."]]]]]]
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/answer"] = [
             "status": 409, "body": ["error": ["message": "Please try again."]]]
+        // Writes the fixture file, so it comes after every response above.
+        try listQuestions([InboxUITests.row("agent-ops", "Release ops", ask)])
         app = launch(page: "agent",
                      extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
         XCTAssertTrue(decision(question).waitForExistence(timeout: 30))
@@ -80,9 +81,11 @@ final class InboxUITests: XCTestCase {
         openCard(question)
         app.buttons["Wait for QA"].firstMatch.tap()
         app.buttons["question.send"].tap()
-        // The sheet closes on send, so the chat is where the reason can still be read.
+        let inSheet = app.staticTexts["question.failure"]
+        XCTAssertTrue(inSheet.waitForExistence(timeout: 8))
+        app.buttons["Close question"].firstMatch.tap()
         let failure = app.staticTexts["chat.decision.failure"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 10), "The chat does not say why")
+        XCTAssertTrue(failure.waitForExistence(timeout: 8), "The chat does not say why")
         XCTAssertEqual(failure.label, "Please try again.")
         XCTAssertTrue(decision(question).exists, "The refused question is not asked again")
         sleep(1)
