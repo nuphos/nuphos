@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n/index.ts'
 import { useResetOnKey } from '../useResetOnKey'
@@ -20,7 +20,11 @@ import type {
 async function loadChats(tid: string): Promise<LarkAvailableChat[]> {
   try {
     return await api.atlasListLarkAvailableChats(tid)
-  } catch {
+  } catch (err) {
+    // Only the Lark app's owner or a tenant admin can fix this, so say so.
+    if (parseAtlasError(err).code === 'lark_app_not_enabled') {
+      toast.apiError(t('Could not load Lark settings'), err)
+    }
     const mappings = await api.atlasListLarkChatMappings(tid).catch(() => [])
 
     return mappings.map((m) => ({

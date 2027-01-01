@@ -1,3 +1,4 @@
+import { AppError } from '@/lib/errors'
 import { larkApi } from '@/lib/lark/api'
 
 import type { LarkAppContext } from '@/lib/lark/api'
@@ -50,6 +51,7 @@ export async function listJoinedLarkGroups(ctx: LarkAppContext): Promise<LarkGro
 
 // Re-validates a chat_id at post time (the bot must still be a member). Returns
 // null if the chat is gone or the bot was removed, so lark_post can fail closed.
+// A disabled app says nothing about the chat, so that error is thrown.
 export async function getLarkGroup(
   ctx: LarkAppContext,
   chatId: string,
@@ -67,7 +69,9 @@ export async function getLarkGroup(
         ? { description: data.description.trim() }
         : {}),
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'lark_app_not_enabled') throw err
+
     return null
   }
 }

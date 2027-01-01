@@ -68,15 +68,15 @@ export async function createLarkOutboundContext(args: {
       if (!ctx) return { ok: false, error: 'Lark is no longer connected to this team.' }
       // Re-validate membership so we never post to a chat the bot was removed
       // from (or a fabricated id).
-      const group = await getLarkGroup(ctx, chatId)
-
-      if (!group) {
-        return {
-          ok: false,
-          error: `The bot is not a member of chat ${chatId} (or it no longer exists). Call lark_list_destinations for valid group ids.`,
-        }
-      }
       try {
+        const group = await getLarkGroup(ctx, chatId)
+
+        if (!group) {
+          return {
+            ok: false,
+            error: `The bot is not a member of chat ${chatId} (or it no longer exists). Call lark_list_destinations for valid group ids.`,
+          }
+        }
         const { messageId } = await sendLarkMessage({
           ctx,
           receiveIdType: 'chat_id',
