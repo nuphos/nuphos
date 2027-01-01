@@ -14,7 +14,15 @@
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -1313,8 +1321,10 @@ export function runShim({
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
   // A computer's Hermes remembers a failed install of its provider's package until its background
-  // daemon stops. Stopping it kills what its tools left running, so only before a tool has run.
-  let ranTool = false
+  // daemon stops. Stopping it kills what its tools left running, which also keeps it alive after
+  // the agent ends, so the conversation's profile notes that a tool has run.
+  const recoversHermes = provider === 'hermes' && Boolean(runtimeEnv.NUPHOS_AGENT_HOME)
+  const ranTool = () => join(agentEnvironment.HERMES_HOME, 'nuphos-ran-tool')
   const stoppedFor = new Set()
   const stopHermesDaemon = () =>
     new Promise((resolve) => {
@@ -1367,8 +1377,8 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
-    // A loading session replays its tool calls; those ran in an earlier daemon.
-    if (kind === 'tool_call' && prompting(sessionId)) ranTool = true
+    // A replayed call counts too: the daemon that ran it may still be up.
+    if (recoversHermes && kind === 'tool_call') writeFileSync(ranTool(), '')
     if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
@@ -1468,11 +1478,10 @@ export function runShim({
       }).then(() => fromAgent(message))
     }
     if (
-      provider === 'hermes' &&
-      runtimeEnv.NUPHOS_AGENT_HOME &&
-      !ranTool &&
+      recoversHermes &&
       message.error?.data?.details === 'admitted_turn_failed' &&
       prompts.has(message.id) &&
+      !existsSync(ranTool()) &&
       !stoppedFor.delete(message.id)
     ) {
       stoppedFor.add(message.id)

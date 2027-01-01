@@ -4231,7 +4231,7 @@ const tool = () => write({ method: 'session/update', params: { sessionId: 's1', 
 rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
-  if (m.method === 'session/load') tool()
+  if (m.method === 'session/load' && m.params.sessionId === 'replays') tool()
   if (m.method !== 'session/prompt')
     return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
   if (m.params.prompt.at(-1).text === 'tool') tool()
@@ -4239,34 +4239,57 @@ rl.on('line', (line) => {
 })
 `
 
-test("a computer's Hermes daemon is stopped after a failed turn until a tool has run", async () => {
-  await withShim(
-    'hermes',
-    async ({ call, children }) => {
-      const stops = () => children.filter(({ command }) => command.includes('stop'))
-      const prompt = (text) =>
-        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
-      await call('initialize', { protocolVersion: 1 })
-      await call('session/load', { ...session(''), sessionId: 's1' })
+test("a computer's Hermes daemon is stopped after a failed turn until a tool has run", async (t) => {
+  const computers = []
+  t.after(() => Promise.all(computers.map((dir) => rm(dir, { recursive: true, force: true }))))
+  const computer = async () => {
+    computers.push(await mkdtemp(join(tmpdir(), 'hermes-computer-')))
+    return computers.at(-1)
+  }
+  // One shim is one agent process; the conversation's profile, and its daemon, outlive it.
+  const agent = (home, sessionId, run) =>
+    withShim(
+      'hermes',
+      async ({ call, children }) => {
+        const stops = () => children.filter(({ command }) => command.includes('stop'))
+        const prompt = (text) =>
+          call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+        await call('initialize', { protocolVersion: 1 })
+        await call('session/load', { ...session(''), sessionId })
+        await run({ prompt, stops, children })
+      },
+      FAILING_DAEMON_HERMES,
+      undefined,
+      { runtimeEnv: { HOME: home, NUPHOS_AGENT_HOME: home } },
+    )
 
-      for (const count of [1, 2]) {
-        assert.ok((await prompt('hi')).error)
-        assert.equal(stops().length, count)
-        assert.deepEqual(stops().at(-1).command, ['hermes', 'gateway', 'stop'])
-        const agent = children.filter(({ command }) => command.includes('acp')).at(-1)
-        assert.equal(stops().at(-1).env.HERMES_HOME, agent.env.HERMES_HOME)
-        // The answer waits for the daemon, so the next turn cannot reach the old one.
-        assert.equal(stops().at(-1).child.exitCode, 0)
-      }
-      // Stopping the daemon kills what its tools left running.
-      assert.ok((await prompt('tool')).error)
+  const home = await computer()
+  await agent(home, 's1', async ({ prompt, stops, children }) => {
+    for (const count of [1, 2]) {
       assert.ok((await prompt('hi')).error)
-      assert.equal(stops().length, 2)
-    },
-    FAILING_DAEMON_HERMES,
-    undefined,
-    { runtimeEnv: { NUPHOS_AGENT_HOME: await mkdtemp(join(tmpdir(), 'hermes-computer-')) } },
-  )
+      assert.equal(stops().length, count)
+      assert.deepEqual(stops().at(-1).command, ['hermes', 'gateway', 'stop'])
+      const acp = children.filter(({ command }) => command.includes('acp')).at(-1)
+      assert.equal(stops().at(-1).env.HERMES_HOME, acp.env.HERMES_HOME)
+      // The answer waits for the daemon, so the next turn cannot reach the old one.
+      assert.equal(stops().at(-1).child.exitCode, 0)
+    }
+    // Stopping the daemon kills what its tools left running.
+    assert.ok((await prompt('tool')).error)
+    assert.ok((await prompt('hi')).error)
+    assert.equal(stops().length, 2)
+  })
+  // A daemon that still runs such a process outlives the agent, and Hermes does not replay a
+  // call it has compacted away.
+  await agent(home, 's1', async ({ prompt, stops }) => {
+    assert.ok((await prompt('hi')).error)
+    assert.equal(stops().length, 0)
+  })
+  // A conversation whose tools ran before that was noted.
+  await agent(await computer(), 'replays', async ({ prompt, stops }) => {
+    assert.ok((await prompt('hi')).error)
+    assert.equal(stops().length, 0)
+  })
 })
 
 // Like OpenCode, a resumed session that lost its model's provider comes back on the default.
