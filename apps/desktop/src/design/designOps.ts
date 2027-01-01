@@ -178,3 +178,33 @@ export function diffDesignOps(base: Doc, local: Doc): DesignOp[] {
 export function mergeDesign(base: Design, local: Design, remote: Design): Design {
   return applyDesignOps(remote, diffDesignOps(base, local))
 }
+
+/** `items` without those deleted between `from` and `to`. */
+function withoutDeleted<T extends { id: string }>(items: T[], from: T[], to: T[]): T[] {
+  const kept = new Set(to.map((item) => item.id))
+  const deleted = new Set(from.map((item) => item.id).filter((id) => !kept.has(id)))
+
+  return items.filter((item) => !deleted.has(item.id))
+}
+
+/**
+ * Someone else's change took the design from `from` to `to`: an undo step with
+ * it applied. What they deleted leaves the step first, since a step is older
+ * than `from` and an object moved here would otherwise come back.
+ */
+export function rebasePages(pages: DesignPage[], from: Design, to: Design): DesignPage[] {
+  const pruned = pages.map((page) => {
+    const before = from.pages.find((p) => p.id === page.id)
+    const after = to.pages.find((p) => p.id === page.id)
+
+    if (!before || !after) return page
+
+    return {
+      ...page,
+      objects: withoutDeleted(page.objects, before.objects, after.objects),
+      links: withoutDeleted(page.links, before.links, after.links),
+    }
+  })
+
+  return mergeDesign(from, { ...from, pages: pruned }, to).pages
+}
