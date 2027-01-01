@@ -39,15 +39,21 @@ final class TeamKeys {
     /// Tests move the clock.
     var now: () -> ContinuousClock.Instant = { .now }
 
-    private var encrypted: Set<String> = []
+    /// The teams known to encrypt: turning it on is one way, so they are kept across launches and accounts.
+    var encrypted = Set(UserDefaults.standard.stringArray(forKey: encryptedKey) ?? []) {
+        didSet { UserDefaults.standard.set(encrypted.sorted(), forKey: Self.encryptedKey) }
+    }
+    nonisolated private static let encryptedKey = "nuphos.encrypted-teams"
+
     private var held: [String: Held] = [:]
     private var loading: Task<Held, Never>?
     private var generation = 0
 
-    /// Whether the team is known to encrypt: turning it on is one way, so a yes is kept.
     func encrypts(_ teamId: String) -> Bool { encrypted.contains(teamId) }
 
-    func markEncrypted(_ teamId: String) { encrypted.insert(teamId) }
+    func markEncrypted(_ teamId: String) {
+        if !encrypts(teamId) { encrypted.insert(teamId) }
+    }
 
     /// The team's keys, opened one team at a time. A version not held is looked for once a minute. A declined
     /// unlock is asked for again only to send, or after the app was left.
@@ -84,12 +90,6 @@ final class TeamKeys {
     func lock() {
         generation += 1
         held = [:]
-    }
-
-    /// The account is gone, and what it knew of its teams with it.
-    func identityReset() {
-        lock()
-        encrypted = []
     }
 
     /// Looks again for keys that were missing.

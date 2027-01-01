@@ -56,13 +56,15 @@ private struct Stack: Decodable {
         // The team then turns encryption on: its chat reads as words here, and the answer leaves sealed. The stack
         // checks that the administrator's computer opens it and that the database holds neither.
         let vault = TeamKeys.shared
-        vault.identityReset()
+        vault.lock()
+        vault.encrypted = []
         vault.host = { teamId in
             guard let status = try? await TeamKeyAPI.status(token: stack.token, teamId: teamId) else { return .init(missing: .failed) }
             return await status.hold(teamId: teamId, deviceId: device.id) { key }
         }
         defer {
-            vault.identityReset()
+            vault.lock()
+            vault.encrypted = []
             vault.host = nil
         }
         let chat = ChannelSession(token: stack.token, teamId: stack.teamId, channelId: stack.chat, title: "Launch")

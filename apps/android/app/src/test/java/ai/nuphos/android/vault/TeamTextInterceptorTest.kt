@@ -1,5 +1,6 @@
 package ai.nuphos.android.vault
 
+import android.content.SharedPreferences
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ChatMessage
@@ -21,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.lang.reflect.Proxy
 
 /** The app's side of the network against a server that answers what each test says. */
 class TeamTextInterceptorTest {
@@ -45,12 +47,13 @@ class TeamTextInterceptorTest {
     private fun ask(request: Request) = client.newCall(request).execute()
 
     @Before fun signedIn() {
-        TeamKeys.identityReset()
+        TeamKeys.lock()
+        TeamKeys.forgetEncrypted()
         TeamKeys.now = { clock }
         hold(TeamKeys.Held(mapOf(2 to key)))
     }
 
-    @After fun signedOut() { TeamKeys.identityReset(); TeamKeys.host = null }
+    @After fun signedOut() { TeamKeys.lock(); TeamKeys.forgetEncrypted(); TeamKeys.host = null }
 
     private fun hold(held: TeamKeys.Held) { TeamKeys.host = { opens++; TeamKeys.Held(held.keys, held.missing) } }
     private fun sealed(words: String, id: String = "s-1", version: Int = 2, kind: String = "message") =
@@ -113,7 +116,8 @@ class TeamTextInterceptorTest {
         val read = """{"agents":[{"sessionId":"b-1","title":"Ada","text":"$words"}]}"""
         assertEquals(read, call("GET", "team-directory").second)
         // The team is named in the path alone, and is still to be asked about.
-        TeamKeys.identityReset()
+        TeamKeys.lock()
+        TeamKeys.forgetEncrypted()
         assertEquals(read, call("GET", "$team/triggers", query = "", root = "teams").second)
         val before = opens
         for (path in listOf("$team/vault", "$team/attachments/f"))
@@ -206,6 +210,35 @@ class TeamTextInterceptorTest {
             Http.json.parseToJsonElement(call("GET", "conversations/s-1/queue").second))
         assertTrue(TeamKeys.encrypts(team))
     }
+
+    @Test fun `a team known to encrypt is remembered by the next launch`() {
+        val kept = mutableMapOf<String, Any?>()
+        TeamKeys.remember(preferences(kept))
+        call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""")
+        val next = kept.toMutableMap()
+        TeamKeys.forgetEncrypted()
+        assertFalse(TeamKeys.encrypts(team))
+        TeamKeys.remember(preferences(next))
+        assertTrue(TeamKeys.encrypts(team))
+    }
+
+    /** Preferences over [values], with the calls [TeamKeys] makes. */
+    private fun preferences(values: MutableMap<String, Any?>): SharedPreferences {
+        lateinit var editor: SharedPreferences.Editor
+        editor = fake { name, args ->
+            when (name) {
+                "putBoolean" -> { values[args[0] as String] = args[1]; editor }
+                "clear" -> { values.clear(); editor }
+                else -> null
+            }
+        }
+        return fake { name, _ -> if (name == "edit") editor else values }
+    }
+
+    private inline fun <reified T> fake(crossinline call: (String, Array<Any?>) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+            call(method.name, args ?: emptyArray())
+        } as T
 
     @Test fun `the chats a Bot was brought into are named, each by its own conversation`() {
         reply = """{"chats":[{"sessionId":"c-1","title":"${sealed("Launch", "c-1", kind = "title")}","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}"""

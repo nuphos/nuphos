@@ -59,7 +59,7 @@ class KeptChatsMembershipFixtureDeviceTest {
         }.build())
         chats.forget(token)
         prefs().edit().clear().commit()
-        TeamKeys.identityReset()
+        TeamKeys.forgetEncrypted()
         inst.runOnMainSync { savedAccess = access().value; launch() }
         read(a, b)
         open("aaaaaaaaaaaaaaaaaaaaaaa1", "chat-a")
@@ -71,7 +71,7 @@ class KeptChatsMembershipFixtureDeviceTest {
             if (::store.isInitialized) store.disposeForConsent()
             access().value = savedAccess
         }
-        TeamKeys.identityReset()
+        TeamKeys.forgetEncrypted()
         chats.forget(token)
         prefs().edit().clear().commit()
         client.set(null, original)
@@ -121,7 +121,7 @@ class KeptChatsMembershipFixtureDeviceTest {
     @Test fun aChatReadBeforeTheTeamListOfANewLaunchFollowsTheLastOne() {
         read(a, bChanged)
         // A new launch: only what is on the device is known until the teams are read.
-        TeamKeys.identityReset()
+        TeamKeys.forgetEncrypted()
         inst.runOnMainSync { store.disposeForConsent(); access().value = savedAccess; launch() }
         open("aaaaaaaaaaaaaaaaaaaaaaa2", "chat-b")
         open("aaaaaaaaaaaaaaaaaaaaaaa1", "chat-a")

@@ -12,7 +12,7 @@ enum TeamKeyVault {
 
     static func signedIn(token: String?, userId: String?) {
         let keys = TeamKeys.shared
-        if userId != self.userId { keys.identityReset() }
+        if userId != self.userId { keys.lock() }
         self.userId = userId
         guard let token, let userId else { keys.host = nil; return }
         keys.host = { await open(token: token, teamId: $0, userId: userId) }

@@ -5,6 +5,7 @@ import ai.nuphos.android.data.TeamKeyState
 import android.app.Activity
 import android.app.Application
 import android.app.KeyguardManager
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -45,14 +46,29 @@ object TeamKeys {
 
     internal var now: () -> Long = SystemClock::elapsedRealtime
     private val encrypted = ConcurrentHashMap.newKeySet<String>()
+    private var kept: SharedPreferences? = null
     private val held = ConcurrentHashMap<String, Held>()
     private val loading = Mutex()
     @Volatile private var generation = 0
 
-    /** Whether the team is known to encrypt: turning it on is one way, so a yes is kept. */
+    /** Whether the team is known to encrypt: turning it on is one way, so a yes is kept across launches and accounts. */
     fun encrypts(teamId: String) = teamId in encrypted
 
-    fun markEncrypted(teamId: String) { encrypted.add(teamId) }
+    fun markEncrypted(teamId: String) {
+        if (encrypted.add(teamId)) kept?.edit()?.putBoolean(teamId, true)?.apply()
+    }
+
+    /** Reads the teams known to encrypt from [preferences], and adds the next ones there. */
+    internal fun remember(preferences: SharedPreferences) {
+        encrypted.addAll(preferences.all.keys)
+        kept = preferences
+    }
+
+    /** Tests start from a phone that knows of no encrypted team. */
+    internal fun forgetEncrypted() {
+        encrypted.clear()
+        kept?.edit()?.clear()?.apply()
+    }
 
     /**
      * The team's keys, waiting on the calling network thread while they are opened. A version not held is
@@ -86,14 +102,9 @@ object TeamKeys {
         held.clear()
     }
 
-    /** The account is gone, and what it knew of its teams with it. */
-    fun identityReset() {
-        lock()
-        encrypted.clear()
-    }
-
-    /** Drops the keys when the app is left. */
+    /** Remembers the teams that encrypt, and drops the keys when the app is left. */
     fun install(app: Application) {
+        remember(app.getSharedPreferences("nuphos.encrypted-teams", Application.MODE_PRIVATE))
         val handler = Handler(Looper.getMainLooper())
         val drop = Runnable { lock() }
         var showing = 0
