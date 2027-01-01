@@ -10,6 +10,7 @@ import { chatName } from './archive'
 import { guestOf } from './bot-guests'
 import { fromOwner, fromRequesterBot, readNote, requesterBots } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
+import { sharedInstructions } from './channel-setup'
 import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
@@ -232,9 +233,7 @@ export async function readChannelMessages(
     ...(history ? {} : { upTo: last?.index }),
     // For history, whether older posts remain.
     more: docs.length > size,
-    ...(channel.instructions
-      ? { sharedInstructions: fenceUntrusted('channel-setup', channel.instructions, '') }
-      : {}),
+    ...sharedInstructions(channel),
     ...(channel.leadAgentSessionId && channel.agentSessionIds?.includes(channel.leadAgentSessionId)
       ? { leadAgentSessionId: channel.leadAgentSessionId }
       : {}),

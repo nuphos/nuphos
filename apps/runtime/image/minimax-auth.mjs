@@ -9,7 +9,7 @@ const authDir = (region) => `.minimax/auth/prod/${region}/mcode-public`
 /** Where the CLI, and a sign-in from Nuphos, record the region last chosen. */
 export const MINIMAX_REGION_FILE = '.minimax/preferences/mcode-region.json'
 
-/** What a home takes from the terminal's login, relative to the home. */
+/** The login's files, relative to the home: what signing out removes. */
 export const MINIMAX_LOGIN_FILES = [
   ...REGIONS.flatMap((region) => [
     `${authDir(region)}/auth-state.json`,

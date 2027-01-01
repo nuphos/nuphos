@@ -1,4 +1,4 @@
-import { updateConversationSettings } from './settings-history'
+import { savedPick, updateConversationSettings } from './settings-history'
 import { agentConversations, liveAttachment } from './shared'
 
 import type { SettingsChangeBy } from './settings-history'
@@ -203,13 +203,17 @@ export async function forgetConversationPreviewSession(
   failure?: string,
 ): Promise<void> {
   const pick = initialSessionConfig && Object.keys(initialSessionConfig).length > 0
+  const doc = pick ? await agentConversations().findOne({ sessionId, teamId }) : null
+  const { model } = doc ? savedPick(doc) : {}
 
   await updateConversationSettings(
     { sessionId, teamId, 'claudeCodePreview.openabSessionId': openabSessionId },
     {
       $unset: { claudeCodePreview: '' },
       $set: {
-        ...(pick ? { initialSessionConfig } : {}),
+        ...(pick
+          ? { initialSessionConfig: { ...initialSessionConfig, ...(model ? { model } : {}) } }
+          : {}),
         ...(failure ? { forgottenFailure: failure } : {}),
       },
     },

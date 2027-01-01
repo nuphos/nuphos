@@ -33,7 +33,7 @@ rl.on('line', (line) => {
 `
 
 const GROK = { provider: 'grok', agent: FAKE_GROK }
-const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
+const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'channel_set_instructions', 'message_react']
 test('Grok’s channel calls reach the backend as the tool and its input', async () => {
   const calls = await permissionRequests(
     GROK,

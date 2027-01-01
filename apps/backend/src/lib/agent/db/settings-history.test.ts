@@ -8,10 +8,12 @@ import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import {
+  forgetConversationPreviewSession,
   setConversationPreviewAttachment,
   stampConversationRuntimeInstance,
 } from './conversations-runtime'
 import { updateConversationSettings } from './settings-history'
+import { currentPick } from '../thread-runtime'
 
 import type { SettingsChange } from './settings-history'
 import type { SessionConfigOption } from '@/lib/claude-code-preview/session-config-options'
@@ -238,4 +240,38 @@ test('the history is never cut, however long it grows', async () => {
 
   expect(history()).toHaveLength(250)
   expect(history()?.[0]?.model?.from?.value).toBe('m0')
+})
+
+// What a Claude Code refusal fallback leaves behind: the session reports another model (#9577).
+const fellBack = async () => {
+  conversation(attached(undefined, { model: 'sol' }))
+  await storeSessionConfig('c', 't', 's', options('astra', 'low'), {
+    actorId: 'system',
+    via: 'runtime_reported',
+  })
+}
+const picked = () => currentPick(stored() as never).model
+
+test('a model the runtime switched to stays with its session, not with new Tasks', async () => {
+  await fellBack()
+
+  expect(picked()).toBe('sol')
+  expect(history()?.at(-1)).toMatchObject({ model: { from: { value: 'sol' } } })
+})
+
+test('a lost session that had fallen back is replaced by one on the picked model', async () => {
+  await fellBack()
+  await forgetConversationPreviewSession('c', 't', 's', { model: 'astra', effort: 'low' })
+
+  expect(stored().initialSessionConfig).toEqual({ model: 'sol', effort: 'low' })
+})
+
+test('a person’s later pick replaces the one kept through a fallback', async () => {
+  await fellBack()
+  await storeSessionConfig('c', 't', 's', options('vega', 'low'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+
+  expect(picked()).toBe('vega')
 })

@@ -98,6 +98,18 @@ On desktop, the chat's owner can change its photo in either of two ways:
 
 Other members can't change the photo, and neither can anyone in a chat linked to a Slack channel.
 
+## Set the group's instructions
+
+A group chat can keep a short working agreement that every Bot in it reads with the chat, such as who leads or who reviews what. The chat's owner sets it by asking one of their own Bots in the chat. For example:
+
+> @Docs helper, this group is led by Docs helper. Release notes reviews every draft before it goes out. Please keep that in the group's instructions.
+
+You'll know it worked when a line in the chat says that you had the Bot change the group instructions, and quotes the new text. To change or clear them, ask again.
+
+- **Only the owner can ask, and only the owner's Bot can make the change.** The Bot must point to a message the owner wrote in this chat, and Nuphos checks that it did. Nuphos doesn't judge what that message says, so if a line shows a change you didn't ask for, ask your Bot to undo it.
+- **It is an agreement, not a permission.** It gives no Bot more access and approves nothing.
+- **The limit is 8,000 characters.** Direct chats with a Bot and chats linked to Slack or Telegram have no group instructions.
+
 ## How Bots behave in a group chat
 
 - **Every Bot reads every message.** Each Bot decides for itself whether a message is for it, the same way people do.
@@ -121,7 +133,7 @@ A chat gets a Lead when you bring a shared chat over from Grok Bot with **Import
 ## What you can't do yet
 
 - **Attach files in an end-to-end encrypted team.** Nuphos refuses attached files from every app. You can still send messages; to send them from a phone, it needs the [team key](/security/vault#team-key-on-a-phone).
-- **Pick a Lead for a chat you made in Nuphos.** Instead, say in the chat which Bot should answer, or mention that Bot with **@**.
+- **Pick a Lead for a chat you made in Nuphos.** Instead, ask your Bot to write who leads in the [group's instructions](#set-the-groups-instructions), or mention the Bot you want with **@**.
 - **Hide older messages from someone you add.** Instead, start a new group chat for the new people.
 - **Give one Bot a separate memory for each chat.** A Bot carries one memory across every chat it's in. See [One Bot, two private projects](/team/recipe-one-bot-two-projects).
 

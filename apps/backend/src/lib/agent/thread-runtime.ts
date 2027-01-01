@@ -3,15 +3,11 @@ import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-previ
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
-import {
-  pickOf,
-  storedPick,
-  unofferedChoiceMessage,
-} from '@/lib/claude-code-preview/session-config-options'
+import { pickOf, unofferedChoiceMessage } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
 
 import { getConversationBySessionId } from './db'
-import { liveAttachment } from './db/shared'
+import { savedPick } from './db/settings-history'
 
 import type { AgentConversation } from './db'
 import type { SettingsChangeBy } from './db/settings-history'
@@ -125,10 +121,7 @@ export type ThreadModelPick = { model?: string; effort?: string; fast?: string }
 
 /** The model, effort and fast mode a conversation runs with: what a thread it starts begins on. */
 export function currentPick(conversation: AgentConversation): ThreadModelPick {
-  const attachment = liveAttachment(conversation)
-  const { model, ...settings } = attachment
-    ? storedPick(attachment)
-    : (conversation.initialSessionConfig ?? {})
+  const { model, ...settings } = savedPick(conversation)
 
   // A session on Claude Code's "Default" reports `default`, which no catalog
   // lists: it means the agent's default, what a session given no model runs.
