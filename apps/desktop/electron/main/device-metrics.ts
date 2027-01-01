@@ -39,12 +39,36 @@ let oomKills: { count?: number; at?: string } = {}
 
 let sample: { at: number; value: Promise<DeviceMetrics | null>; pending: boolean } | undefined
 
-/** Reads available host memory in bytes without sleeping for a CPU delta. */
+/**
+ * A container's memory measured against its own limit, or null without one. Only a container has
+ * `memory.max` at this path: the machine's root cgroup has no such file. File cache and slab the
+ * kernel can take back count as available, as they do in the machine's `MemAvailable`.
+ */
+async function readContainerMemory(machineTotal: number) {
+  const total = Number(await readFile('/sys/fs/cgroup/memory.max', 'utf8').catch(() => 'max'))
+
+  if (!(total > 0 && total < machineTotal)) return null
+  const [current, stat] = await Promise.all([
+    readFile('/sys/fs/cgroup/memory.current', 'utf8'),
+    readFile('/sys/fs/cgroup/memory.stat', 'utf8'),
+  ])
+  let used = Number(current)
+
+  for (const [, bytes] of stat.matchAll(/^(?:(?:in)?active_file|slab_reclaimable) (\d+)$/gmu))
+    used -= Number(bytes)
+
+  return { used: Math.max(0, Math.min(total, used)), total }
+}
+
+/** Reads memory in bytes, of the container when it has a limit, without sleeping for a CPU delta. */
 export async function readHostMemory(): Promise<{ used: number; total: number }> {
   const total = totalmem()
   let available = freemem()
 
   if (process.platform === 'linux') {
+    const container = await readContainerMemory(total)
+
+    if (container) return container
     const mem = await readFile('/proc/meminfo', 'utf8')
     const match = /^MemAvailable:\s+(\d+)/mu.exec(mem)
 
