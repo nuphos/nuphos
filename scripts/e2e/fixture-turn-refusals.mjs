@@ -83,6 +83,14 @@ export function refuse(text, outOfUsage, turn) {
       { code: -32603 },
     )
   }
+  // DeepSeek Harness getting no answer from its API, as dsh-acp words it.
+  if (text.includes('E2E_DSH_UNREACHABLE'))
+    throw Object.assign(
+      new Error('Internal error: turn failed: DeepSeek Messages transport failed'),
+      {
+        code: -32603,
+      },
+    )
   // #3160: a conversation too long for the model, on any agent, in DeepSeek's words (#6296).
   // #3401, #8354: the API unreachable, as Claude Code and OpenCode say it. E2E_KEY_*: a provider key spent or disabled; E2E_SPEND_LIMIT: an API workspace at its cap.
   // #4037: a model the endpoint lacks, on the first agent only so the turn goes on after fallback.

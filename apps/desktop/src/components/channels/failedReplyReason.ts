@@ -36,7 +36,7 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
   [
     'provider_unreachable',
-    /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out)\b/u,
+    /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out|DeepSeek Messages transport failed)\b/u,
   ],
   // Codex could not look up the ChatGPT account, for a reason it does not say.
   ['codex_account_unchecked', /\bworkspace routing discovery failed\b/u],

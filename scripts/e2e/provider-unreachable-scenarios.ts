@@ -15,6 +15,30 @@ const UNCHECKED =
 const REINSTALL =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
 
+// Fails a new Task's turn: the chat says the sentence and nothing raw, live and after a reload.
+// The delivery name also names the screenshots.
+const saysPlainly =
+  (prompt: string, name: string, raw: RegExp, message = SENTENCE): Scenario['run'] =>
+  async (page) => {
+    const sentence = page.getByText(message).filter({ visible: true }).first()
+    const checkNoRaw = async (when: string) => {
+      const count = await page.getByText(raw).count()
+
+      if (count > 0) throw new Error(`The chat shows the raw error ${count} times ${when}`)
+    }
+
+    await newTask(page)
+    await pickAgent(page, 'E2E fixture agent')
+    await send(page, `${prompt} E2E_DELIVERY:${name}`)
+    await turnFailed(page, message)
+    await checkNoRaw('live')
+    await page.screenshot({ path: `${artifacts}/${name}.png` })
+    await page.reload()
+    await sentence.waitFor()
+    await checkNoRaw('after a reload')
+    await page.screenshot({ path: `${artifacts}/${name}-reloaded.png` })
+  }
+
 export const providerUnreachableScenarios: Scenario[] = [
   {
     name: 'a turn that cannot reach the model API says to check the network, without the raw error',
@@ -35,25 +59,21 @@ export const providerUnreachableScenarios: Scenario[] = [
     name: 'OpenCode losing its connection says to check the network, live and after a reload',
     // The fixture fails it on purpose; the backend still logs the agent's error.
     expected: /Cannot connect to API: ECONNRESET/,
-    run: async (page) => {
-      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
-      const checkNoRaw = async (when: string) => {
-        const raw = await page.getByText(/Cannot connect to API|ECONNRESET|verbose: true/).count()
-
-        if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times ${when}`)
-      }
-
-      await newTask(page)
-      await pickAgent(page, 'E2E fixture agent')
-      await send(page, 'Lose it E2E_OPENCODE_UNREACHABLE E2E_DELIVERY:opencode-unreachable')
-      await turnFailed(page, SENTENCE)
-      await checkNoRaw('live')
-      await page.screenshot({ path: `${artifacts}/opencode-unreachable.png` })
-      await page.reload()
-      await sentence.waitFor()
-      await checkNoRaw('after a reload')
-      await page.screenshot({ path: `${artifacts}/opencode-unreachable-reloaded.png` })
-    },
+    run: saysPlainly(
+      'Lose it E2E_OPENCODE_UNREACHABLE',
+      'opencode-unreachable',
+      /Cannot connect to API|ECONNRESET|verbose: true/,
+    ),
+  },
+  {
+    name: 'DeepSeek Harness failing to reach its API says to check the network, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /DeepSeek Messages transport failed/,
+    run: saysPlainly(
+      'Drop it E2E_DSH_UNREACHABLE',
+      'dsh-unreachable',
+      /Messages transport failed|turn failed:/,
+    ),
   },
   {
     // Nothing listens at the base URL or proxy: Claude Code words a refused connection its own way.
@@ -76,52 +96,23 @@ export const providerUnreachableScenarios: Scenario[] = [
     name: 'Codex timing out on ChatGPT says to check the network, live and after a reload',
     // The fixture fails it on purpose; the backend still logs the agent's error.
     expected: /workspace routing discovery timed out/,
-    run: async (page) => {
-      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
-      const checkNoRaw = async (when: string) => {
-        const raw = await page
-          .getByText(/workspace routing discovery|did not respond in time/)
-          .count()
-
-        if (raw > 0) throw new Error(`The chat shows the raw or timeout error ${raw} times ${when}`)
-      }
-
-      await newTask(page)
-      await pickAgent(page, 'E2E fixture agent')
-      await send(page, 'Time out E2E_CODEX_ROUTING_TIMEOUT E2E_DELIVERY:codex-routing-timeout')
-      await turnFailed(page, SENTENCE)
-      await checkNoRaw('live')
-      await page.screenshot({ path: `${artifacts}/codex-routing-timeout.png` })
-      await page.reload()
-      await sentence.waitFor()
-      await checkNoRaw('after a reload')
-      await page.screenshot({ path: `${artifacts}/codex-routing-timeout-reloaded.png` })
-    },
+    run: saysPlainly(
+      'Time out E2E_CODEX_ROUTING_TIMEOUT',
+      'codex-routing-timeout',
+      /workspace routing discovery|did not respond in time/,
+    ),
   },
   {
     // Codex drops why the lookup failed: the chat showed its raw -32603 and no next step.
     name: 'Codex failing to check the ChatGPT account says what to try, live and after a reload',
     // The fixture fails it on purpose; the backend still logs the agent's error.
     expected: /workspace routing discovery failed/,
-    run: async (page) => {
-      const sentence = page.getByText(UNCHECKED).filter({ visible: true }).first()
-      const checkNoRaw = async (when: string) => {
-        const raw = await page.getByText(/workspace routing discovery|-32603/).count()
-
-        if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times ${when}`)
-      }
-
-      await newTask(page)
-      await pickAgent(page, 'E2E fixture agent')
-      await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-failed')
-      await turnFailed(page, UNCHECKED)
-      await checkNoRaw('live')
-      await page.screenshot({ path: `${artifacts}/codex-routing-failed.png` })
-      await page.reload()
-      await sentence.waitFor()
-      await checkNoRaw('after a reload')
-      await page.screenshot({ path: `${artifacts}/codex-routing-failed-reloaded.png` })
-    },
+    run: saysPlainly(
+      'Check it E2E_CODEX_ROUTING_FAILED',
+      'codex-routing-failed',
+      /workspace routing discovery|-32603/,
+      UNCHECKED,
+    ),
   },
   {
     // Nobody waits on a setup turn, so it waits in the queue and runs once the lookup works.

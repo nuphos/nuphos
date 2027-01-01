@@ -68,3 +68,15 @@ test('Codex timing out on ChatGPT is the network, not an agent that did not answ
     message: PROVIDER_UNREACHABLE_MESSAGE,
   })
 })
+
+test('DeepSeek Harness failing to reach its API is the same sentence', () => {
+  // dsh 0.2.2-rc.1 wraps a failed request in this text, and dsh-acp prefixes `turn failed: `.
+  const said = 'Internal error: turn failed: DeepSeek Messages transport failed'
+  const error = new OpenAbRpcError(`**Internal Error** (code: -32603)\n${said}`, -32603, {
+    code: -32603,
+    message: said,
+  })
+
+  expect(formatAgentStreamError(error)).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+  expect(classifyPreviewInterruption(error, false).message).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+})
