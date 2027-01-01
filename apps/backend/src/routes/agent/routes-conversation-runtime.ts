@@ -21,6 +21,7 @@ import { AppError } from '@/lib/errors'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { logEvent } from '@/lib/observability'
+import { redisEnabled } from '@/lib/redis'
 import { teamCapabilities } from '@/lib/team-encryption'
 
 import { agent } from './router'
@@ -100,14 +101,15 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
   }
   // Only the turn's actor steers it; anyone else's message waits its turn. Agent,
   // resource and trigger turns act as the session owner, so the owner can steer them.
+  // With no run on record to name the actor, nobody does. Without Redis none ever is.
   const active = await getActiveAgentRunForSession(conversation.userId, sessionId)
 
-  if (active?.actorUserId && active.actorUserId !== userId) {
-    refused('another_actor')
+  if (active ? active.actorUserId !== userId : redisEnabled()) {
+    refused(active ? 'another_actor' : 'no_active_run')
     throw new AppError(
       409,
       'runtime_steering_unavailable',
-      'Someone else started the running turn; send your message to run after it',
+      'Only the person who started the running turn can steer it; send your message to run after it',
     )
   }
   const messageId = steeringMessageId(groupId)
