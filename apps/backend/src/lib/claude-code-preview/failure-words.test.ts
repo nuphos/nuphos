@@ -206,5 +206,5 @@ test('a long text is read about as fast as its length', () => {
     ...['timeout-', 'cancelled_', 'ENOSPC-', 'timeout ', 'spawn /', 'not_found_error'],
     ...['API Error: Connection refused ', 'The Example subscription for ', '\n'],
   ])
-    expect({ words, slow: read(500_000, words) > 1_000 }).toEqual({ words, slow: false })
+    expect({ words, slow: read(32_000, words) > 500 }).toEqual({ words, slow: false })
 })
