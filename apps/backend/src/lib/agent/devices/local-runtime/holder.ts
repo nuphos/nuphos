@@ -10,7 +10,7 @@ import { RUNTIME_PRESENCE_HEARTBEAT_MS, publishAtOnce } from './presence'
 import { ACCESS_REMOVED_REASON, desktopFrameSchema, holderChannel } from './protocol'
 import { signInCheck } from './sign-in-check'
 import { parseFrame, streamRelay } from './stream-relay'
-import { UNSEALED } from './tunnel-purpose'
+import { UNSEALED, UNSEALED_REASON } from './tunnel-purpose'
 
 import type { RuntimeTunnel, TunnelConnection, TunnelHolderDeps } from './holder-types'
 import type { BoxMetrics } from '../metrics-schema'
@@ -162,7 +162,9 @@ export async function attachRuntimeTunnel(
           ) {
             streams.delete(s)
             connection.send({ t: 'close', s })
-            void toStream(s, { t: 'close', code: 4003, reason: ACCESS_REMOVED_REASON })
+            const reason = message.actorId ? ACCESS_REMOVED_REASON : UNSEALED_REASON
+
+            void toStream(s, { t: 'close', code: 4003, reason })
           }
 
         return

@@ -11,8 +11,10 @@ import {
   TUNNEL_CLOSE_SUPERSEDED,
 } from './holder'
 import { createMemoryPresenceStore } from './presence'
+import { closeUnsealed } from './recheck'
 import { processSingleton } from './singleton'
 import { DeviceRuntimeSocket, openLocalRuntimeSocket } from './socket'
+import { UNSEALED_REASON } from './tunnel-purpose'
 
 import type { TunnelBus } from './bus'
 import type { RuntimeTunnel } from './holder'
@@ -363,11 +365,19 @@ describe('local runtime tunnel', () => {
       JSON.stringify({ t: 'revoke-actor', teamId: 't1' }),
     )
     await eventually(() => has(terminal, 'close'))
+    expect(terminal.events.find((event) => event.type === 'close')?.reason).toBe(UNSEALED_REASON)
     for (const stream of [turn, elsewhere]) {
       stream.socket.send('still here')
       await eventually(() => has(stream, 'message'))
       expect(has(stream, 'close')).toBe(false)
     }
+  })
+
+  test('a team’s computers that cannot be looked up are logged, and nothing fails', async () => {
+    // No database is connected here.
+    const lines = await logged('warn', () => closeUnsealed('t1', ['alice']))
+
+    expect(lines.map((line) => line.event)).toEqual(['agent.local_runtime.close_unsealed_failed'])
   })
 
   test('an offline computer fails the connection instead of hanging, and says why', async () => {

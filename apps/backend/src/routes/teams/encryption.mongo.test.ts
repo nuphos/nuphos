@@ -2,7 +2,7 @@
 // only on a server that offers it, behind the backup gate and with no chat bridge, and once on it
 // stays on and connects none.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -191,17 +191,34 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     const files = [await storeFile(TEAM), await storeFile(TEAM)]
     const elsewhere = await storeFile(new ObjectId())
 
-    // An editor's computer, to hear what it is told to close.
-    await agentDevices().insertOne({ userId: EDITOR.toHexString(), deviceId: 'd1' } as never)
+    // Every computer the team may use is told what to close, and one that cannot be told stops
+    // nothing: an editor's own, a Box whose creator left, and one shared by someone outside.
+    const teamId = TEAM.toHexString()
+    const computers = [
+      { userId: EDITOR.toHexString(), deviceId: 'own' },
+      { userId: 'left', deviceId: 'box', box: { provider: 'instabox', teamId } },
+      { userId: 'outside', deviceId: 'shared', access: [{ teamId }] },
+      { userId: 'outside', deviceId: 'unreachable', access: [{ teamId }] },
+      { userId: 'outside', deviceId: 'elsewhere', access: [{ teamId: teamIds[1] }] },
+    ]
+
+    await agentDevices().insertMany(computers as never)
     const told: unknown[] = []
-    const stop = await tunnelBus().subscribe(holderChannel(EDITOR.toHexString(), 'd1'), (raw) => {
-      told.push(JSON.parse(raw))
+    const publish = spyOn(tunnelBus(), 'publish').mockImplementation((channel, raw) => {
+      if (channel.endsWith('unreachable')) return Promise.reject(new Error('bus down'))
+      told.push([channel, JSON.parse(raw)])
+
+      return Promise.resolve(1)
     })
     const response = await enable(ADMIN)
 
-    stop()
-    await agentDevices().deleteOne({ userId: EDITOR.toHexString() })
-    expect(told).toEqual([{ t: 'revoke-actor', teamId: TEAM.toHexString() }])
+    publish.mockRestore()
+    await agentDevices().deleteMany({ deviceId: { $in: computers.map((c) => c.deviceId) } })
+    expect(told).toEqual(
+      computers
+        .slice(0, 3)
+        .map((c) => [holderChannel(c.userId, c.deviceId), { t: 'revoke-actor', teamId }]),
+    )
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
       capabilities: TeamCapabilities
