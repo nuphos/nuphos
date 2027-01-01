@@ -5,8 +5,16 @@ import { requestedNuphosTool } from './requested-nuphos-tool'
 import type { OpenAbPermissionRequest } from './openab-acp-session'
 import type { KnownTool } from './requested-nuphos-tool'
 
-/** The tools an unattended turn may use on a channel that woke it: read it, and answer or react there. */
-const WAKING_CHANNEL_TOOLS = new Set(['channel_read', 'channel_post', 'message_react'])
+/**
+ * The tools an unattended turn may use on a channel that woke it: read it, answer or react
+ * there, and keep its shared instructions, which takes its owner's own post asking for it.
+ */
+const WAKING_CHANNEL_TOOLS = new Set([
+  'channel_read',
+  'channel_post',
+  'channel_set_instructions',
+  'message_react',
+])
 
 /**
  * Whether an automatic turn may run this call without asking. Only reading the

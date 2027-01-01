@@ -72,7 +72,11 @@ Ops (`{ ops: [ … ] }`, applied in order, atomically):
 
 `upsertObjects` replaces an object with the same `id` and appends a new one. To
 change one frame's HTML, GET the design, find the frame, and upsert it with the
-same `id` and the complete new `html`. Generate stable unique string ids
+same `id` and the complete new `html`, and name what you edited:
+`"changed": { "login": ["html"] }` on the op (also on `upsertLinks`). Only those
+fields are then replaced, so a move or retitle someone made since your GET
+survives. A name that is not a field of that item fails the whole request with
+`design_unknown_field`. Generate stable unique string ids
 locally. Deleting a frame drops the links attached to it.
 
 Link to the design in your answer so the user can open it:
@@ -115,6 +119,6 @@ Link to the design in your answer so the user can open it:
 
 1. GET the design; identify the frame(s) by the ids or titles the user gave.
 2. Upsert each changed frame with its full new `html`, same `id`, same position
-   unless asked to move it.
+   unless asked to move it, and list the edited fields in `changed`.
    Keep its `data-goto` hotspots unless the flow changed.
 3. Say in one or two sentences what changed; do not paste the HTML.

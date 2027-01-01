@@ -10,7 +10,7 @@ import { authSession } from '../../auth-session.ts'
 import { backendProxyEnv, keepBackendProxyIn } from '../../backend-socket.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
-import { keysFor } from '../../vault/conversation.ts'
+import { encrypts, keysFor } from '../../vault/conversation.ts'
 import { leftAloneDir } from '../app-paths.ts'
 import { readAutoInstall, writeAutoInstall } from '../auto-update-electron.ts'
 import { dialDeviceTunnel, syncDeviceRegistration } from '../device-controller.ts'
@@ -152,7 +152,7 @@ const controllerDeps: LocalRuntimeControllerDeps = {
       ...localToolStreams(bundleRoot(), askAccessibility),
       ...browserStreams,
       connectTerminal: createDockTerminalStream,
-      ...runtimeSockets(keysFor, dataDir(), () => readDeviceIdentity().deviceId, runtime),
+      ...runtimeSockets(keysFor, dataDir(), () => readDeviceIdentity().deviceId, runtime, encrypts),
       status,
       onChange,
       ...macScreen.deps(status, () => controller.state().userId, instances),

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError } from '@/lib/errors'
+import { useDb } from '@/lib/test/doubles/db'
 
+import { assertSealedSettings } from './device-settings-sealed'
 import { createDeviceAgentRoutes } from './routes-device-agents'
 
 import type { DeviceAgentRouteDeps } from './routes-device-agents'
@@ -27,6 +29,12 @@ const box: AgentDevice = {
   createdAt: new Date(0),
   updatedAt: new Date(0),
 }
+let encryption: { state: string } | undefined
+
+useDb({
+  db: () => ({ collection: () => ({ findOne: () => Promise.resolve({ encryption }) }) }),
+} as never)
+
 const logged: string[] = []
 let restore: (() => void)[] = []
 
@@ -42,12 +50,18 @@ beforeEach(() => {
 })
 afterEach(() => {
   for (const undo of restore) undo()
+  encryption = undefined
 })
 
 /** Teammates use the Box; `owner` made it. */
 function app(
   overrides: Partial<DeviceAgentRouteDeps> = {},
-  { actor = 'owner', sessionId = 'session' as string | undefined, remote = true } = {},
+  {
+    actor = 'owner',
+    sessionId = 'session' as string | undefined,
+    remote = true,
+    sealedSettings = true,
+  } = {},
 ) {
   const calls: unknown[][] = []
   const note =
@@ -64,6 +78,7 @@ function app(
         ? Promise.resolve(box)
         : Promise.reject(new AppError(403, 'owner_only', refusal)),
     verifyRecently: note('verified'),
+    assertSealed: () => Promise.resolve(),
     isMember: () => Promise.resolve(true),
     getPresence: () =>
       Promise.resolve({
@@ -72,6 +87,7 @@ function app(
         status: {
           agents: {},
           agentInstances: true,
+          sealedSettings,
           agentInventory: ['custom'],
           ...(remote && { customAgentRemote: true }),
         },
@@ -228,4 +244,24 @@ test('a malformed or oversized program is refused before anything else', async (
   ])
     expect((await put(bad)).status).toBe(400)
   expect(calls).toEqual([])
+})
+
+test('an encrypted team’s program reaches the computer only sealed, its name beside it', async () => {
+  encryption = { state: 'on' }
+  const { put, calls } = app({ assertSealed: assertSealedSettings })
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+
+  expect(await put()).toMatchObject({ status: 409, code: 'team_end_to_end_encrypted' })
+  expect(calls).toEqual([])
+  expect((await put({ ...program, sealed, label: 'My agent' })).status).toBe(201)
+  expect(calls[1]?.[2]).toEqual({ sealed })
+  expect(calls.at(-1)).toEqual(['named', 'transport', 'box', 'My agent'])
+
+  const older = app({ assertSealed: assertSealedSettings }, { sealedSettings: false })
+
+  expect(await older.put({ sealed })).toMatchObject({
+    status: 409,
+    code: 'computer_update_required',
+  })
+  expect(older.calls).toEqual([])
 })

@@ -5,6 +5,7 @@ import ai.nuphos.android.data.TeamBoardsApi
 import ai.nuphos.android.data.serverCode
 import ai.nuphos.android.model.TeamBoard
 import ai.nuphos.android.model.TeamBoardItem
+import ai.nuphos.android.model.canEditBoard
 import ai.nuphos.android.session.TeamBoardHost
 import ai.nuphos.android.session.TeamBoardsStore
 import ai.nuphos.android.session.attempt
@@ -178,7 +179,10 @@ internal fun TeamBoardScreen(boards: TeamBoardsStore, boardId: String, wide: Boo
     }
     val reload: () -> Unit = {
         scope.launch {
-            detail.refresh(canEdit) { Toast.makeText(context, R.string.boards_refresh_failed, Toast.LENGTH_SHORT).show() }
+            val open = (detail.state as? TeamBoardDetail.State.Open)?.board
+            val access = open?.access ?: boards.boards.firstOrNull { it.id == boardId }?.access
+            // Running a script takes a team write role on top of editing the Board, as on Desktop.
+            detail.refresh(canEdit && canEditBoard(access, canEdit)) { Toast.makeText(context, R.string.boards_refresh_failed, Toast.LENGTH_SHORT).show() }
         }
     }
     val state = detail.state

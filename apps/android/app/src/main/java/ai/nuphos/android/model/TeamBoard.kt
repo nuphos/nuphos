@@ -15,13 +15,18 @@ data class TeamBoardSummary(
     /** Its place among its neighbours; unset until somebody moves it on Desktop. */
     val position: Double? = null,
     val pinnedAt: String? = null,
+    /** `view` or `edit`, as the backend says for this member; unset from one without per-Board permissions. */
+    val access: String? = null,
 ) {
     val isPinned: Boolean get() = pinnedAt != null
 }
 
 /** One Board with its page. */
 @Serializable
-data class TeamBoard(val id: String, val title: String = "", val html: String = "")
+data class TeamBoard(val id: String, val title: String = "", val html: String = "", val access: String? = null)
+
+/** The Board's own answer; the team role only where the backend gives none (iOS `TeamBoardSummary.canEdit`). */
+internal fun canEditBoard(access: String?, teamWriter: Boolean): Boolean = access?.let { it == "edit" } ?: teamWriter
 
 /** A shared record a Board's page reads and writes. Every change names the version it started from. */
 @Serializable

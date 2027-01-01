@@ -72,6 +72,7 @@ function app(
     },
     recordRemoval: () => Promise.resolve(),
     settle: () => Promise.resolve(),
+    assertSealed: () => Promise.resolve(),
     ...overrides,
   }
   const server = new Hono<{ Variables: AuthVariables }>()

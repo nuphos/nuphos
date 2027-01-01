@@ -10,7 +10,13 @@ import type { Keys } from './turns.ts'
 
 export type SealedTeams = ReturnType<typeof sealedTeams>
 
-export function sealedTeams(keys: Keys, dir: string, deviceId: () => string) {
+/** `encrypts` tells what the app on this computer knows of a team, or without one of any. */
+export function sealedTeams(
+  keys: Keys,
+  dir: string,
+  deviceId: () => string,
+  encrypts: (teamId?: string) => boolean = () => false,
+) {
   const teams = notes(path.join(dir, 'sealed-teams'))
   const calls = notes(path.join(dir, 'sealed-calls'))
 
@@ -25,6 +31,7 @@ export function sealedTeams(keys: Keys, dir: string, deviceId: () => string) {
      * nor when what this computer kept cannot be read.
      */
     takesPlain(teamId?: string) {
+      if (encrypts(teamId)) return false
       try {
         return teamId ? !teams.has(teamId) : teams.all().length === 0
       } catch {
@@ -60,7 +67,7 @@ function kept<T>(work: () => T): T {
 }
 
 /** Ids kept as one empty file each, so a restart or a second app on the folder loses none. */
-function notes(dir: string) {
+export function notes(dir: string) {
   const named = (id: string) => createHash('sha256').update(id).digest('hex')
   const ignoring = (code: string, error: unknown) => {
     if ((error as NodeJS.ErrnoException).code !== code) throw error

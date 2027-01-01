@@ -40,6 +40,79 @@ final class InboxUITests: XCTestCase {
         try? FileManager.default.removeItem(at: sent)
     }
 
+    /// A Task's own chat asks its open question and takes the answer there.
+    func testATasksChatAsksItsQuestionAndAnswersThere() throws {
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        let card = decision("Roll out 1.4 to production?")
+        let asked = card.waitForExistence(timeout: 30)
+        sleep(1) // let the push finish before the capture
+        shot("task-chat-question")
+        XCTAssertTrue(asked, "The question is not in the Task's chat")
+        openCard("Roll out 1.4 to production?")
+        shot("task-chat-question-sheet")
+        app.buttons["Ship it"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        let body = try answerBody(session: "agent-ops", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+        XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10), "The answered question is still asked")
+        shot("task-chat-question-answered")
+    }
+
+    func testATasksChatSaysWhyAnAnswerWasRefused() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let question = "Roll out 1.4 to production now, or wait until the remaining QA checks on the staging cluster have finished?"
+        var ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
+        ask["question"] = question
+        responses["GET /agent/conversations/agent-ops"] = ["status": 200, "body": [
+            "title": "Release ops", "isOwner": true, "readOnly": false, "timelineEvents": [],
+            "messages": [["id": "m1", "role": "assistant", "parts": [["type": "text", "text": "The build is green."]]]]]]
+        responses["POST /agent/conversations/agent-ops/decisions/q-deploy/answer"] = [
+            "status": 409, "body": ["error": ["message": "Please try again."]]]
+        // Writes the fixture file, so it comes after every response above.
+        try listQuestions([InboxUITests.row("agent-ops", "Release ops", ask)])
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        XCTAssertTrue(decision(question).waitForExistence(timeout: 30))
+        sleep(1)
+        shot("task-chat-question-dark-long")
+        openCard(question)
+        app.buttons["Wait for QA"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        let inSheet = app.staticTexts["question.failure"]
+        XCTAssertTrue(inSheet.waitForExistence(timeout: 8))
+        app.buttons["Close question"].firstMatch.tap()
+        let failure = app.staticTexts["chat.decision.failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 8), "The chat does not say why")
+        XCTAssertEqual(failure.label, "Please try again.")
+        XCTAssertTrue(decision(question).exists, "The refused question is not asked again")
+        sleep(1)
+        shot("task-chat-question-refused")
+    }
+
+    /// The Task summary lists the questions on its own, so the chat reads again once it closes.
+    func testAnAnswerInTheTaskSummaryLeavesNoQuestionInTheChat() throws {
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        let question = "Roll out 1.4 to production?"
+        XCTAssertTrue(decision(question).waitForExistence(timeout: 30))
+        app.buttons["agent-summary-button"].tap()
+        // The summary's row: the chat behind asks the same question.
+        let row = app.scrollViews["agent-summary-list"].staticTexts[question]
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "No question in the summary")
+        row.tap()
+        app.buttons["Ship it"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        _ = try answerBody(session: "agent-ops", request: "q-deploy")
+        try listQuestions([])
+        XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5), "The question sheet stays up")
+        app.buttons["Close summary"].tap()
+        XCTAssertTrue(app.buttons["Close summary"].waitForNonExistence(timeout: 5), "The summary stays up")
+        XCTAssertTrue(decision(question).waitForNonExistence(timeout: 5), "The chat still asks it")
+    }
+
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         var ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]

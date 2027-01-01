@@ -12,6 +12,8 @@ if (!process.env.NUPHOS_TEST_TMPDIR) {
   process.env.NUPHOS_TEST_TMPDIR = dir
   // eslint-disable-next-line sonarjs/publicly-writable-directories -- a mkdtemp directory only we can write
   process.env.TMPDIR = dir
+  // The app keeps files beside its sign-in; a test must not write to the ones of this machine.
+  process.env.NUPHOS_CLI_CONFIG = join(dir, 'cli.yaml')
   process.on('exit', () => {
     try {
       rmSync(dir, { recursive: true, force: true })

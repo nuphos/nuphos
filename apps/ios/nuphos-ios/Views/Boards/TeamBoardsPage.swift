@@ -261,7 +261,7 @@ struct TeamBoardsPage: View {
         .listRowSeparator(.hidden)
         .accessibilityIdentifier("\(identifierPrefix).\(board.id)")
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if canEdit {
+            if TeamBoardSummary.canEdit(access: board.access, teamWriter: canEdit) {
                 Button {
                     Task { await boards.togglePin(board) }
                 } label: {
@@ -271,7 +271,7 @@ struct TeamBoardsPage: View {
             }
         }
         .contextMenu {
-            if canEdit {
+            if TeamBoardSummary.canEdit(access: board.access, teamWriter: canEdit) {
                 Button {
                     Task { await boards.togglePin(board) }
                 } label: {

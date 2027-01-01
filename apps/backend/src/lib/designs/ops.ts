@@ -85,6 +85,10 @@ export const designPageSchema = z.object({
   links: z.array(designLinkSchema).max(5000),
 })
 
+// By item id, the fields an upsert edited. Only those replace what is stored, so a field someone
+// else saved meanwhile survives; an item not named here is replaced whole.
+const changedFields = z.record(id, z.array(z.string().max(32)).max(20)).optional()
+
 export const designOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('rename'), name: z.string().trim().min(1).max(100) }),
   z.object({
@@ -100,9 +104,15 @@ export const designOpSchema = z.discriminatedUnion('op', [
     op: z.literal('upsertObjects'),
     pageId: id,
     objects: z.array(designObjectSchema).max(500),
+    changed: changedFields,
   }),
   z.object({ op: z.literal('deleteObjects'), pageId: id, objectIds: z.array(id).max(2000) }),
-  z.object({ op: z.literal('upsertLinks'), pageId: id, links: z.array(designLinkSchema).max(500) }),
+  z.object({
+    op: z.literal('upsertLinks'),
+    pageId: id,
+    links: z.array(designLinkSchema).max(500),
+    changed: changedFields,
+  }),
   z.object({ op: z.literal('deleteLinks'), pageId: id, linkIds: z.array(id).max(5000) }),
 ])
 
@@ -141,10 +151,41 @@ function replacePage(pages: DesignPage[], next: DesignPage): DesignPage[] {
   return pages.map((p) => (p.id === next.id ? next : p))
 }
 
+/** `next` over `item`: all of it, or just the `fields` it says it edited. */
+function overlay<T extends object>(item: T, next: T, fields: string[] | undefined): T {
+  // Another type is another object: a field-by-field mix of the two need not be valid.
+  if (!fields || ('type' in item && 'type' in next && item.type !== next.type)) return next
+
+  return { ...item, ...Object.fromEntries(fields.map((key) => [key, next[key as keyof T]])) }
+}
+
+/** A `changed` name the item's schema lacks is an error: ignoring it would drop the edit. */
+function assertKnownFields(item: DesignObject | DesignLink, fields: string[] = []): void {
+  const { shape } =
+    'type' in item ? designObjectSchema.optionsMap.get(item.type)! : designLinkSchema
+  const unknown = fields.find((name) => !Object.hasOwn(shape, name))
+
+  if (unknown === undefined) return
+  const message = `changed names "${unknown}", which is not a field of ${item.id}`
+
+  throw new AppError(400, 'design_unknown_field', message)
+}
+
 /** Replace by id, keep order for existing entries, append new ones. */
-function upsert<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+function upsert<T extends DesignObject | DesignLink>(
+  current: T[],
+  incoming: T[],
+  changed: Record<string, string[]> = {},
+): T[] {
   const byId = new Map(incoming.map((item) => [item.id, item]))
-  const kept = current.map((item) => byId.get(item.id) ?? item)
+  const fieldsOf = ({ id }: T) => (Object.hasOwn(changed, id) ? changed[id] : undefined)
+
+  for (const item of incoming) assertKnownFields(item, fieldsOf(item))
+  const kept = current.map((item) => {
+    const next = byId.get(item.id)
+
+    return next ? overlay(item, next, fieldsOf(item)) : item
+  })
   const seen = new Set(current.map((item) => item.id))
 
   return [...kept, ...incoming.filter((item) => !seen.has(item.id))]
@@ -210,7 +251,7 @@ export function applyDesignOp(doc: Doc, op: DesignOp): Doc {
     }
     case 'upsertObjects': {
       const page = pageOrThrow(doc.pages, op.pageId)
-      const objects = upsert(page.objects, op.objects as DesignObject[])
+      const objects = upsert(page.objects, op.objects as DesignObject[], op.changed)
 
       return {
         ...doc,
@@ -229,7 +270,10 @@ export function applyDesignOp(doc: Doc, op: DesignOp): Doc {
     }
     case 'upsertLinks': {
       const page = pageOrThrow(doc.pages, op.pageId)
-      const links = validLinks(page.objects, upsert(page.links, op.links as DesignLink[]))
+      const links = validLinks(
+        page.objects,
+        upsert(page.links, op.links as DesignLink[], op.changed),
+      )
 
       return { ...doc, pages: replacePage(doc.pages, { ...page, links }) }
     }

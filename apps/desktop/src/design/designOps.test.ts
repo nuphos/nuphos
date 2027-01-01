@@ -56,7 +56,7 @@ test('a moved frame becomes one upsert; a removed one a delete', () => {
 
   assert.deepEqual(diffDesignOps(base, local), [
     { op: 'deleteObjects', pageId: 'p', objectIds: ['b'] },
-    { op: 'upsertObjects', pageId: 'p', objects: [frame('a', 300)] },
+    { op: 'upsertObjects', pageId: 'p', objects: [frame('a', 300)], changed: { a: ['x'] } },
   ])
 })
 
@@ -119,4 +119,42 @@ test('an undo step costs only what someone else changed', () => {
 
   assert.deepEqual(rebased?.objects[0], { ...frame('a', 5), title: 'theirs' })
   assert.equal(rebased?.objects[1], step[0]?.objects[1])
+})
+
+test('two edits to different fields of one object both survive, saved or polled', () => {
+  const base = design([page('p', [note('n')])])
+  const mine = design([page('p', [{ ...note('n'), x: 40 }])])
+  const theirs = design([page('p', [note('n', 'theirs')])], 'd', '2')
+  const both = [{ ...note('n', 'theirs'), x: 40 }]
+
+  // Their edit is already stored when this save arrives.
+  assert.deepEqual(applyDesignOps(theirs, diffDesignOps(base, mine)).pages[0]!.objects, both)
+  // Their edit is polled while this one is unsaved, and the next save leaves it alone.
+  const merged = mergeDesign(base, mine, theirs)
+
+  assert.deepEqual(merged.pages[0]!.objects, both)
+  assert.deepEqual(diffDesignOps(theirs, merged), [
+    { op: 'upsertObjects', pageId: 'p', objects: both, changed: { n: ['x'] } },
+  ])
+})
+
+test('an upsert that changes the type replaces the whole object', () => {
+  const doc = design([page('p', [note('n')])])
+  const next = applyDesignOps(doc, [
+    { op: 'upsertObjects', pageId: 'p', objects: [frame('n')], changed: { n: ['type'] } },
+  ])
+
+  assert.deepEqual(next.pages[0]!.objects, [frame('n')])
+})
+
+test('a merge across a type change is saved whole, without field names', () => {
+  const base = design([page('p', [note('n')])])
+  const mine = design([page('p', [{ ...note('n'), x: 40 }])])
+  const theirs = design([page('p', [frame('n')])], 'd', '2')
+  const merged = mergeDesign(base, mine, theirs)
+
+  // The frame's own field names are not a note's: the server would refuse the save.
+  assert.deepEqual(diffDesignOps(theirs, merged), [
+    { op: 'upsertObjects', pageId: 'p', objects: [{ ...note('n'), x: 40 }], changed: {} },
+  ])
 })

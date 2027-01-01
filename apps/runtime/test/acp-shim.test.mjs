@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { lstat, mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -3797,17 +3797,16 @@ rl.on('line', line => {
   )
 })
 
-test('minimax runs `mcode acp` with its .minimax directory shared from the runtime home', async () => {
+test('minimax runs `mcode acp` on the runtime home’s data directory, not a link to it', async () => {
   await withShim('minimax', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
     assert.deepEqual(children[1].command, ['mcode', 'acp'])
     assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
-    assert.equal(
-      await realpath(join(seen.env.HOME, '.minimax')),
-      await realpath(join(home, '.minimax')),
-    )
+    // mcode files its login under this path, so it must be the one the sign-in used.
+    assert.equal(children[1].env.MINIMAX_DATA_DIR, join(home, '.minimax'))
+    assert.equal(await lstat(join(seen.env.HOME, '.minimax')).catch(() => null), null)
     // No system prompt over ACP: the instructions lead the first prompt.
     assert.equal(seen.params._meta?.rules, undefined)
     const prompt = (
@@ -4145,7 +4144,12 @@ test('omp’s channel calls reach the backend under the tool’s name, and no ot
     )[0].params.toolCall.title
 
   assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
-  for (const tool of ['channel_read', 'channel_post', 'message_react']) {
+  for (const tool of [
+    'channel_read',
+    'channel_post',
+    'channel_set_instructions',
+    'message_react',
+  ]) {
     assert.equal(announced(`${prefix}${tool}`), `mcp__nuphos-tools__${tool}`)
     assert.equal(asked(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
   }
@@ -4233,10 +4237,7 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
     assert.ok(session.HOME.startsWith(join(hostHome, '.nuphos', 'session-homes')))
     const minimax = agentEnv('minimax', ctx, runtimeEnv)
 
-    assert.equal(
-      await realpath(join(minimax.HOME, '.minimax')),
-      await realpath(join(providerHome, '.minimax')),
-    )
+    assert.equal(minimax.MINIMAX_DATA_DIR, join(providerHome, '.minimax'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }

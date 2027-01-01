@@ -1,8 +1,11 @@
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { commitLocalAgentInstance } from '@/lib/agent/devices/local-runtime/instances'
+import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { AppError } from '@/lib/errors'
+import { isEnvelope } from '@/lib/identity/encryption'
+import { assertOpensSettings } from '@/lib/team-encryption'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { requireRuntimeInstance } from './runtime-catalog'
@@ -272,6 +275,10 @@ export async function submitRuntimeLoginCode(
   code: string,
 ): Promise<RuntimeLoginStatus> {
   await requireLoginInstance(teamId, runtimeId, userId)
+  const ref = parseLocalRuntimeId(runtimeId)
+
+  if (ref && isEnvelope(code))
+    assertOpensSettings((await runtimePresenceStore().get(ref.userId, ref.deviceId))?.status)
   const doc = await readRuntimeLogin(teamId, runtimeId, userId)
 
   if (doc.attemptId !== attemptId)

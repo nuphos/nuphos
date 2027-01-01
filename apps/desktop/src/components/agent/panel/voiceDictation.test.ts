@@ -89,13 +89,28 @@ test('a take given up during the permission prompt stops the microphone it gets'
 })
 
 test('writes a Chinese transcript in Traditional characters, as the mobile apps do', async () => {
-  const chinese = { text: '我们为什么在这里', language: 'chinese' }
+  const chinese = { text: '我们用 GitHub 发布软件', language: 'chinese' }
+  const traditional = '我們用 GitHub 發佈軟件'
 
-  assert.equal(await dictationText(chinese, 'zh-TW'), '我們為什麼在這裡')
-  assert.equal(await dictationText(chinese, 'en'), '我們為什麼在這裡')
-  assert.equal(await dictationText(chinese, 'zh-CN'), '我们为什么在这里')
-  assert.equal(await dictationText({ text: 'ship it', language: 'english' }, 'zh-TW'), 'ship it')
-  assert.equal(await dictationText({ text: '这里', language: null }, 'zh-TW'), '这里')
+  assert.equal(await dictationText(chinese, 'zh-TW', ['zh-Hant-TW']), traditional)
+  assert.equal(await dictationText(chinese, 'en', ['en-US']), traditional)
+  assert.equal(
+    await dictationText({ text: 'ship it', language: 'english' }, 'zh-TW', []),
+    'ship it',
+  )
+  assert.equal(await dictationText({ text: '这里', language: null }, 'zh-TW', []), '这里')
+})
+
+test('keeps Simplified characters when the first Chinese language listed is Simplified', async () => {
+  const chinese = { text: '我们用 GitHub 发布软件', language: 'chinese' }
+  const traditional = '我們用 GitHub 發佈軟件'
+
+  assert.equal(await dictationText(chinese, 'zh-CN', ['zh-Hant-TW']), chinese.text)
+  assert.equal(await dictationText(chinese, 'en', ['en-US', 'zh-Hans-US']), chinese.text)
+  assert.equal(await dictationText(chinese, 'en', ['en-US', 'zh-Hans-HK']), chinese.text)
+  assert.equal(await dictationText(chinese, 'en', ['en-US', 'zh-Hant-TW', 'zh-CN']), traditional)
+  // The app's own language outranks the system's.
+  assert.equal(await dictationText(chinese, 'zh-TW', ['zh-Hans-CN']), traditional)
 })
 
 test('silence reads as level 0 and a full-scale signal as nearly 1', () => {

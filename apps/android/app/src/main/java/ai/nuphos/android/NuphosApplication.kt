@@ -110,7 +110,7 @@ class NuphosApplication : Application() {
         ai.nuphos.android.session.AiAccess.onRevoked = { pushNotifications.reset(clearPending = false); incomingShares.identityReset() }
         ai.nuphos.android.vault.TeamKeys.install(this)
         authSession.onIdentityReset = {
-            ai.nuphos.android.vault.TeamKeys.identityReset()
+            ai.nuphos.android.vault.TeamKeys.lock()
             // The phone's own runtime never keeps serving the previous account (#6328).
             ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()

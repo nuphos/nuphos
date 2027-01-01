@@ -26,6 +26,7 @@ const TEXT = new Map<string, Record<string, At>>([
     },
   ],
   ['channel_post', { text: (args) => args.channelId }],
+  ['channel_set_instructions', { instructions: (args) => args.channelId }],
   ['report_task', { summary: (_, turn) => turn.parentId }],
   ['update_self', { name: named }],
   ['create_bot', { name: named }],
@@ -145,7 +146,7 @@ export function textSealed(
     const text = said[field]
     const recordId = at(said, turn)
 
-    // The backend refuses a blank one, which it could not tell once sealed.
+    // The backend refuses a blank one, or clears by it, which it could not tell once sealed.
     if (text === undefined || (typeof text === 'string' && !text.trim())) continue
     if (typeof text !== 'string' || typeof recordId !== 'string')
       return { problem: `\`${field}\` could not be sealed here, so nothing was sent.` }

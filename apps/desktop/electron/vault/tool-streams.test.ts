@@ -269,6 +269,15 @@ test('two apps on one folder both know the teams either worked for', () => {
 
   writeFileSync(path.join(damaged, 'sealed-teams'), '')
   assert.equal(teamsIn(damaged).takesPlain('c'), false, 'a folder that cannot be read')
+  // What the app on this computer knows counts before the first sealed work arrives.
+  const told = sealedTeams(
+    async () => held,
+    folder(),
+    () => DEVICE,
+    (teamId) => !teamId || teamId === 'a',
+  )
+
+  assert.deepEqual(['a', 'b', undefined].map(told.takesPlain), [false, true, false])
 })
 
 test('once a team’s calls came sealed, this computer runs none of its that did not', async () => {

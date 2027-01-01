@@ -71,6 +71,7 @@ const RULES = {
   'nuphos-tools_memory_get': 'allow',
   'nuphos-tools_channel_read': 'allow',
   'nuphos-tools_channel_post': 'allow',
+  'nuphos-tools_channel_set_instructions': 'allow',
   'nuphos-tools_message_react': 'allow',
   'nuphos-tools_local_exec': 'allow',
   'nuphos-tools_local_terminal': 'allow',

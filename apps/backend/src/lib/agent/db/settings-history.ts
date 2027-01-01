@@ -4,6 +4,7 @@ import { agentConversations, liveAttachment } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { RuntimeFallbackReason } from './timeline-events'
+import type { RuntimeDefaults } from '@/lib/claude-code-preview/openab-acp-session'
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import type { Filter, UpdateFilter } from 'mongodb'
 
@@ -104,6 +105,28 @@ export function conversationSettings(doc: SettingsDoc): Settings {
   }
 
   return settings
+}
+
+/**
+ * The pick a new session or Task starts on. A model the runtime switched to on its own, as
+ * Claude Code does after a refusal, stays with its session and never replaces the pick.
+ */
+export function savedPick(
+  doc: Partial<
+    Pick<AgentConversation, 'claudeCodePreview' | 'initialSessionConfig' | 'settingsHistory'>
+  >,
+): RuntimeDefaults {
+  const attachment = liveAttachment(doc)
+  const pick = attachment ? storedPick(attachment) : (doc.initialSessionConfig ?? {})
+  let { model } = pick
+
+  for (const change of (doc.settingsHistory ?? []).toReversed()) {
+    if (!change.model) continue
+    if (change.via !== 'runtime_reported' || !change.model.from) break
+    model = change.model.from.value
+  }
+
+  return model ? { ...pick, model } : pick
 }
 
 /** The fields whose value differs; null when none does. Names alone are no change. */

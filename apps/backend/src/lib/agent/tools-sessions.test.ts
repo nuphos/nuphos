@@ -224,12 +224,12 @@ useAgentDb({
       }
     }
     expect(options).toMatchObject({ teamId: 'team', fromIndex: 7, limit: 1 })
-    expect(['other', 'group']).toContain(options.sessionId)
+    expect(['other', 'own', 'group']).toContain(options.sessionId)
 
     return {
       conversation: {
         sessionId: 'other',
-        userId: 'owner',
+        userId: options.sessionId === 'own' ? 'u' : 'owner',
         title: 'Long turn',
         createdAt: new Date(0),
         messageCount: 9,
@@ -279,11 +279,25 @@ test('read_conversation returns termination records outside the clipped transcri
 test("read_conversation returns a Bot's full instructions, not the clipped update_self call", async () => {
   const tool = createSessionTools('u', 'c', 'team').read_conversation!
   const result = await tool.execute!(
-    { label: 'Read Bot', session_id: 'other', from_index: 7, limit: 1 },
+    { label: 'Read Bot', session_id: 'own', from_index: 7, limit: 1 },
     { toolCallId: 'read', messages: [] },
   )
 
   expect(result).toMatchObject({ instructions: botInstructions })
+  expect(result).not.toHaveProperty('sharedInstructions')
+})
+
+test("read_conversation returns a teammate's Bot instructions as shared text", async () => {
+  const tool = createSessionTools('u', 'c', 'team').read_conversation!
+  const result = await tool.execute!(
+    { label: 'Read Bot', session_id: 'other', from_index: 7, limit: 1 },
+    { toolCallId: 'read', messages: [] },
+  )
+
+  expect(result).toMatchObject({
+    sharedInstructions: fenceUntrusted('channel-setup', botInstructions, ''),
+  })
+  expect(result).not.toHaveProperty('instructions')
 })
 
 test("read_conversation returns a group's shared instructions the way channel_read does", async () => {
