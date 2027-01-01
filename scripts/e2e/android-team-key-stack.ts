@@ -1,7 +1,6 @@
 // The backend and other devices for Android's live TeamKeyFixtureDeviceTest, with the Desktop app's vault code.
 // `$E2E_ARTIFACTS/team-key.json` holds the test's arguments. Encryption goes on in this throwaway database only.
 // Create `$E2E_ARTIFACTS/phone-done` when the test ends.
-import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -11,6 +10,7 @@ import { openField, sealField } from '../../apps/desktop/electron/vault/envelope
 import { unwrapTeamKey, wrapTeamKey } from '../../apps/desktop/electron/vault/team-key.ts'
 import { holderOf, linkOf } from '../../apps/desktop/electron/vault/team-proof.ts'
 
+import { documentsWith } from './documents-with.ts'
 import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
 import { sealedComputer } from './sealed-computer.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
@@ -62,31 +62,6 @@ async function computer(who: Awaited<ReturnType<typeof person>>, name: string, t
   const { recipient } = await who.call('POST', `${teamKey}/recipients`, { deviceId: device.id })
 
   return { ...key, recipientId: String(recipient.id) }
-}
-
-/** How many documents of the whole database hold any of these words. */
-function documentsWith(words: string[]): number {
-  const script = `
-    import { MongoClient } from 'mongodb'
-    const [uri, name, ...words] = process.argv.slice(1)
-    const client = await new MongoClient(uri).connect()
-    let found = 0
-    let read = 0
-    for (const { name: collection } of await client.db(name).listCollections().toArray())
-      for await (const one of client.db(name).collection(collection).find()) {
-        read++
-        if (words.some((word) => JSON.stringify(one).includes(word))) found++
-      }
-    await client.close()
-    if (read === 0) throw new Error('The database is empty')
-    console.log(found)`
-
-  return Number(
-    execFileSync('bun', ['-e', script, mongoUri, DATABASE, ...words], {
-      cwd: resolve(import.meta.dirname, '../../apps/backend'),
-      timeout: 30_000,
-    }).toString(),
-  )
 }
 
 let failed = false
@@ -292,7 +267,7 @@ try {
   console.log(
     'PASS the phone’s turn is stored sealed, reaches the computer’s agent, and so is the reply',
   )
-  const holding = documentsWith([POST, REPLY, ASK, ANSWER])
+  const holding = documentsWith(mongoUri, DATABASE, [POST, REPLY, ASK, ANSWER])
 
   if (holding !== 0) throw new Error(`${String(holding)} documents hold the words`)
   console.log('PASS no document in the database holds the words of the posts or the turn')
