@@ -16,6 +16,8 @@ for (const [key, value] of Object.entries({
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const tails: number[] = []
+/** A new one makes the next read of the chat find a change. */
+let title = 'c'
 /** Holds the longer read a link to an older post starts, until a test lets it answer. */
 let hold: Promise<void> | undefined
 const stored = Array.from({ length: 1_500 }, (_, i) => ({ id: `m${String(i)}` }))
@@ -26,7 +28,12 @@ mock.module('../../api.ts', () => ({
       tails.push(opts.tail)
       if (opts.tail === 1_000) await hold
 
-      return { title: 'c', messageCount: stored.length, messages: stored.slice(-opts.tail) }
+      return {
+        title,
+        messageCount: stored.length,
+        messages: stored.slice(-opts.tail),
+        messagesFirstIndex: stored.length - opts.tail,
+      }
     },
     agentListChannelAgents: async () => ({ agents: [] }),
   },
@@ -40,7 +47,7 @@ mock.module('../../lib/chatSwitchTiming.ts', () => ({ useChatSwitchShown: () => 
 
 const { QueryClientProvider } = await import('@tanstack/react-query')
 const { createQueryClient } = await import('../../lib/query/client')
-const { useChannel } = await import('./useChannel.ts')
+const { loadChannel, showOlderPosts, useChannel } = await import('./useChannel.ts')
 const { openChannelAtPost, usePostJump } = await import('./postJump.ts')
 const { createRoot } = await import('react-dom/client')
 
@@ -170,6 +177,55 @@ test('a chat left for the Inbox and opened there at an older post still goes to 
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
   assert.deepEqual({ jump, loaded }, { jump: 'm700', loaded: 1_000 })
   await act(async () => root.unmount())
+  client.clear()
+  tails.splice(0)
+})
+
+test('older posts a search shows stay through a refresh, until the chat is left', async () => {
+  let posts: { id: string }[] = []
+  let first: number | undefined
+
+  function Probe() {
+    const { detail } = useChannel('t', 'searched')
+
+    posts = detail?.messages ?? []
+    first = detail?.messagesFirstIndex
+
+    return null
+  }
+  const client = createQueryClient()
+  const root = createRoot(document.createElement('div'))
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  const refresh = async () => {
+    const read = await act(async () => loadChannel(client, 't', 'searched'))
+
+    return { loaded: read.detail.messages.length, first: read.detail.messagesFirstIndex }
+  }
+
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Probe />
+      </QueryClientProvider>,
+    ),
+  )
+  await settle()
+  assert.deepEqual({ loaded: posts.length, first }, { loaded: 200, first: 1_300 })
+
+  await act(async () => showOlderPosts(client, 't', 'searched', stored as never))
+  await settle()
+  assert.deepEqual({ loaded: posts.length, first }, { loaded: 1_500, first: 0 })
+  assert.deepEqual(
+    posts.map((post) => post.id),
+    stored.map((post) => post.id),
+  )
+  assert.deepEqual(await refresh(), { loaded: 1_500, first: 0 }, 'nothing new')
+  title = 'renamed'
+  assert.deepEqual(await refresh(), { loaded: 1_500, first: 0 }, 'a change')
+
+  await act(async () => root.unmount())
+  title = 'renamed again'
+  assert.deepEqual(await refresh(), { loaded: 200, first: 1_300 }, 'left')
   client.clear()
   tails.splice(0)
 })

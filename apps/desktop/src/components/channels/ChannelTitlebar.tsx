@@ -1,13 +1,20 @@
 import { clsx } from 'clsx'
+import { Search } from 'lucide-react'
+import { useRef, useState } from 'react'
 
+import { useWorkspacePane } from '../../app/workspace/WorkspacePaneContext'
+import { useFindShortcut } from '../../hooks/useFindShortcut'
+import { t } from '../../i18n'
 import { SessionParticipants } from '../agent/SessionParticipants'
 import { CallPill } from '../live-voice/CallPill'
+import { IconButton } from '../ui/icon-button'
 
 import { ChannelHeading } from './BotDetails'
 import { BotStatusPill } from './BotStatusPill'
+import { ChannelSearch } from './ChannelSearch'
 
-import type { useChannel } from './useChannel'
 import type { UserInfo } from '../../types'
+import type { useChannel } from './useChannel'
 import type { ReactNode, RefObject } from 'react'
 
 /** A channel's title row: its name, a Bot's status, and the people in a group chat. */
@@ -39,12 +46,18 @@ export function ChannelTitlebar({
   grip?: ReactNode
   leading?: ReactNode
   className?: string
-  /** The transcript the status pill scrolls to a Bot's question. */
+  /** The transcript: the status pill scrolls it to a Bot's question, and ⌘F in it searches. */
   scrollRef: RefObject<HTMLDivElement | null>
   onOpenTask?: (sessionId: string) => void
   onOpenNuphosLink?: (href: string, beside?: boolean) => boolean
   onOpenComputers?: () => void
 }) {
+  const [searching, setSearching] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const paneActive = useWorkspacePane()?.active !== false
+
+  useFindShortcut(scrollRef, searchRef, paneActive, setSearching)
+
   return (
     <div
       className={clsx(
@@ -66,6 +79,13 @@ export function ChannelTitlebar({
         />
       </div>
       <CallPill sessionId={channelId} />
+      <IconButton
+        label={t('Find in conversation')}
+        shortcut="mod+f"
+        icon={<Search />}
+        disabled={!detail}
+        onClick={() => setSearching(!searching)}
+      />
       {/* A Bot's 1:1 chat stays the two of you; a group chat starts from "+" on Bots. */}
       {!bot && (
         <SessionParticipants
@@ -87,6 +107,13 @@ export function ChannelTitlebar({
         />
       )}
       {grip}
+      {searching && detail && (
+        <ChannelSearch
+          {...{ teamId, channelId, detail }}
+          inputRef={searchRef}
+          onClose={() => setSearching(false)}
+        />
+      )}
     </div>
   )
 }
