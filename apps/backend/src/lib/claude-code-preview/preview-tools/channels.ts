@@ -28,6 +28,7 @@ import {
   speakerIn,
   teammates,
   openChannel,
+  openBotChat,
 } from './channel-members'
 import { post } from './channel-post-input'
 import { requestOwner } from './decision-requests'
@@ -98,11 +99,12 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   // Bot DM, which a pair of Bots has only one of (#7440).
   const bots = [speaker.sessionId, ...agents]
   const direct = invitees.length === 0 && agents.length === 1
+  const existing = alone ? await openBotChat(ctx.teamId, chatOwner, speaker) : undefined
   const sessionId = direct
     ? await openBotDmOf(ctx.teamId, self.userId, [bots[0]!, bots[1]!], input.name, ctx.sessionId)
-    : await openChannel(ctx.teamId, chatOwner, input.name, !alone)
+    : (existing ?? (await openChannel(ctx.teamId, chatOwner, input.name, !alone)))
 
-  if (!direct)
+  if (!direct && !existing)
     for (const id of bots) {
       const chat = await addChannelAgent(sessionId, id, self.userId)
 
@@ -173,7 +175,7 @@ export function channelToolModule(inChat = false): PreviewToolModule {
         description:
           'Open a new Nuphos channel (a chat in the Chats sidebar) with teammates or Bots, ' +
           'with you in it as a member. With one teammate and no Bots it is a one-to-one chat ' +
-          'between you and them: your owner is not in it, though they can read it, so name your ' +
+          'between you and them (the one they already have with you, if any): your owner is not in it, though they can read it, so name your ' +
           'owner in `people` too when they should take part. More than that is a group chat ' +
           'your owner is in. Use it when the user asks you to start a ' +
           'channel or chat with people, or when work needs several teammates (or agents) to ' +

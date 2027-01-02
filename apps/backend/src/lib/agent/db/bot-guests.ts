@@ -18,14 +18,13 @@ export const guestOf = (
   ownerId: string,
 ) => Boolean(chat.guestAgentIds?.includes(agentSessionId)) && ownerAbsent(chat, ownerId)
 
-/** Whether a Bot is still in any chat a teammate brought it into without its owner. */
-export async function guestSomewhere(agentSessionId: string, ownerId: string, teamId: string) {
+/** Whether a Bot is still in any chat without its owner. */
+export async function inChatWithoutOwner(agentSessionId: string, ownerId: string, teamId: string) {
   const chat = await agentConversations().findOne(
     {
       teamId,
       kind: 'channel',
       agentSessionIds: agentSessionId,
-      guestAgentIds: agentSessionId,
       userId: { $ne: ownerId },
       participantIds: { $ne: ownerId },
     },

@@ -246,6 +246,47 @@ test('a Bot reaching one teammate opens their chat with it, without its owner', 
   expect(read.note).toContain(OWNER_ABSENT_NOTE)
 })
 
+test('asking the same teammate again reuses the one chat', async () => {
+  const ask = async () =>
+    content(await tools('agent-a').channel_create?.({ label: 'x', name: 'A', people: ['alice'] }))
+      .channelId
+
+  expect(await ask()).toBe(await ask())
+})
+
+test('a chat the Bot no longer answers in is not reused', async () => {
+  // Alice opened it while the Bot was public; it is private now.
+  await seed(ALICE_DM, {
+    kind: 'channel',
+    userId: 'alice',
+    agentSessionIds: ['agent-a'],
+    guestAgentIds: ['agent-a'],
+  })
+  const result = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'A',
+    people: ['alice'],
+  })
+
+  expect(content(result).channelId).not.toBe(ALICE_DM)
+})
+
+test('when the run store cannot say whose chat a turn answers, a chat the Bot opened counts too', async () => {
+  runChannels = null
+  await tools('agent-a').channel_create?.({ label: 'x', name: 'A', people: ['alice'] })
+  const { members } = content(await tools('agent-a').team_directory?.({ label: 'x' })) as {
+    members: { id: string; bots: { sessionId: string }[] }[]
+  }
+
+  expect(members.find((member) => member.id === 'owner')?.bots).toEqual([])
+  expect(
+    await tools('agent-a').channel_create?.({ label: 'x', name: 'B', people: ['bob'] }),
+  ).toMatchObject({ isError: true })
+  expect(
+    await tools('agent-a').channel_invite?.({ label: 'x', channelId: CHANNEL, people: ['bob'] }),
+  ).toMatchObject({ isError: true })
+})
+
 // A named chat with the Bot alone would be its 1:1 chat, which is called by the Bot.
 test('a chat an agent opens and names is a group, even with no one else in it', async () => {
   const result = await tools('agent-a').channel_create?.({

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { canAnswerIn } from '@/lib/agent/channel-chat'
 import {
   agentConversations,
   getConversationBySessionId,
   upsertConversationShell,
 } from '@/lib/agent/db'
-import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
+import { isBotChat } from '@/lib/agent/db/archive'
+import { inChatWithoutOwner, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { conversationParticipantIds } from '@/lib/agent/db/participants'
 import { resolveEntityRefs } from '@/lib/agent/entity-refs'
@@ -67,13 +69,13 @@ export async function owner(ctx: PreviewToolContext) {
  * Whether this turn answers a chat its owner is not in (#5683): a teammate asks there, so the
  * agent does not speak for its owner by naming their private Bots or bringing anyone in.
  * When the run store cannot say which chats this turn answers, as without Redis, it fails
- * closed: any chat a teammate brought the Bot into could be the one.
+ * closed: any chat of the Bot's without its owner could be the one.
  */
 export async function answeringTeammate(ctx: PreviewToolContext, self: AgentConversation) {
   const active = await getActiveAgentRunForSession(self.userId, ctx.sessionId)
   const channels = active && (await knownRunChannels(self.userId, active.streamId))
 
-  if (!channels) return guestSomewhere(ctx.sessionId, self.userId, ctx.teamId)
+  if (!channels) return inChatWithoutOwner(ctx.sessionId, self.userId, ctx.teamId)
   for (const id of channels) {
     const chat = await getConversationBySessionId(id)
 
@@ -127,7 +129,27 @@ export async function addableBots(
   return agents
 }
 
-/** A chat's record, named and owned. Not a group, one with its owner and one Bot is the Bot's own chat. */
+/** The open 1:1 chat a teammate already has with this Bot, if the Bot still answers there. */
+export async function openBotChat(teamId: string, userId: string, bot: AgentConversation) {
+  const chats = await agentConversations()
+    .find({
+      teamId,
+      kind: 'channel',
+      userId,
+      agentSessionIds: bot.sessionId,
+      archivedAt: { $exists: false },
+    })
+    .sort({ updatedAt: -1 })
+    .toArray()
+
+  for (const chat of chats)
+    if (isBotChat(chat) && (await canAnswerIn(chat, bot))) return chat.sessionId
+}
+
+/**
+ * Creates a chat's record. Without `group`, a chat whose only members are its owner and one
+ * Bot is that person's 1:1 chat with the Bot.
+ */
 export async function openChannel(teamId: string, userId: string, title: string, group: boolean) {
   const sessionId = randomUUID()
 
