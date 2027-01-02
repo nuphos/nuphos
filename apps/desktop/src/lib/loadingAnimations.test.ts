@@ -8,10 +8,10 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 test('the turn shimmer animates in steps', () => {
   assert.match(
     read('../index.css'),
-    /animation: codex-shimmer calc\(44s \/ 30\) steps\(44\) infinite;/,
+    /animation: codex-shimmer calc\(22s \/ 15\) steps\(22\) infinite;/,
   )
 })
 
 test('the turn spinner animates in steps', () => {
-  assert.match(read('../../tailwind.config.js'), /spin: 'spin 1s steps\(30\) infinite'/)
+  assert.match(read('../../tailwind.config.js'), /spin: 'spin 1s steps\(15\) infinite'/)
 })
