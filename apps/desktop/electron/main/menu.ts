@@ -117,7 +117,7 @@ export function installApplicationMenu() {
           click: () => dispatchAppShortcut('toggle-sidebar'),
         },
         {
-          label: t('Show full history'),
+          label: t('Show Full History'),
           click: () => dispatchAppShortcut('show-history'),
         },
         { type: 'separator' },

@@ -4646,6 +4646,7 @@
   "Show": "Afficher",
   "Show 1 more": "Afficher 1 de plus",
   "Show All": "Tout afficher",
+  "Show Full History": "Afficher tout l’historique",
   "Show OAuth app settings": "Afficher les paramètres de l’app OAuth",
   "Show all {n} files": "Afficher les {n} fichiers",
   "Show current port forwards": "Afficher les redirections de ports actuelles",

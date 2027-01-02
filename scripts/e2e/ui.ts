@@ -171,11 +171,11 @@ export async function openBotTask(page: Page) {
     .click()
 }
 
-/** The sidebar header's "+" on the Tasks page, then "New task". */
 // History's shortcuts: ⌘[ / ⌘] on macOS, Alt+← / Alt+→ elsewhere.
 export const BACK_KEY = process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft'
 export const FORWARD_KEY = process.platform === 'darwin' ? 'Meta+BracketRight' : 'Alt+ArrowRight'
 
+/** The sidebar header's "+" on the Tasks page, then "New task". */
 export async function pickNewTask(page: Page) {
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByRole('menuitem', { name: /^New task/ }).click()

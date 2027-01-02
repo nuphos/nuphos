@@ -107,7 +107,8 @@ test('bot-public-toggle', async ({ app, shot }) => {
 // docs: tasks/start-a-task, a new Task with its first message typed in.
 test('task-new', async ({ app, shot }) => {
   await app.getByRole('tab', { name: start('Tasks') }).click()
-  await app.getByRole('button', { name: t('New task'), exact: true }).click()
+  await app.getByRole('button', { name: t('New'), exact: true }).click()
+  await app.getByRole('menuitem', { name: start('New task') }).click()
   const main = app.getByRole('main').filter({ has: app.getByRole('textbox', { name: 'Message' }) })
   const composer = main.getByRole('textbox', { name: 'Message' })
 
