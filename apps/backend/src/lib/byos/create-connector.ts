@@ -38,7 +38,6 @@ const BINDING_ROUTES = {
     (await import('@/routes/sonarqube-integrations')).sonarqubeIntegrationsRoutes,
   notion: async () => (await import('@/routes/notion-integrations')).notionIntegrationsRoutes,
   upstash: async () => (await import('@/routes/upstash-accounts')).upstashAccountsRoutes,
-  zeabur: async () => (await import('@/routes/zeabur-providers')).zeaburProvidersRoutes,
   onprem: async () => (await import('@/routes/onprem-clusters')).onpremClustersRoutes,
   github: async () => (await import('@/routes/github-installations')).githubInstallationsRoutes,
   gitlab: async () => (await import('@/routes/gitlab-bindings')).gitlabBindingsRoutes,

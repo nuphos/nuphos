@@ -7,13 +7,11 @@ import { oauthApiOperations } from './oauth'
 import { planApiOperations } from './plans'
 import { reminderApiOperations } from './reminders'
 import { triggerHistoryApiOperations } from './trigger-history'
-import { zeaburProviderApiOperations } from './zeabur-providers'
 
 /** The `openapi` part of every documented route, by route id, in the order of the document. */
 export const atlasApiOperations = mergeAreas(
   credentialApiOperations,
   conversationSettingsApiOperations,
-  zeaburProviderApiOperations,
   planApiOperations,
   feedbackApiOperations,
   oauthApiOperations,

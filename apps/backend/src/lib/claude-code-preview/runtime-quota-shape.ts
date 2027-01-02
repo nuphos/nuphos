@@ -9,6 +9,11 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** How long the window runs: 168 is a week, 720 a month. Windows are told apart by this and
+   *  `scope`, never by `label`, which is only for reading. */
+  hours?: number
+  /** The model or model family it is metered for, when not the whole account. */
+  scope?: string
   /** A window measured in money, as a Box's free credit is: what is left of it, in US dollars. */
   remainingUsd?: number
   /** What that money window started at, so clients need not assume it. */
@@ -83,14 +88,17 @@ export function onCodexCredits(value: unknown): boolean {
 }
 
 /** A Codex window by its width, which Codex reports in seconds. */
-export function codexWindowLabel(seconds: number | undefined, fallback: string): string {
-  if (!seconds) return fallback
-  const hours = seconds / 3600
+export function codexWindowWidth(
+  seconds: number | undefined,
+  fallback: string,
+): Pick<RuntimeQuotaWindow, 'label' | 'hours'> {
+  if (!seconds) return { label: fallback }
+  const hours = Math.round(seconds / 3600)
 
-  if (hours >= 24 * 6) return 'Weekly'
-  if (hours >= 24) return `${String(Math.round(hours / 24))}-day`
+  if (seconds >= 6 * 86_400) return { label: 'Weekly', hours: 168 }
+  if (hours >= 24) return { label: `${String(Math.round(hours / 24))}-day`, hours }
 
-  return `${String(Math.round(hours))}-hour`
+  return { label: `${String(hours)}-hour`, hours }
 }
 
 export function clampPercent(value: number): number {

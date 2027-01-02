@@ -101,7 +101,6 @@ router.handle(
           hetznerAccounts: [],
           betterStackIntegrations: [],
           tailscaleClients: [],
-          zeaburProviders: [],
         },
       },
       { upsert: true },

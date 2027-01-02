@@ -18,7 +18,6 @@ export type Scope =
       integrationId: string
     }
   | { kind: 'tailscale-client'; teamId: string; clientId: string }
-  | { kind: 'zeabur-provider'; teamId: string; zeaburId: string }
   | {
       kind: 'cloudflare-zone'
       teamId: string
@@ -144,8 +143,6 @@ export type AccountSidebarKey =
   | 'betterstack.sources'
   | 'betterstack.dashboards'
   | 'uptime-kuma.monitors'
-  | 'zeabur.projects'
-  | 'zeabur.servers'
 
 export type SidebarKey =
   | 'cluster.events'

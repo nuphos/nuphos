@@ -6,7 +6,7 @@ import type { NuphosTeamRole } from '@/lib/identity'
 // exec-credential bearer tokens, tailnet auth keys). SaaS
 // work-tool tokens such as Linear or Jira are deliberately not matched.
 const CLOUD_CREDENTIAL_PATH =
-  /\/(?:aws-accounts|gcp-projects|cloudflare-accounts|linode-accounts|hetzner-accounts|tencent-accounts|aliyun-accounts|volcengine-accounts|huawei-accounts|azure-accounts|tailscale-clients|zeabur-providers)\/[^/]+\/(?:.+\/)?(?:credentials|kubeconfig|exec-credential|tailnet-sessions)$/u
+  /\/(?:aws-accounts|gcp-projects|cloudflare-accounts|linode-accounts|hetzner-accounts|tencent-accounts|aliyun-accounts|volcengine-accounts|huawei-accounts|azure-accounts|tailscale-clients)\/[^/]+\/(?:.+\/)?(?:credentials|kubeconfig|exec-credential|tailnet-sessions)$/u
 
 export function isCloudCredentialPath(path: string): boolean {
   return CLOUD_CREDENTIAL_PATH.test(path)

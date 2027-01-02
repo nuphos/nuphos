@@ -143,11 +143,20 @@ const usage = (
     fetchedAt: '2026-10-22T00:00:00Z',
     available: true,
     windows: [
-      { id: 'five_hour', label: '5-hour', usedPercent: session, resetsAt: null },
-      { id: 'seven_day', label: 'Weekly', usedPercent: week, resetsAt: null },
+      { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: session, resetsAt: null },
+      { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: week, resetsAt: null },
       ...(opus === undefined
         ? []
-        : [{ id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: opus, resetsAt: null }]),
+        : [
+            {
+              id: 'seven_day_opus',
+              label: 'Weekly · Opus',
+              hours: 168,
+              scope: 'Opus',
+              usedPercent: opus,
+              resetsAt: null,
+            },
+          ]),
     ],
   },
 ]
@@ -189,10 +198,19 @@ test('a runtime that meters per model family is out of quota only once every fam
           ...usage('agy', 0, 0)[1],
           provider: 'antigravity',
           windows: [
-            { id: 'gemini-5h', label: 'Gemini · 5-hour', usedPercent: geminiUsed, resetsAt: null },
+            {
+              id: 'gemini-5h',
+              label: 'Gemini · 5-hour',
+              hours: 5,
+              scope: 'Gemini',
+              usedPercent: geminiUsed,
+              resetsAt: null,
+            },
             {
               id: '3p-5h',
               label: 'Claude & GPT · 5-hour',
+              hours: 5,
+              scope: 'Claude & GPT',
               usedPercent: othersUsed,
               resetsAt: null,
             },

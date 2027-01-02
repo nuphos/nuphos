@@ -35,7 +35,10 @@ class FakeConversations {
 
 const conversations = new FakeConversations()
 
-useDb({ db: (() => ({ collection: () => conversations })) as unknown as typeof dbActual.db })
+useDb({
+  db: (() => ({ collection: () => conversations })) as unknown as typeof dbActual.db,
+  withTransaction: async (body) => body({} as never),
+})
 
 const parentOf = (sessionId: string) =>
   conversations.docs.find((doc) => doc.sessionId === sessionId)?.parentSessionId

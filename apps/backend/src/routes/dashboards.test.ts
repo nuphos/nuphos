@@ -39,6 +39,13 @@ describe('appendScriptVersion', () => {
     expect(versions.at(-1)!.authoredBy).toBe('u3')
   })
 
+  test('a save of the same code by another member creates a version in their name', () => {
+    const saved = appendScriptVersion([v(1, 'x')], 1, 'x', 'u2', now)
+
+    expect(saved?.scriptVersion).toBe(2)
+    expect(saved?.versions.at(-1)).toMatchObject({ version: 2, code: 'x', authoredBy: 'u2' })
+  })
+
   test('re-saving identical head code is a no-op', () => {
     const versions = [v(1, 'x'), v(2, 'y')]
 

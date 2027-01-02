@@ -38,6 +38,9 @@ enum BotAvatars {
     }
 
     static var enabled: Bool { defaults.object(forKey: enabledKey) as? Bool ?? true }
+
+    /// A character's size on its disc, the same on every surface (Desktop's artworkScale).
+    static let artworkScale: CGFloat = 1 / 1.18
     static let files = [
         "01-vermeer-girl.svg",
         "02-leonardo.svg",
@@ -178,7 +181,8 @@ enum BotAvatars {
                 scene.draw(in: CGRect(origin: .zero, size: size))
                 context.cgContext.restoreGState()
             }
-            face.draw(in: CGRect(origin: .zero, size: size))
+            let inset = size.width * (1 - artworkScale) / 2
+            face.draw(in: CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset))
             if let mark {
                 let disc = CGRect(x: 74, y: 74, width: 32, height: 32)
                 UIColor.systemBackground.setFill()

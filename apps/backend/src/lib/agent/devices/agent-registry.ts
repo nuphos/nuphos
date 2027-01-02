@@ -25,9 +25,10 @@ export type RegisteredAgent = {
  * Who last signed one of a computer's agents in through Nuphos, one record per agent: its host
  * resets the agent before each sign-in, so it holds that account alone. The agent acts as it
  * for everyone who uses the computer, and whoever could reach the computer could reach the
- * account through it. So it ends when its signer stops managing the computer, or anyone loses
- * access to it, and the host resets the agent, which runs nothing until someone who manages
- * the computer signs it in again. See agent-sign-ins.
+ * account through it. So it ends when its signer can no longer use the computer in the team they
+ * signed in from, or stopped managing it while signing in, and the host resets the agent, which
+ * runs nothing until someone who manages the computer signs it in again. Someone else losing
+ * access leaves it: the account is not theirs. See agent-sign-ins.
  */
 export type AgentSignIn = {
   /** The agent's registryKey. */

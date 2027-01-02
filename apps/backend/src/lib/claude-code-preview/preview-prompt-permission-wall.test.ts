@@ -39,12 +39,11 @@ beforeEach(() => {
     awsRoles: [{ roleId: ROLE_ID, accountId: ACCOUNT, roleArn: 'arn', alias: null }],
     gcpServiceAccounts: [],
     azureAccounts: [],
-    zeaburProviders: [],
   }
 })
 
 describe('buildPreviewSystemPrompt conditional cloud guidance', () => {
-  test('includes BYOC, Kubernetes, Zeabur, and cloud permission guidance when AWS is selected', async () => {
+  test('includes BYOC, Kubernetes, and cloud permission guidance when AWS is selected', async () => {
     const prompt = await buildPreviewSystemPrompt({
       userId: 'user-1',
       teamId: TEAM.toHexString(),
@@ -56,34 +55,10 @@ describe('buildPreviewSystemPrompt conditional cloud guidance', () => {
     expect(prompt).toContain('## Authorized operation, and active testing needs consent')
     expect(prompt).toContain('## Kubernetes access')
     expect(prompt).toContain('call `get_kubeconfig`')
-    expect(prompt).toContain('## Nuphos ≠ Zeabur')
-    expect(prompt).toContain('When no Zeabur provider is listed, do not use either of them.')
     expect(prompt).toContain('## Missing cloud permissions (AWS / GCP / Azure)')
     expect(prompt).toContain('local_exec')
     expect(prompt).toContain('cloud console')
     expect(prompt).not.toContain('propose_permission_grant')
-  })
-
-  test('includes only Nuphos ≠ Zeabur when only a Zeabur provider is selected', async () => {
-    accessState = { zeaburIds: ['z-1'] }
-    optionsState = {
-      awsRoles: [],
-      gcpServiceAccounts: [],
-      azureAccounts: [],
-      zeaburProviders: [{ zeaburId: 'z-1', kind: 'team', name: 'Acme' }],
-    }
-
-    const prompt = await buildPreviewSystemPrompt({
-      userId: 'user-1',
-      teamId: TEAM.toHexString(),
-      sessionId: 'conv-1',
-      locale: 'en',
-    })
-
-    expect(prompt).toContain('## Nuphos ≠ Zeabur')
-    expect(prompt).not.toContain('## Connected cloud accounts (BYOC)')
-    expect(prompt).not.toContain('## Kubernetes access')
-    expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
   })
 
   test('includes BYOC and Kubernetes without cloud IAM permission wall for an on-prem cluster', async () => {
@@ -105,7 +80,6 @@ describe('buildPreviewSystemPrompt conditional cloud guidance', () => {
     expect(prompt).toContain('## Connected cloud accounts (BYOC)')
     expect(prompt).toContain('## Kubernetes access')
     expect(prompt).toContain('call `get_kubeconfig`')
-    expect(prompt).toContain('## Nuphos ≠ Zeabur')
     expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
     expect(prompt).not.toContain('Missing cloud permissions')
   })
@@ -127,7 +101,6 @@ describe('buildPreviewSystemPrompt conditional cloud guidance', () => {
     })
 
     expect(prompt).toContain('## Connected cloud accounts (BYOC)')
-    expect(prompt).toContain('## Nuphos ≠ Zeabur')
     expect(prompt).not.toContain('## Kubernetes access')
     expect(prompt).not.toContain('call `get_kubeconfig`')
     expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')

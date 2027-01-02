@@ -179,19 +179,6 @@ export function volcengineSections(): Section[] {
   ]
 }
 
-export function zeaburSections(): Section[] {
-  return [
-    {
-      title: t('Deployments'),
-      items: [{ key: 'zeabur.projects', label: t('Projects'), icon: Workflow, enabled: true }],
-    },
-    {
-      title: t('Compute'),
-      items: [{ key: 'zeabur.servers', label: t('Servers'), icon: Server, enabled: true }],
-    },
-  ]
-}
-
 export function cloudflareSections(): Section[] {
   return [
     {

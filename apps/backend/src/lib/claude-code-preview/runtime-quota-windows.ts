@@ -44,6 +44,22 @@ const slug = (text: string) =>
     .replaceAll(/[^a-z0-9]+/gu, '-')
     .replaceAll(/^-|-$/gu, '')
 
+// Hermes names a window only in words, so what it is gets read from them here, once.
+// The words are Hermes's own, per provider: Codex, Anthropic, OpenCode Go and Nous.
+const HERMES_WINDOWS: Record<string, Pick<RuntimeQuotaWindow, 'hours' | 'scope'> | undefined> = {
+  Session: { hours: 5 },
+  Weekly: { hours: 168 },
+  Monthly: { hours: 720 },
+  'Current session': { hours: 5 },
+  'Current week': { hours: 168 },
+  'Opus week': { hours: 168, scope: 'Opus' },
+  'Sonnet week': { hours: 168, scope: 'Sonnet' },
+  Today: { hours: 24 },
+  'This week': { hours: 168 },
+  'This month': { hours: 720 },
+  'Large models (monthly)': { hours: 720 },
+}
+
 export function normalizeHermesUsage(
   instance: RuntimeInstance,
   body: unknown,
@@ -60,6 +76,7 @@ export function normalizeHermesUsage(
       : {
           id: slug(`${parsed.data.provider ?? ''} ${window.label}`),
           label: window.label,
+          ...HERMES_WINDOWS[window.label],
           usedPercent: clampPercent(window.used_percent),
           resetsAt: window.resets_at ?? null,
         },
@@ -91,10 +108,11 @@ export function normalizeOpenCodeGoUsage(
   if (!parsed.success) return unavailable(instance, fetchedAt, 'Unrecognized usage response')
   const windows: RuntimeQuotaWindow[] = []
 
-  for (const [id, label] of [
-    ['rolling', 'Rolling window'],
-    ['weekly', 'Weekly'],
-    ['monthly', 'Monthly'],
+  for (const [id, label, hours] of [
+    // The rolling window's width is not reported.
+    ['rolling', 'Rolling window', undefined],
+    ['weekly', 'Weekly', 168],
+    ['monthly', 'Monthly', 720],
   ] as const) {
     const window = parsed.data.usage[id]
 
@@ -102,6 +120,7 @@ export function normalizeOpenCodeGoUsage(
       windows.push({
         id,
         label,
+        hours,
         usedPercent: clampPercent(window.percent),
         resetsAt: window.resetsAt ?? null,
       })

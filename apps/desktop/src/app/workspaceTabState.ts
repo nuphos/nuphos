@@ -51,7 +51,6 @@ import type {
   UptimeKumaInstance,
   VantaIntegration,
   VolcengineAccount,
-  ZeaburProvider,
 } from '../types'
 import type { DetailTarget } from '../views/DetailView'
 import type { GithubNavState } from '../views/GithubView'
@@ -92,7 +91,6 @@ export type AccountSet = {
   betterstack: BetterStackIntegration[]
   uptimeKuma: UptimeKumaInstance[]
   tailscale: TailscaleOAuthClient[]
-  zeabur: ZeaburProvider[]
   linear: LinearWorkspace[]
   jira: JiraSite[]
   asana: AsanaAccount[]

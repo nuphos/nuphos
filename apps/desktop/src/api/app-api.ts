@@ -215,6 +215,7 @@ export const appApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => window.api.voiceTranscribe(teamId, file, prompt),
+  voiceAccess: (teamId: string) => window.api.voiceAccess(teamId),
   voiceCallStart: (teamId: string, sessionId: string) =>
     window.api.voiceCallStart(teamId, sessionId),
   voiceCallRenew: (teamId: string, callId: string) => window.api.voiceCallRenew(teamId, callId),

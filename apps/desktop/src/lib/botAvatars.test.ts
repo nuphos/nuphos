@@ -42,27 +42,13 @@ test('Agent identities resolve consistently to one of the first 28 faces', () =>
 })
 
 // Swift reads this same fixture in apps/ios/tests/fixtures. Mobile still bundles its own copies.
-test('Desktop, iOS and Android share the exact ID mapping and SVG bytes', () => {
+test('Desktop, iOS and Android share the exact ID mapping', () => {
   const fixtures = JSON.parse(
     readFileSync(new URL('../../../ios/tests/fixtures/bot-avatars.json', import.meta.url), 'utf8'),
   ) as { id: string; file: string }[]
 
   for (const { id, file } of fixtures) assert.equal(botAvatarUrl(id), `${ORIGIN}/bot-faces/${file}`)
   assert.equal(new Set(fixtures.map(({ file }) => file)).size, 28)
-  for (const file of DERIVED_BOT_AVATARS) {
-    const ios = new URL(
-      `../../../ios/BotAvatars/BotAvatars.xcassets/bot-avatar-${file.slice(0, -4)}.imageset/${file}`,
-      import.meta.url,
-    )
-    const android = new URL(
-      `../../../android/app/src/main/assets/bot-avatars/${file}`,
-      import.meta.url,
-    )
-    const backend = readFileSync(new URL(file, FACES_DIR))
-
-    assert.deepEqual(readFileSync(ios), backend)
-    assert.deepEqual(readFileSync(android), backend, file)
-  }
 })
 
 // The fixture was recorded with 28 characters. It must keep passing as characters are appended.

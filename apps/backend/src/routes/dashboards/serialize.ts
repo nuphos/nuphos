@@ -14,8 +14,9 @@ import type {
 const MAX_SCRIPT_VERSIONS = 50
 
 /**
- * Append a new script version when the code actually changed. Editing to
- * identical code is a no-op (returns null) so the version doesn't churn. Old
+ * Append a new script version when the code or its author changed. The same code
+ * saved by the same author is a no-op (returns null) so the version doesn't churn;
+ * saved by another member it becomes theirs, as the panel runs as that author. Old
  * snapshots keep their own scriptVersion — this only advances the panel head.
  * Pure + exported so the version invariant is unit-testable without a DB.
  */
@@ -30,7 +31,7 @@ export function appendScriptVersion(
   const codeHash = createHash('sha256').update(code).digest('hex')
   const head = versions.find((v) => v.version === scriptVersion)
 
-  if (head && head.codeHash === codeHash) return null
+  if (head?.codeHash === codeHash && head.authoredBy === authoredBy) return null
   const nextVersion = scriptVersion + 1
   const next = [
     ...versions,
@@ -145,7 +146,7 @@ export function portableDashboard(row: NuphosDashboard) {
     nextRefreshAt: _next,
     lastScheduledRefreshAt: _last,
     visibility: _visibility,
-    // Boards are not archived, so an imported copy is an ordinary, editable dashboard.
+    // A converted dashboard is not exported: its Board is.
     convertedAt: _converted,
     ...portable
   } = serializeDashboard(row)

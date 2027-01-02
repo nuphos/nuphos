@@ -12,13 +12,12 @@ class ConnectorContractTest {
             JsonValue.arr(JsonValue.obj("id" to JsonValue.Str("saved")), JsonValue.Null, JsonValue.obj("label" to JsonValue.Str("bad")))
         })
         val rows = ConnectorInventory.decode(json).rows
-        assertEquals(35, rows.size)
+        assertEquals(34, rows.size)
         assertEquals(ConnectorCatalog.arrayKeys.toSet(), rows.map { it.provider }.toSet())
     }
-    @Test fun idsPreferBindingAndZeaburIdentitiesStayDistinct() {
-        val inventory = ConnectorInventory.decode(JsonValue.parse("""{"github":[{"id":"binding","accountId":123}],"zeabur":[{"providerId":"p","zeaburId":"a","kind":"user"},{"providerId":"p","zeaburId":"b","kind":"team"}]}""")!!)
-        assertEquals("binding", inventory.rows.first { it.provider == "github" }.bindingId)
-        assertEquals(3, inventory.rows.map { it.key }.distinct().size)
+    @Test fun idsPreferBindingAndRemovedProvidersFromAnOlderServerAreIgnored() {
+        val inventory = ConnectorInventory.decode(JsonValue.parse("""{"github":[{"id":"binding","accountId":123}],"zeabur":[{"providerId":"p","zeaburId":"a","kind":"user"}]}""")!!)
+        assertEquals("binding", inventory.rows.single().bindingId)
     }
     @Test fun objectSlotsIncludeLinkedSlackButNotConfigurationAlone() {
         val rows = ConnectorInventory.decode(JsonValue.parse("""{"slack":{"installation":null,"linkedChannels":{"count":1,"grantWorkspaces":[{"id":"w","name":"Workspace"}]}},"lark":{"installation":{"id":"l","tenantName":"Team"}},"discord":{"configured":true,"installation":null,"channels":[]}}""")!!).rows
@@ -36,7 +35,7 @@ class ConnectorContractTest {
         assertFalse(rows.toString().contains("do-not-retain"))
     }
     @Test fun catalogExposesExpectedFormsAndOAuthProviders() {
-        assertEquals(15, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
+        assertEquals(14, ConnectorCatalog.all.count { it.fields.isNotEmpty() })
         assertEquals(
             setOf("asana", "figma", "jira", "linear", "plaud", "sentry", "supabase", "trello", "vercel", "canva"),
             ConnectorCatalog.all.filter { it.oauth }.map { it.key }.toSet(),

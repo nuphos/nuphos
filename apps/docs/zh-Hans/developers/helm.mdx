@@ -116,6 +116,8 @@ kubectl -n nuphos create secret generic nuphos-mongo \
   --from-literal=MONGODB_URI='mongodb+srv://nuphos:<password>@mongo.example.com/nuphos?tls=true'
 ```
 
+你自己的 MongoDB 必须是 replica set，因为后端会使用事务。只有一个成员的 replica set 也可以。
+
 当你设置了 `secrets.existingSecret`，chart 就不会创建自己的 Secret，而是从你的 Secret 读取以下键：
 
 | 键 | 何时需要 |

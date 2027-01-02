@@ -1,44 +1,6 @@
 import { call } from './client'
 import { fetchKubeconfig } from './clusters'
 
-export type ZeaburProvider = {
-  providerId: string
-  zeaburId: string
-  kind: 'user' | 'team'
-  name: string
-  createdAt?: string
-}
-
-export type ZeaburProject = {
-  id: string
-  name: string
-  status: string | null
-  region: string | null
-  createdAt: string | null
-}
-
-export type ZeaburServer = {
-  id: string
-  name: string
-  status: string | null
-  region: string | null
-  createdAt: string | null
-  ip?: string | null
-  sshPort?: number | null
-  sshUsername?: string | null
-  isOnline?: boolean | null
-  vmStatus?: string | null
-  sshAvailable?: boolean | null
-  latency?: number | null
-  totalCPU?: number | null
-  usedCPU?: number | null
-  totalMemory?: number | null
-  usedMemory?: number | null
-  totalDisk?: number | null
-  usedDisk?: number | null
-  warnings?: string[]
-}
-
 export type LinodeInstance = {
   id: number
   label: string
@@ -68,56 +30,6 @@ export type LkeCluster = {
   k8s_version: string
   status: string
   created: string | null
-}
-
-export async function listZeaburProviders(teamId: string): Promise<ZeaburProvider[]> {
-  const data = await call<{ providers: ZeaburProvider[] }>(
-    'GET',
-    `/teams/${teamId}/zeabur-providers`,
-  )
-
-  return data.providers ?? []
-}
-
-export async function bindZeaburProvider(
-  atlasTeamId: string,
-  token: string,
-): Promise<ZeaburProvider[]> {
-  const data = await call<{ providers: ZeaburProvider[] }>(
-    'POST',
-    `/teams/${atlasTeamId}/zeabur-providers`,
-    { token },
-    { retry: false },
-  )
-
-  return data.providers ?? []
-}
-
-export async function unbindZeaburProvider(teamId: string, zeaburId: string): Promise<void> {
-  await call<void>('DELETE', `/teams/${teamId}/zeabur-providers/${zeaburId}`, undefined, {
-    retry: false,
-  })
-}
-
-export async function listZeaburProjects(
-  teamId: string,
-  zeaburId: string,
-): Promise<ZeaburProject[]> {
-  const data = await call<{ projects: ZeaburProject[] }>(
-    'GET',
-    `/teams/${teamId}/zeabur-providers/${zeaburId}/projects`,
-  )
-
-  return data.projects ?? []
-}
-
-export async function listZeaburServers(teamId: string, zeaburId: string): Promise<ZeaburServer[]> {
-  const data = await call<{ servers: ZeaburServer[] }>(
-    'GET',
-    `/teams/${teamId}/zeabur-providers/${zeaburId}/servers`,
-  )
-
-  return data.servers ?? []
 }
 
 export async function listLinodeInstances(

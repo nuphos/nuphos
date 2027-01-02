@@ -21,7 +21,9 @@ import {
   nuphosDashboards,
   teamHomeLayouts,
 } from '@/models'
+import { boards } from '@/models/boards'
 
+import { boardRow } from './boards'
 import { teamSchema } from './import-schemas'
 import { importedRows } from './records'
 import { migrationIds, remapRecord } from './remap'
@@ -78,6 +80,23 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
         await insertContents(archive, ids, targetId, actorId, session)
         const home = settings.homeLayout
 
+        const cards = new Map<string, string>()
+        const panels = (home?.panels ?? []).map((pin) => {
+          const dashboardId = ids.object('work/dashboards.ndjson', pin.dashboardId).toHexString()
+          const panelId = ids.object('work/panels.ndjson', pin.panelId).toHexString()
+
+          cards.set(`panel:${pin.dashboardId}/${pin.panelId}`, `panel:${dashboardId}/${panelId}`)
+
+          return { dashboardId, panelId }
+        })
+        const runners = home?.runners?.map(({ boardId, itemId }) => {
+          const board = ids.object('work/boards.ndjson', boardId).toHexString()
+
+          cards.set(`runner:${boardId}/${itemId}`, `runner:${board}/${itemId}`)
+
+          return { boardId: board, itemId }
+        })
+
         if (home)
           await teamHomeLayouts().insertOne(
             {
@@ -89,24 +108,9 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
                 github: [],
                 grid: home.grid
                   ?.filter((cell) => !cell.i.startsWith('gh:'))
-                  .map((cell) => {
-                    const pin = home.panels.find(
-                      (panel) => cell.i === `panel:${panel.dashboardId}/${panel.panelId}`,
-                    )
-
-                    return pin
-                      ? {
-                          ...cell,
-                          i: `panel:${ids.object('work/dashboards.ndjson', pin.dashboardId).toHexString()}/${ids.object('work/panels.ndjson', pin.panelId).toHexString()}`,
-                        }
-                      : cell
-                  }),
-                panels: home.panels.map((panel) => ({
-                  dashboardId: ids
-                    .object('work/dashboards.ndjson', panel.dashboardId)
-                    .toHexString(),
-                  panelId: ids.object('work/panels.ndjson', panel.panelId).toHexString(),
-                })),
+                  .map((cell) => ({ ...cell, i: cards.get(cell.i) ?? cell.i })),
+                panels,
+                runners,
               },
               updatedAt: new Date(),
             },
@@ -134,7 +138,7 @@ export async function importTeam(archive: ValidatedArchive, actorId: string, sel
                 'email-domain auto-join',
                 'local computer sharing',
                 'trigger enablement',
-                'dashboard refresh schedules',
+                'dashboard and Board refresh schedules',
                 'runtime sessions and credentials',
               ],
             },
@@ -181,6 +185,7 @@ async function insertContents(
     'work/plans.ndjson': db().collection(plans().collectionName),
     'work/dashboards.ndjson': db().collection(nuphosDashboards().collectionName),
     'work/panels.ndjson': db().collection(dashboardPanels().collectionName),
+    'work/boards.ndjson': db().collection(boards().collectionName),
     'work/diagrams.ndjson': db().collection(architectureDiagrams().collectionName),
     'work/designs.ndjson': db().collection(designs().collectionName),
     'work/triggers.ndjson': db().collection(agentTriggers().collectionName),
@@ -250,6 +255,12 @@ async function insertContents(
     await agentConversations().updateOne(
       { teamId, sessionId },
       { $set: { messageCount } },
+      { session },
+    )
+  for await (const row of importedRows(archive.paths.get('work/board-rows.ndjson')!))
+    await boards().updateOne(
+      { _id: ids.object('work/boards.ndjson', row.boardId) },
+      { $push: boardRow(row, ids) },
       { session },
     )
   for await (const skill of importedRows(archive.paths.get('knowledge/skills.ndjson')!)) {

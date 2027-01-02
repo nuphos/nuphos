@@ -86,7 +86,6 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
       'volcengine',
       'huawei',
       'azure',
-      'zeabur',
       'vercel',
       'instabox',
       'onprem-k8s',
@@ -145,7 +144,6 @@ const CLOUD_ONBOARDING_PROVIDERS = new Set([
   'volcengine',
   'huawei',
   'tailscale',
-  'zeabur',
 ])
 
 /** The provider in a sidebar item key (`integration:<provider>:<id>`). */

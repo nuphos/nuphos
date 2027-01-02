@@ -14,7 +14,12 @@ import { channelRevision } from './channelRevision.ts'
 import { listedConversation } from './channelShared.ts'
 import { dropPostJump, usePostJump } from './postJump.ts'
 
-import type { AgentConversation, AgentConversationDetail, ChannelAgent } from '../../api'
+import type {
+  AgentConversation,
+  AgentConversationDetail,
+  AgentPersistedMessage,
+  ChannelAgent,
+} from '../../api'
 import type { QueryClient, QueryState } from '@tanstack/react-query'
 
 // While the push of changes is not up (agentChanges.ts).
@@ -33,7 +38,7 @@ type Own = { has: (sessionId: string) => boolean }
 const TAIL = 200
 // The most the backend sends at once, read for a link to a post further back than TAIL.
 const DEEP_TAIL = 1_000
-/** The channels on screen that a link opened at such a post, until they are left. */
+/** The channels on screen that a link or a search opened at such a post, until they are left. */
 const deep = new Set<string>()
 /** How many views of each channel are on screen. */
 const views = new Map<string, number>()
@@ -44,6 +49,33 @@ type Channel = {
   revision: string
   /** How many posts the read asked for. */
   tail: number
+}
+
+/** The chat with the posts of `older` that come before its first one in front. */
+function withOlder(detail: AgentConversationDetail, older: AgentPersistedMessage[]) {
+  const first = older.findIndex((message) => message.id === detail.messages[0]?.id)
+
+  if (first < 1) return detail
+
+  return {
+    ...detail,
+    messages: [...older.slice(0, first), ...detail.messages],
+    messagesFirstIndex: Math.max(0, (detail.messagesFirstIndex ?? 0) - first),
+  }
+}
+
+/** Shows posts read from further back above the chat's own, and keeps them until the chat is left. */
+export function showOlderPosts(
+  client: QueryClient,
+  teamId: string,
+  channelId: string,
+  older: AgentPersistedMessage[],
+) {
+  deep.add(channelId)
+  client.setQueryData<Channel>(
+    queryKeys.channel(teamId, channelId),
+    (last) => last && { ...last, detail: withOlder(last.detail, older) },
+  )
 }
 
 /**
@@ -62,10 +94,15 @@ export async function loadChannel(client: QueryClient, teamId: string, channelId
     api.agentListChannelAgents(channelId, teamId),
   ])
 
-  if (last?.revision === channelRevision(read)) return { ...last, agents: listed.agents }
-  const detail = last?.revision ? await all() : read
+  // As it is now: showOlderPosts may have added to it while this read was out.
+  const current = () => client.getQueryData<Channel>(queryKeys.channel(teamId, channelId)) ?? last
 
-  return { detail, agents: listed.agents, revision: channelRevision(detail), tail }
+  if (last?.revision === channelRevision(read))
+    return { ...last, detail: current()?.detail ?? last.detail, agents: listed.agents }
+  const fresh = last?.revision ? await all() : read
+  const detail = deep.has(channelId) ? withOlder(fresh, current()?.detail.messages ?? []) : fresh
+
+  return { detail, agents: listed.agents, revision: channelRevision(fresh), tail }
 }
 
 /** Loads a Bot chat before it is opened, so it opens from memory. */

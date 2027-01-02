@@ -165,23 +165,6 @@ export function tailscaleClientNavItems(): NavItemMeta[] {
   ]
 }
 
-export function zeaburProviderNavItems(): NavItemMeta[] {
-  return [
-    {
-      key: 'zeabur.projects',
-      label: t('Projects'),
-      group: t('Deployments'),
-      icon: <FolderTree className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'zeabur.servers',
-      label: t('Servers'),
-      group: t('Compute'),
-      icon: <Server className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-  ]
-}
-
 export function awsEcsClusterNavItems(): NavItemMeta[] {
   return [
     {

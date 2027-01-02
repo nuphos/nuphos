@@ -97,20 +97,6 @@ export function appendTailscaleClientLines(
   }
 }
 
-export function appendZeaburProviderLines(
-  lines: string[],
-  zeaburProviders: Options['zeaburProviders'],
-  teamId: string,
-) {
-  if (zeaburProviders.length === 0) return
-  lines.push('', 'Zeabur providers (the only use of the zeabur CLI or Zeabur API):')
-  for (const provider of zeaburProviders) {
-    lines.push(
-      `- zeaburId=${provider.zeaburId}; kind=${provider.kind}; name=${provider.name}; setupCommand="bash skills/zeabur/scripts/setup-credentials.sh ${teamId} ${provider.zeaburId}"`,
-    )
-  }
-}
-
 export function appendVantaIntegrationLines(
   lines: string[],
   vantaIntegrations: Options['vantaIntegrations'],

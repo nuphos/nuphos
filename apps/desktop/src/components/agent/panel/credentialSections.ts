@@ -87,25 +87,6 @@ export function buildOnpremCredentialSections(
   ]
 }
 
-export function buildZeaburCredentialSections(
-  providers: AgentCredentialOptions['zeaburProviders'],
-): CredentialSection[] {
-  if (providers.length === 0) return []
-
-  return [
-    {
-      id: 'zeabur',
-      provider: 'zeabur' as const,
-      title: 'Zeabur',
-      items: providers.map((provider) => ({
-        id: provider.zeaburId,
-        label: provider.name,
-        sublabel: `${provider.kind} · ${provider.zeaburId}`,
-      })),
-    },
-  ]
-}
-
 export function buildLinodeCredentialSections(
   accounts: AgentCredentialOptions['linodeAccounts'],
 ): CredentialSection[] {

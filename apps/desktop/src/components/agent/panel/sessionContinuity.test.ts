@@ -35,7 +35,6 @@ const baseTab = (overrides: Partial<Tab> = {}): Tab => ({
     sentryAccountIds: [],
     posthogIntegrationIds: [],
     tailscaleClientIds: [],
-    zeaburIds: [],
     vantaIntegrationIds: [],
     secureframeIntegrationIds: [],
     resendIntegrationIds: [],

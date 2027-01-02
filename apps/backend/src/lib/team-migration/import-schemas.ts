@@ -1,12 +1,21 @@
 import { z } from 'zod'
 
+import { itemVersion, jsonDataSchema } from '@/lib/agent/board-item-schema'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { HOME_METRIC_KINDS } from '@/models/team'
 
-import { MIGRATION_LIMITS, MIGRATION_PARTS, portableSchemas } from './format'
+import { MIGRATION_LIMITS, MIGRATION_PARTS, OPTIONAL_PARTS, portableSchemas } from './format'
 
 const text = z.string()
 const id = text.min(1)
+// An item's data as stored: the text of a JSON object that the items API would accept.
+const dataJson = text.refine((value) => {
+  try {
+    return jsonDataSchema.safeParse(JSON.parse(value)).success
+  } catch {
+    return false
+  }
+})
 const date = text.datetime()
 const objectId = text.regex(/^[a-f0-9]{24}$/)
 const role = z.enum(['ADMINISTRATOR', 'EDITOR', 'VIEWER'])
@@ -29,8 +38,10 @@ export const manifestSchema = z
       .record(part)
       .refine(
         (value) =>
-          Object.keys(value).length === MIGRATION_PARTS.length &&
-          MIGRATION_PARTS.every((name) => Object.hasOwn(value, name)),
+          Object.keys(value).every((name) =>
+            (MIGRATION_PARTS as readonly string[]).includes(name),
+          ) &&
+          MIGRATION_PARTS.every((name) => OPTIONAL_PARTS.has(name) || Object.hasOwn(value, name)),
       ),
     totals: z
       .object({
@@ -81,6 +92,7 @@ export const teamSchema = z
               .strict(),
           )
           .optional(),
+        runners: z.array(z.object({ boardId: objectId, itemId: id }).strict()).optional(),
         grid: z.array(cell).optional(),
         gridVersion: z.number().int().optional(),
       })
@@ -224,6 +236,28 @@ export const importSchemas: Record<string, z.ZodTypeAny> = {
   'work/plans.ndjson': plan,
   'work/dashboards.ndjson': dashboard,
   'work/panels.ndjson': portableSchemas.panel.extend({ _id: objectId, dashboardId: objectId }),
+  // The limits of the Board and runner APIs.
+  'work/boards.ndjson': portableSchemas.board.extend({
+    _id: objectId,
+    title: text.max(200),
+    html: text.max(500_000),
+  }),
+  'work/board-rows.ndjson': z.discriminatedUnion('kind', [
+    portableSchemas.boardItem.extend({
+      kind: z.literal('item'),
+      boardId: objectId,
+      id: id.max(128),
+      version: itemVersion,
+      dataJson,
+    }),
+    portableSchemas.boardRunner.extend({
+      kind: z.literal('runner'),
+      boardId: objectId,
+      id: objectId,
+      code: id.max(200_000),
+      authoredBy: id.max(128),
+    }),
+  ]),
   'work/diagrams.ndjson': portableSchemas.diagram.extend({ _id: objectId }),
   'work/designs.ndjson': portableSchemas.design.extend({ _id: objectId }),
   'work/triggers.ndjson': portableSchemas.trigger

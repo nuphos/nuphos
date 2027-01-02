@@ -91,7 +91,6 @@ import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
 import { voiceCallsRoutes, voiceUsageRoutes } from '@/routes/voice-calls'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
 import { volcengineAccountsRoutes } from '@/routes/volcengine-accounts'
-import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
@@ -279,7 +278,6 @@ teamScoped.route('/discord', discordAgentRoutes)
 teamScoped.route('/lark-installations', larkInstallationsRoutes)
 teamScoped.route('/telegram', telegramInstallationsRoutes)
 teamScoped.route('/tailscale-clients', tailscaleClientsRoutes)
-teamScoped.route('/zeabur-providers', zeaburProvidersRoutes)
 teamScoped.route('/vanta-integrations', vantaIntegrationsRoutes)
 teamScoped.route('/secureframe-integrations', secureframeIntegrationsRoutes)
 teamScoped.route('/sonarqube-integrations', sonarqubeIntegrationsRoutes)

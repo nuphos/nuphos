@@ -24,7 +24,6 @@ import type {
   AsanaAccountBinding,
   SentryAccountBinding,
   TailscaleSandboxAccess,
-  ZeaburProviderBinding,
 } from '@/models'
 
 export type AuthVariables = {
@@ -265,13 +264,6 @@ export type TailscaleClientVariables = TeamAuthVariables & {
   tailscaleAccess?: BindingAccess
   tailscaleSandboxAccess?: TailscaleSandboxAccess
   tailscaleBindingAuth: TailscaleBindingAuth
-}
-
-export type ZeaburProviderVariables = TeamAuthVariables & {
-  zeaburId: string
-  zeaburKind: 'user' | 'team'
-  zeaburName: string
-  zeaburEncryptedToken: ZeaburProviderBinding['encryptedToken']
 }
 
 export type TrelloIntegrationVariables = TeamAuthVariables & {

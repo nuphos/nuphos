@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
+import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.model.RuntimeIdentity
 import ai.nuphos.android.ui.theme.avatarBackground
 import ai.nuphos.android.ui.theme.avatarScene
@@ -62,8 +63,8 @@ internal object NotificationAvatars {
         avatarScene(sender.background)?.let { load(context, it, SIZE) }?.let {
             canvas.drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-        canvas.drawCircle(SIZE / 2f, SIZE / 2f, SIZE / 2f, paint)
+        val inset = SIZE * (1 - BotAvatars.ARTWORK_SCALE) / 2
+        draw(canvas, face, RectF(whole).apply { inset(inset, inset) }, null)
         val disc = RectF(74 * SCALE, 74 * SCALE, 106 * SCALE, 106 * SCALE)
         if (badge) mark(26 * SCALE)?.let { logo ->
             fill(canvas, disc, plate)

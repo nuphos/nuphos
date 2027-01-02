@@ -33,8 +33,9 @@ ac /teams/<teamId>/vanta-integrations/<integrationId>/tests        # -> { "tests
 # management, Logging, Monitoring & alerts, Data storage):
 ac "/teams/<teamId>/vanta-integrations/<integrationId>/tests?infraOnly=true"
 
-# Change the status filter (e.g. PASSED, DEACTIVATED):
-ac "/teams/<teamId>/vanta-integrations/<integrationId>/tests?status=PASSED"
+# Change the status filter. Only these values are accepted: OK, DEACTIVATED,
+# NEEDS_ATTENTION, IN_PROGRESS, INVALID, NOT_APPLICABLE.
+ac "/teams/<teamId>/vanta-integrations/<integrationId>/tests?status=OK"
 ```
 
 Each test carries everything needed to explain and remediate the issue:

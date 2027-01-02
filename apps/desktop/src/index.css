@@ -225,34 +225,25 @@
 
   .cloud-logo-aws,
   .cloud-logo-github,
-  .cloud-logo-tailscale,
-  .cloud-logo-zeabur {
+  .cloud-logo-tailscale {
     display: inline-flex;
-  }
-
-  .cloud-logo-zeabur {
-    box-sizing: border-box;
-    padding: 2px;
   }
 
   .cloud-logo-aws-light,
   .cloud-logo-github-light,
-  .cloud-logo-tailscale-light,
-  .cloud-logo-zeabur-light {
+  .cloud-logo-tailscale-light {
     display: none;
   }
 
   html.light .cloud-logo-aws-dark,
   html.light .cloud-logo-github-dark,
-  html.light .cloud-logo-tailscale-dark,
-  html.light .cloud-logo-zeabur-dark {
+  html.light .cloud-logo-tailscale-dark {
     display: none;
   }
 
   html.light .cloud-logo-aws-light,
   html.light .cloud-logo-github-light,
-  html.light .cloud-logo-tailscale-light,
-  html.light .cloud-logo-zeabur-light {
+  html.light .cloud-logo-tailscale-light {
     display: block;
   }
 
@@ -2333,18 +2324,9 @@ html.platform-darwin:not(.window-fullscreen) .workspace-corner-titlebar {
   border-color: rgb(128 128 128 / 0.6);
 }
 
-/* The home page is text-selectable, so pressing a card's header to drag it
-   would start a selection. The header is the drag handle, never text to copy,
-   and nothing on the page selects while a card is moving. Unlayered, so these
-   win over the base layer's .selectable rule. */
+/* The header is the drag handle, never text to copy. */
 .home-card-drag,
 .home-card-drag * {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.selectable:has(.react-draggable-dragging, .resizing),
-.selectable:has(.react-draggable-dragging, .resizing) * {
   user-select: none;
   -webkit-user-select: none;
 }

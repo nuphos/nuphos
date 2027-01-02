@@ -48,7 +48,6 @@ const options = {
   asanaAccounts: [],
   sentryAccounts: [],
   tailscaleClients: [],
-  zeaburProviders: [],
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [],

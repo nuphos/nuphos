@@ -4,11 +4,11 @@
 // an image_key / file_key, then send a message carrying that key. The Slack
 // path (lib/slack/files.ts) is the same shape; only the provider calls differ.
 //
-// Uploading needs no extra permission beyond `im:message:send_as_bot`, which
-// every bound app already has — unlike the inbound direction, which needs
-// `im:resource`. Anything that still fails degrades to a plain-text notice
-// pointing at the desktop download card, never a failed turn.
+// Uploading needs `im:resource` on the custom app. Anything that fails degrades
+// to a plain-text notice pointing at the desktop download card, never a failed
+// turn; when that permission is what is missing, the notice says how to add it.
 import { isImageContentType, readBoundedBody } from '@/lib/agent/inbound-files'
+import { AppError } from '@/lib/errors'
 import { replyLarkMessage, uploadLarkFile, uploadLarkImage } from '@/lib/lark/api'
 import { logError, logEvent } from '@/lib/observability'
 
@@ -40,6 +40,10 @@ async function fetchTransferBytes(url: string, maxBytes: number): Promise<Uint8A
   return bytes
 }
 
+function failureReason(err: unknown): 'missing_scope' | 'failed' {
+  return err instanceof AppError && err.code === 'lark_scope_missing' ? 'missing_scope' : 'failed'
+}
+
 export async function shareTransferGroupsToLarkChat(args: {
   ctx: LarkAppContext
   rootMessageId: string
@@ -58,7 +62,7 @@ export async function shareTransferGroupsToLarkChat(args: {
 
   if (files.length === 0) return
 
-  const unattached: { fileName: string; reason: 'too_large' | 'failed' }[] = []
+  const unattached: { fileName: string; reason: 'too_large' | 'missing_scope' | 'failed' }[] = []
 
   for (const file of files) {
     if ((file.size ?? 0) > LARK_ATTACHMENT_MAX_BYTES) {
@@ -101,7 +105,7 @@ export async function shareTransferGroupsToLarkChat(args: {
         transfer_group_id: file.groupId,
         file_name: file.fileName,
       })
-      unattached.push({ fileName: file.fileName, reason: 'failed' })
+      unattached.push({ fileName: file.fileName, reason: failureReason(err) })
     }
   }
   if (unattached.length === 0) return
@@ -109,6 +113,9 @@ export async function shareTransferGroupsToLarkChat(args: {
   const names = unattached.map((entry) =>
     entry.reason === 'too_large' ? `${entry.fileName} (too large)` : entry.fileName,
   )
+  const howToFix = unattached.some((entry) => entry.reason === 'missing_scope')
+    ? ' To get files here, ask the owner of this Feishu / Lark app to add the im:resource permission in the developer console and publish a new version.'
+    : ''
 
   try {
     await replyLarkMessage({
@@ -116,7 +123,7 @@ export async function shareTransferGroupsToLarkChat(args: {
       messageId: args.rootMessageId,
       msgType: 'text',
       content: JSON.stringify({
-        text: `📎 This run produced files I couldn't attach here: ${names.join(', ')}. Download them from this conversation in the Nuphos desktop app.`,
+        text: `📎 This run produced files I couldn't attach here: ${names.join(', ')}. Download them from this conversation in the Nuphos desktop app.${howToFix}`,
       }),
       replyInThread: args.replyInThread,
     })

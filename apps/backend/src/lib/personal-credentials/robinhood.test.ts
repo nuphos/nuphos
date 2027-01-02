@@ -386,7 +386,6 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
       posthogIntegrations: [],
       plaudAccounts: [],
       tailscaleClients: [],
-      zeaburProviders: [],
       vantaIntegrations: [],
       secureframeIntegrations: [],
       resendIntegrations: [],

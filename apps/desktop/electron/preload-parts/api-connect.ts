@@ -41,16 +41,6 @@ export const connectApi = {
       sshUsers,
       recorderTag,
     ),
-  atlasListZeaburProviders: (teamId: string) =>
-    ipcRenderer.invoke('atlas:listZeaburProviders', teamId),
-  atlasBindZeaburProvider: (teamId: string, token: string) =>
-    ipcRenderer.invoke('atlas:bindZeaburProvider', teamId, token),
-  atlasUnbindZeaburProvider: (teamId: string, zeaburId: string) =>
-    ipcRenderer.invoke('atlas:unbindZeaburProvider', teamId, zeaburId),
-  atlasListZeaburProjects: (teamId: string, zeaburId: string) =>
-    ipcRenderer.invoke('atlas:listZeaburProjects', teamId, zeaburId),
-  atlasListZeaburServers: (teamId: string, zeaburId: string) =>
-    ipcRenderer.invoke('atlas:listZeaburServers', teamId, zeaburId),
   atlasListLinodeInstances: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:listLinodeInstances', teamId, accountId),
   atlasListLkeClusters: (teamId: string, accountId: string) =>

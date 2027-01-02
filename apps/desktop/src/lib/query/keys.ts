@@ -26,6 +26,9 @@ export const queryKeys = {
   credentialOptions: (teamId: string) => [...queryKeys.team(teamId), 'credential-options'] as const,
   channel: (teamId: string, channelId: string) =>
     [...queryKeys.team(teamId), 'channel', channelId] as const,
+  /** A chat's whole history, read to search it. Not under `channel`: a new post leaves it as it is. */
+  channelHistory: (teamId: string, channelId: string) =>
+    [...queryKeys.team(teamId), 'channel-history', channelId] as const,
   /** What the objects posts point to are now (#6602), each read once for every post naming it. */
   entityRefs: (teamId: string) => [...queryKeys.team(teamId), 'entity-ref'] as const,
   entityRef: (teamId: string, kind: string, id: string) =>

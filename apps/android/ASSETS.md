@@ -55,8 +55,6 @@ Exact source files (relative to `apps/ios/nuphos-ios/Assets.xcassets/Logos/`):
 - `logo-uptime-kuma-light.svg`: `logo-uptime-kuma.imageset/uptime-kuma.svg`
 - `logo-vanta-light.png`: `logo-vanta.imageset/vanta.png`
 - `logo-volcengine-light.svg`: `logo-volcengine.imageset/volcengine.svg`
-- `logo-zeabur-dark.svg`: `logo-zeabur.imageset/zeabur-dark-bg.svg`
-- `logo-zeabur-light.svg`: `logo-zeabur.imageset/zeabur-light-bg.svg`
 
 The Microsoft marks have no iOS asset. They were copied byte-for-byte from the desktop
 app's `apps/desktop/public/`, which My connections uses on desktop. Outlook Calendar shows

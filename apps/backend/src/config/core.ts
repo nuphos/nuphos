@@ -65,6 +65,8 @@ export function coreConfig() {
       teamId: optional('ATLAS_ADMIN_TEAM_ID')?.toLowerCase(),
       cookieNames: optionalList('ATLAS_ADMIN_COOKIE_NAMES'),
     },
+    // The service asked whether a team may use a feature (lib/entitlements). Unset: every team may.
+    entitlementsUrl: optional('NUPHOS_ENTITLEMENTS_URL')?.replace(/\/$/, ''),
     auth: {
       jwtSecret: optional('NUPHOS_JWT_SECRET') ?? optional('JWT_SECRET_KEY'),
       publicBaseUrl: (

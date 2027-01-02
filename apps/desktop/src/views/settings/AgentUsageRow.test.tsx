@@ -35,8 +35,8 @@ const quota: RuntimeQuota = {
   fetchedAt: '2026-11-19T10:00:00Z',
   available: true,
   windows: [
-    { id: 'five_hour', label: '5-hour', usedPercent: 35.4, resetsAt: null },
-    { id: 'seven_day', label: 'Weekly', usedPercent: 87, resetsAt: null },
+    { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 35.4, resetsAt: null },
+    { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 87, resetsAt: null },
   ],
 }
 const instance = {
@@ -93,7 +93,7 @@ test('each window says when it resets', async () => {
   const soon = new Date(Date.now() + 3 * 3_600_000 + 30 * 60_000).toISOString()
   const { text } = await row({
     ...quota,
-    windows: [{ id: 'five_hour', label: '5-hour', usedPercent: 35.4, resetsAt: soon }],
+    windows: [{ id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 35.4, resetsAt: soon }],
   })
 
   assert.match(text, /5-hour64%.*resets in 3h 30m/u)
@@ -102,7 +102,7 @@ test('each window says when it resets', async () => {
 test('a window just short of its limit is not shown as used up', async () => {
   const nearly = {
     ...quota,
-    windows: [{ id: 'seven_day', label: 'Weekly', usedPercent: 99.6, resetsAt: null }],
+    windows: [{ id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 99.6, resetsAt: null }],
   }
   const { text } = await row(nearly)
 
@@ -113,7 +113,7 @@ test('a window just short of its limit is not shown as used up', async () => {
 test('a used-up window reads Limit over an empty bar, and hours at a limit add up', async () => {
   const usedUp = {
     ...quota,
-    windows: [{ id: 'seven_day', label: 'Weekly', usedPercent: 100, resetsAt: null }],
+    windows: [{ id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 100, resetsAt: null }],
   }
   const { text, fills } = await row(usedUp, hours([60, 100, 100, 80, 100]))
 
