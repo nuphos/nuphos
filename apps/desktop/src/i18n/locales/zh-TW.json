@@ -5196,7 +5196,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "以下不會取得它。裝置需重新要求存取權，復原碼需重新建立：",
   "These files will be uploaded from this computer:": "將從這台電腦上傳以下檔案：",
   "These get it:": "以下會取得它：",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "這些權限可讓 Nuphos 以機器人身分回覆、列出它所在的群組，並讀取寄件者的顯示名稱。成員只要私訊機器人配對碼，即可連結自己的帳號。",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "這些權限可讓 Nuphos 以機器人身分回覆、讀取它所在聊天中的訊息與檔案、列出它所在的群組，並讀取寄件者的顯示名稱。成員只要私訊機器人配對碼，即可連結自己的帳號。",
   "These skills link to files outside their own folder:": "這些技能連結到其資料夾之外的檔案：",
   "They can reply once they can use the computer this task runs on.": "能使用這個任務所在的電腦後，對方就能回覆。",
   "They can view and reply": "對方可以檢視及回覆",

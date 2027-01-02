@@ -5196,7 +5196,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "渡されない対象。デバイスは再度アクセスをリクエストし、リカバリーコードは作り直します:",
   "These files will be uploaded from this computer:": "このコンピューターから次のファイルをアップロードします：",
   "These get it:": "渡される対象:",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "これにより、Nuphos はボットとして返信し、ボットが参加しているグループを一覧表示し、送信者の表示名を読み取れます。メンバーは、ボットにペアリングコードを DM で送ることで、自分のアカウントを連携します。",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "これにより、Nuphos はボットとして返信し、ボットが参加しているチャットのメッセージとファイルを読み取り、参加しているグループを一覧表示し、送信者の表示名を読み取れます。メンバーは、ボットにペアリングコードを DM で送ることで、自分のアカウントを連携します。",
   "These skills link to files outside their own folder:": "これらのスキルはフォルダー外のファイルにリンクしています：",
   "They can reply once they can use the computer this task runs on.": "このタスクが動いているコンピューターを使えるようになると、返信できます。",
   "They can view and reply": "閲覧と返信ができます",
