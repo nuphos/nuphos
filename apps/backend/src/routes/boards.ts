@@ -10,6 +10,7 @@ import { isBot } from '@/lib/agent/db/access'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { creatorInTeam } from '@/lib/boards/holder'
 import { ACCESS_PROJECTION, canReadBoard, readableFilter } from '@/lib/boards/visibility'
+import { boardPage } from '@/lib/dashboards/board-page'
 import { currentMemberIds } from '@/lib/dashboards/members'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -171,7 +172,7 @@ boardsRoutes.post('/', zv('json', createSchema), async (c) => {
 boardsRoutes.get('/:boardId', async (c) => {
   const { board, viewer, inTeam } = await loadBoard(c)
 
-  return c.json({ ...summary(board, viewer, inTeam), html: board.html })
+  return c.json({ ...summary(board, viewer, inTeam), html: await boardPage(board) })
 })
 
 boardsRoutes.patch('/:boardId', zv('json', metadataSchema), async (c) => {
@@ -210,7 +211,10 @@ boardsRoutes.patch('/:boardId', zv('json', metadataSchema), async (c) => {
   if (!board) throw boardNotFound()
 
   // Whoever just shared the board holds it, so their own membership is not in question.
-  return c.json({ ...summary(board, viewer, Boolean(sharing) || inTeam), html: board.html })
+  return c.json({
+    ...summary(board, viewer, Boolean(sharing) || inTeam),
+    html: await boardPage(board),
+  })
 })
 
 boardsRoutes.delete('/:boardId', async (c) => {
