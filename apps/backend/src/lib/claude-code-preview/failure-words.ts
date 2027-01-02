@@ -30,7 +30,7 @@ export const MODEL_UNAVAILABLE =
  * `DeepSeek Messages transport failed` when a request fails without an answer from the API.
  */
 export const PROVIDER_UNREACHABLE =
-  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]{0,200}\(ECONNREFUSED|(?:ECONNREFUSED|ConnectionRefused): Unable to connect\. Is the computer able|workspace routing discovery timed out|DeepSeek Messages transport failed)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]{0,200}\(ECONNREFUSED|(?:ECONNREFUSED|ConnectionRefused|Cannot connect to API): Unable to connect\. Is the computer able|workspace routing discovery timed out|DeepSeek Messages transport failed)\b/u
 /**
  * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
  * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a

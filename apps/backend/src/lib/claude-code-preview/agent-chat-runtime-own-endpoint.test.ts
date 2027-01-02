@@ -148,6 +148,16 @@ test('OpenCode’s other name for a refused connection is the same', async () =>
   expect(await levels(await failedTurn())).toEqual(all('warn'))
 })
 
+// OpenCode 1.x names no code: the words of a local run with nothing on the port.
+test('OpenCode 1.x wording for a refused connection is the same', async () => {
+  model = 'nuphos-custom/glm-4.6'
+  promptError = refused('Cannot connect to API')
+  const error = await failedTurn()
+
+  expect(await levels(error)).toEqual(all('warn'))
+  expect(plainTurnFailure(error)).toBe(PROVIDER_UNREACHABLE_MESSAGE)
+})
+
 test('a refused connection to any other provider stays an error', async () => {
   model = 'anthropic/claude-sonnet'
   promptError = refused()
