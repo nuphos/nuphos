@@ -68,8 +68,6 @@ export function coreConfig() {
     // Administrators of this one team can read the instance-wide sign-in region counts, and
     // nothing else through it. Unset: nothing is counted and nobody can read them.
     signInRegionsTeamId: optional('SIGN_IN_REGIONS_TEAM_ID')?.toLowerCase(),
-    // The service asked whether a team may use a feature (lib/entitlements). Unset: every team may.
-    entitlementsUrl: optional('NUPHOS_ENTITLEMENTS_URL')?.replace(/\/$/, ''),
     auth: {
       jwtSecret: optional('NUPHOS_JWT_SECRET') ?? optional('JWT_SECRET_KEY'),
       publicBaseUrl: (
