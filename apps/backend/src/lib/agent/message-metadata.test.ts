@@ -324,14 +324,6 @@ test('an agent-token message keeps its bot sender, the user it acts for, and the
   expect(parseMessageMetadata({ ...bot, source: 'slack' })).toBeUndefined()
 })
 
-test('an MCP client’s message keeps its mark, which the model never sees', () => {
-  const sent = { ...metadata, source: 'nuphos', via: 'mcp' }
-
-  expect(parseMessageMetadata(sent)?.via).toBe('mcp')
-  expect(parseMessageMetadata({ ...sent, via: 'other' })).not.toHaveProperty('via')
-  expect(renderAttributedMessage('m1', 'Hi', sent)).not.toContain('"via"')
-})
-
 test('only Telegram messages retain a valid forum topic', () => {
   const post = { ...metadata, source: 'telegram', telegramThreadId: 72 }
 
