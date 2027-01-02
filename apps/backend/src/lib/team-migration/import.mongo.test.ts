@@ -250,5 +250,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
       await expect(archiveWith(['hi'], { 'work/boards.ndjson': board, ...extra })).rejects.toThrow(
         'Cannot import team ZIP',
       )
+
+    const second = { ...board, _id: new ObjectId().toHexString() }
+
+    await expect(
+      archiveWith(['hi'], {
+        'work/boards.ndjson': [board, second],
+        'work/board-rows.ndjson': [runner, { ...runner, boardId: second._id }],
+      }),
+    ).rejects.toThrow('duplicate runner id')
   })
 })

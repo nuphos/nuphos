@@ -86,6 +86,7 @@ async function checkBoardReferences(
 ) {
   const counts = new Map<string, number>()
   const limits = { item: MAX_ITEMS, runner: MAX_RUNNERS }
+  const runnerIds = new Set<string>()
 
   for await (const row of importedRows(archive.paths.get('work/board-rows.ndjson')!)) {
     requireReference(archive, boards, row.boardId, 'board of an item or runner')
@@ -95,6 +96,11 @@ async function checkBoardReferences(
 
     if (count > limits[kind]) invalidArchive(`too many ${kind}s on one board`)
     counts.set(board, count)
+    // A runner script is found by its id alone, whichever Board it is on.
+    if (kind === 'runner') {
+      if (runnerIds.has(row.id as string)) invalidArchive('duplicate runner id')
+      runnerIds.add(row.id as string)
+    }
   }
   const runners = archive.keys.get('work/board-rows.ndjson')!
 
