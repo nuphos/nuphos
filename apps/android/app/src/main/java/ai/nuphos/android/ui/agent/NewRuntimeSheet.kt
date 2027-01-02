@@ -39,21 +39,23 @@ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheet
             if (store.provider == null) {
                 Text(store.device.label, style = MaterialTheme.typography.titleMedium)
                 (NewRuntime.providersOn(store.device.platform) + listOfNotNull("custom".takeIf { store.offersCustomAcp })).forEach { provider ->
-                    val action = store.action(provider)
-                    NuphosTonalButton(onClick = { store.choose(provider) },
+                    val actions = store.actions(provider)
+                    actions.forEach { action -> NuphosTonalButton(onClick = { store.choose(provider, action) },
                         modifier = Modifier.fillMaxWidth().testTag("new-runtime-provider-$provider")) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ai.nuphos.android.ui.components.RuntimeMark(provider, 30.dp)
                             Column {
                                 val label = inventoryProviderName(provider)
                                 Text(when {
-                                    action is NewRuntime.Action.SignIn -> stringResource(R.string.new_runtime_sign_in, label)
+                                    // By its own name when the provider's would not tell it apart.
+                                    action is NewRuntime.Action.SignIn -> stringResource(R.string.new_runtime_sign_in,
+                                        action.runtime.local?.agentLabel?.takeIf { actions.size > 1 } ?: label)
                                     provider in NewRuntime.previews -> stringResource(R.string.new_runtime_preview, label)
                                     else -> label
                                 })
                             }
                         }
-                    }
+                    } }
                 }
             } else {
                 val custom = store.provider == "custom"

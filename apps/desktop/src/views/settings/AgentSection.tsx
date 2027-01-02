@@ -144,9 +144,9 @@ export function AgentSection({
                   canCreate={isAdmin}
                 />
               ),
-              usage: instances.length > 0 && (
+              usage: listed.length > 0 && (
                 <div className="t-agents-reveal">
-                  <TokenUsage teamId={teamId} instances={instances} />
+                  <TokenUsage teamId={teamId} instances={listed} />
                 </div>
               ),
               // The retry banner stands in for the list when the catalog failed to load.

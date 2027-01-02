@@ -112,7 +112,7 @@ OAuth 用戶端可以要求 `scope=decisions`，而不是 `scope=mcp`。同意�
 | 工具 | 用途 |
 | --- | --- |
 | `nuphos_list_teams` | 列出你的團隊與它們的 `team_id`。請先呼叫這個工具。 |
-| `nuphos_list_runtimes` | 列出你在某個團隊中可以用來啟動任務的[執行環境](/zh-Hant/runtimes/overview)，以及每個執行環境目前是否可用。 |
+| `nuphos_list_runtimes` | 列出你在某個團隊中可以用來啟動任務的[執行環境](/zh-Hant/runtimes/overview)，以及每個執行環境目前是否可用。已登出的執行環境不會列出。 |
 | `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫；同時傳入 `expected_version` 時，只有該未回答問題仍具有此版本才會回答，否則以 `decision_changed` 拒絕。Bot 的代理程式權杖只能回答偏好類問題。 |
 | `nuphos_check` | 顯示任務目前的狀態：`running`、`waiting_for_input`、附帶答案的 `completed` 或 `failed`，以及任何等待你處理的問題或核准。每個未回答問題都包含 `version`、`multi_select` 與 `attachments`（名稱與類型）。`from_index` 會傳回部分歷史紀錄。 |
 | `nuphos_events` | 串流目前執行中的回合：在某個 `cursor` 之後的文字、推理與工具呼叫。 |

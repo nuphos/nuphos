@@ -8,7 +8,7 @@
     <string name="phone_runtime_starting">Memulai</string>
     <string name="phone_runtime_connecting">Menghubungkan</string>
     <string name="phone_runtime_online">Online</string>
-    <string name="phone_runtime_online_sign_in">Online · masuk ke Codex di bawah</string>
+    <string name="phone_runtime_online_sign_in">Online · masuk ke Codex di Runtime baru</string>
     <string name="phone_runtime_paused">Dijeda hingga Nuphos dibuka</string>
     <string name="phone_runtime_unavailable">Tidak tersedia</string>
     <string name="phone_runtime_unavailable_body">Build Nuphos ini tidak menyertakan runtime ponsel.</string>

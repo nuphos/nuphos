@@ -27,10 +27,9 @@ object NewRuntime {
         while (nameTaken(existing, name)) { n++; name = "$base $n" }
         return name
     }
-    /** A signed-out runtime of that provider is signed in again rather than doubled; else one is added, which has the computer install the CLI it is missing. */
-    fun action(existing: List<AgentRuntime>, provider: String): Action =
-        existing.firstOrNull { it.provider == provider && it.signedIn != true }?.let { Action.SignIn(it) } ?: Action.Create
-
+    /** Each signed-out runtime of that provider, listed nowhere else, is signed in again rather than doubled; with none, one is added, which has the computer install the CLI it is missing. */
+    fun actions(existing: List<AgentRuntime>, provider: String): List<Action> =
+        existing.filter { it.provider == provider && it.signedIn != true }.map { Action.SignIn(it) }.ifEmpty { listOf(Action.Create) }
 }
 
 /** Only this sheet's receipt can be removed; an existing runtime is never a receipt. */
@@ -58,15 +57,15 @@ class NewRuntimeStore(
     private var closed = false
     val canEditName get() = !busy && instanceId == null
     private var connected = false
-    fun action(candidate: String) = NewRuntime.action(existing(), candidate)
+    fun actions(candidate: String) = NewRuntime.actions(existing(), candidate)
     /** Only for the computer's owner, once the computer allows it, and one per computer. */
     val offersCustomAcp get() = device.customAgentRemote && device.access == "owner" && existing().none { it.provider == CUSTOM }
     val nameTaken get() = NewRuntime.nameTaken(existing(), name)
     val canCreate get() = !closed && current() && device.canAddRuntime && !busy && name.trim().length in 1..100 && !nameTaken && (provider != CUSTOM || acp.ready && offersCustomAcp)
-    fun choose(candidate: String) {
+    fun choose(candidate: String, action: NewRuntime.Action = actions(candidate).first()) {
         if (closed || !current() || !device.canAddRuntime || busy ||
             candidate !in NewRuntime.providersOn(device.platform) && !(candidate == CUSTOM && offersCustomAcp)) return
-        when (val action = NewRuntime.action(existing(), candidate)) {
+        when (action) {
             NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
         }

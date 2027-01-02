@@ -8,7 +8,7 @@
     <string name="phone_runtime_starting">Démarrage</string>
     <string name="phone_runtime_connecting">Connexion</string>
     <string name="phone_runtime_online">En ligne</string>
-    <string name="phone_runtime_online_sign_in">En ligne · connectez-vous à Codex ci-dessous</string>
+    <string name="phone_runtime_online_sign_in">En ligne · connectez-vous à Codex dans Nouveau runtime</string>
     <string name="phone_runtime_paused">En pause jusqu’à l’ouverture de Nuphos</string>
     <string name="phone_runtime_unavailable">Indisponible</string>
     <string name="phone_runtime_unavailable_body">Cette version de Nuphos n’inclut pas le runtime du téléphone.</string>

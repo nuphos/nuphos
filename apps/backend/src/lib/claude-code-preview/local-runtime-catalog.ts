@@ -281,7 +281,7 @@ export async function resolveLocalRuntimeEndpoint(
     throw new AppError(
       409,
       'runtime_login_required',
-      `Sign in to ${runtimeLabel(ref.provider)} from the Runtimes page before it can run conversations.`,
+      `Sign in to ${runtimeLabel(ref.provider)} from New runtime before it can run conversations.`,
     )
 
   const host = hostRelease(presence)

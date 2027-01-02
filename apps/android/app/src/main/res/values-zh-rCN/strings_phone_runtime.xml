@@ -8,7 +8,7 @@
     <string name="phone_runtime_starting">正在启动</string>
     <string name="phone_runtime_connecting">正在连接</string>
     <string name="phone_runtime_online">在线</string>
-    <string name="phone_runtime_online_sign_in">在线 · 请在下方登录 Codex</string>
+    <string name="phone_runtime_online_sign_in">在线 · 请在“新运行环境”中登录 Codex</string>
     <string name="phone_runtime_paused">已暂停，打开 Nuphos 后继续</string>
     <string name="phone_runtime_unavailable">不可用</string>
     <string name="phone_runtime_unavailable_body">此版本的 Nuphos 不含手机运行环境。</string>

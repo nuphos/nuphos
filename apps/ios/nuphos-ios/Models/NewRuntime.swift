@@ -2,7 +2,7 @@ import Foundation
 
 /// The runtimes a computer can run itself, in the order its New runtime menu offers
 /// them, and what choosing one does. Desktop's `LOCAL_AGENT_PROVIDERS` and
-/// `newAgentAction` are the same list and the same rule; team runtimes can run more.
+/// `agentsToSignIn` are the same list and the same rule; team runtimes can run more.
 enum NewRuntime {
     static let providers: [RuntimeInstance.Provider] = [
         .claudeCode, .codex, .grok, .antigravity, .opencode, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax, .copilot, .omp,
@@ -26,21 +26,19 @@ enum NewRuntime {
     static let previews: Set<RuntimeInstance.Provider> = [.dsh, .pi, .cursor, .codebuddy, .minimax, .copilot, .omp]
 
     /// What New runtime does for one provider.
-    enum Action: Equatable {
+    enum Action: Hashable {
         /// Add a runtime, then sign it in.
         case create
         /// Sign in the runtime of that provider this computer already has, by its runtime id.
         case signIn(String)
     }
 
-    /// Sign in this computer's signed-out runtime of that provider first, so a lapsed
-    /// sign-in never turns into a second runtime; else add one, which has the computer
-    /// install the CLI it is missing. An older host is the backend's to refuse: the runtimes
+    /// Sign in this computer's signed-out runtimes of that provider first, each of them, as a
+    /// signed-out one is listed nowhere else. A lapsed sign-in so never turns into a second
+    /// runtime; with none, add one, which has the computer install the CLI it is missing. An older host is the backend's to refuse: the runtimes
     /// a computer lists say nothing about what its host can do.
-    static func action(_ runtimes: [RuntimeInstance], _ provider: RuntimeInstance.Provider) -> Action {
-        if let idle = runtimes.first(where: { $0.provider == provider && $0.local?.signedIn != true }) {
-            return .signIn(idle.id)
-        }
-        return .create
+    static func actions(_ runtimes: [RuntimeInstance], _ provider: RuntimeInstance.Provider) -> [Action] {
+        let idle = runtimes.filter { $0.provider == provider && $0.local?.signedIn != true }
+        return idle.isEmpty ? [.create] : idle.map { .signIn($0.id) }
     }
 }

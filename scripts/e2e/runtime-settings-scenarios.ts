@@ -1,5 +1,5 @@
-// #5183: this computer's Codex signs in with an API key from its card, a turned-down key says
-// so, and its custom provider is tested before it is saved, with each answer in the form.
+// #5183: this computer's Codex signs in with an API key through New runtime, a turned-down key
+// says so, and its custom provider is tested before it is saved, with each answer in the form.
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { hostname } from 'node:os'
@@ -20,7 +20,11 @@ const fs = require('fs'), path = require('path'), os = require('os')
 const args = process.argv.slice(2)
 const auth = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json')
 if (args.includes('--version')) console.log('codex-cli 0.167.0')
-else if (args.includes('--with-api-key')) {
+else if (args.includes('--device-auth')) {
+  // The account sign-in waits here; a key sent meanwhile replaces it.
+  console.log('https://auth.openai.com/codex/device\\nEnter this one-time code\\n  E2E0-CODE1')
+  setInterval(() => {}, 1000)
+} else if (args.includes('--with-api-key')) {
   const key = fs.readFileSync(0, 'utf8').trim()
   if (key.includes('revoked')) {
     console.error('Error: 401 Unauthorized: Incorrect API key provided')
@@ -54,7 +58,7 @@ function userDir(userId: string): string {
 
 export const runtimeSettingsScenarios: Scenario[] = [
   {
-    name: 'Codex signs in with an API key from its card, and its custom provider is tested first',
+    name: 'Codex signs in with an API key through New runtime, and its custom provider is tested first',
     run: async (page, stack) => {
       // Answers as a Responses API does: 401 for a turned-down key, 400 for an empty body.
       const provider = createServer((req, res) => {
@@ -108,9 +112,9 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await page.getByRole('menuitem', { name: 'Sign in to Codex' }).click()
 
         // Account or key: the key one, a turned-down key first.
-        const dialog = page.getByRole('dialog', { name: /Connect Codex/ })
+        const dialog = page.getByRole('dialog', { name: 'Sign in with ChatGPT' })
 
-        await dialog.getByRole('radio', { name: 'API key' }).click()
+        await dialog.getByRole('button', { name: /^API key/u }).click({ timeout: 60_000 })
         const key = dialog.getByLabel('OpenAI API key')
         const signIn = async (value: string) => {
           await key.fill(value)
@@ -119,8 +123,9 @@ export const runtimeSettingsScenarios: Scenario[] = [
 
         await shot(page, 'runtime-settings-1-key')
         await signIn('sk-e2e-revoked-0000000000000000')
-        await page.getByText('The API key was not accepted.').first().waitFor()
+        await dialog.getByText(/didn’t accept this key/u).waitFor()
         await shot(page, 'runtime-settings-2-key-rejected')
+        await dialog.getByRole('button', { name: 'Enter another key' }).click()
         await signIn('sk-e2e-accepted-000000000000000')
         await dialog.waitFor({ state: 'detached', timeout: 60_000 })
         // Signed in, it is listed again.

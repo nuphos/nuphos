@@ -85,7 +85,7 @@ export function DeskAgents({
   /** This is the computer the app runs on. */
   here: boolean
   onSelect: (runtimeId: string) => void
-  onAdd: (provider: LocalAgentProvider) => void
+  onAdd: (provider: LocalAgentProvider, signIn?: string) => void
   /** Whether + shows: on a running machine; without it and without agents the row stays empty. */
   canAdd: boolean
 }) {

@@ -8,7 +8,7 @@
     <string name="phone_runtime_starting">起動中</string>
     <string name="phone_runtime_connecting">接続中</string>
     <string name="phone_runtime_online">オンライン</string>
-    <string name="phone_runtime_online_sign_in">オンライン · 下で Codex にサインイン</string>
+    <string name="phone_runtime_online_sign_in">オンライン · 「新しいランタイム」で Codex にサインイン</string>
     <string name="phone_runtime_paused">Nuphos を開くまで一時停止中</string>
     <string name="phone_runtime_unavailable">利用できません</string>
     <string name="phone_runtime_unavailable_body">このビルドの Nuphos にはスマートフォンのランタイムが含まれていません。</string>

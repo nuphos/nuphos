@@ -196,7 +196,7 @@ export function ComputerDetailDialog({
   busy: boolean
   /** This is the computer the app runs on. */
   here: boolean
-  onAdd: (provider: LocalAgentProvider) => void
+  onAdd: (provider: LocalAgentProvider, signIn?: string) => void
   onSelect: (runtimeId: string) => void
   onSignIn?: (runtimeId: string) => void
   onClose: () => void

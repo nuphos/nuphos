@@ -53,8 +53,8 @@ private fun thisPhoneKey(deviceId: String) = "device:$deviceId"
 private const val THIS_PHONE = "this-phone"
 
 /**
- * What the phone's runtime says about itself, in the words Desktop and iOS use. Codex signs in from its
- * runtime row below, with the same sign-in sheet as a computer's runtime.
+ * What the phone's runtime says about itself, in the words Desktop and iOS use. Codex signs in from
+ * New runtime, with the same sign-in sheet as a computer's runtime.
  */
 internal fun phoneStatusWords(state: PhoneRuntimeState, codex: PhoneCodexState = PhoneCodexState()): Int = when (state) {
     PhoneRuntimeState.Starting -> R.string.phone_runtime_starting

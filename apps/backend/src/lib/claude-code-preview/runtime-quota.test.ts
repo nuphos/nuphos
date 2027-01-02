@@ -265,7 +265,7 @@ test('a Codex window is anchored to when that computer asked, not to this reques
 
 test('a computer that reported no usage says why', async () => {
   expect((await fetchRuntimeQuota(onOwnComputer(undefined, false), {})).reason).toBe(
-    'Sign in to Claude Code from the Runtimes page',
+    'Sign in to Claude Code from New runtime',
   )
   expect((await fetchRuntimeQuota(onOwnComputer(), {})).reason).toBe(
     'That computer has not reported usage yet',

@@ -4,7 +4,7 @@ import Testing
 
 /// Adding a runtime to a computer follows Desktop's rules, not a second set:
 /// who may add (`canAdd`, a running computer), which providers in which order
-/// (`LOCAL_AGENT_PROVIDERS`), what a provider does (`newAgentAction`) and the name a
+/// (`LOCAL_AGENT_PROVIDERS`), what a provider does (`agentsToSignIn`) and the name a
 /// new runtime starts with (`defaultAgentName`).
 enum NewRuntimeTests {
     @Test static func run() {
@@ -58,19 +58,21 @@ enum NewRuntimeTests {
     }
 
     private static func signsInASignedOutRuntimeInsteadOfAddingASecond() {
-        #expect(NewRuntime.action([], .opencode) == .create)
-        #expect(NewRuntime.action([signedIn(.claudeCode, "a")], .opencode) == .create)
+        #expect(NewRuntime.actions([], .opencode) == [.create])
+        #expect(NewRuntime.actions([signedIn(.claudeCode, "a")], .opencode) == [.create])
         // A lapsed sign-in must never turn into a second runtime.
-        #expect(NewRuntime.action([signedOut(.codex, "b")], .codex) == .signIn("b"))
-        #expect(NewRuntime.action([signedIn(.codex, "c")], .codex) == .create)
+        #expect(NewRuntime.actions([signedOut(.codex, "b")], .codex) == [.signIn("b")])
+        #expect(NewRuntime.actions([signedIn(.codex, "c")], .codex) == [.create])
+        // Two signed out: each is offered, as neither is listed.
+        #expect(NewRuntime.actions([signedOut(.codex, "b"), signedOut(.codex, "c")], .codex) == [.signIn("b"), .signIn("c")])
         // A computer whose report cannot tell is not signed in either.
-        #expect(NewRuntime.action([unknown(.grok, "d")], .grok) == .signIn("d"))
+        #expect(NewRuntime.actions([unknown(.grok, "d")], .grok) == [.signIn("d")])
         // Each Antigravity has a home and an account of its own, so one already signed in
         // leaves room for another, as with every other provider.
-        #expect(NewRuntime.action([], .antigravity) == .create, "A computer without Antigravity cannot add it")
-        #expect(NewRuntime.action([signedIn(.antigravity, "e")], .antigravity) == .create,
+        #expect(NewRuntime.actions([], .antigravity) == [.create], "A computer without Antigravity cannot add it")
+        #expect(NewRuntime.actions([signedIn(.antigravity, "e")], .antigravity) == [.create],
                      "A computer with a signed-in Antigravity cannot add a second one")
-        #expect(NewRuntime.action([signedOut(.antigravity, "f")], .antigravity) == .signIn("f"))
+        #expect(NewRuntime.actions([signedOut(.antigravity, "f")], .antigravity) == [.signIn("f")])
     }
 
     private static func namesANewRuntimePastTheOnesAlreadyThere() {

@@ -510,7 +510,7 @@ describe('local runtime catalog', () => {
         resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', purpose, deps),
       ).rejects.toMatchObject({
         code: 'runtime_login_required',
-        message: 'Sign in to Claude Code from the Runtimes page before it can run conversations.',
+        message: 'Sign in to Claude Code from New runtime before it can run conversations.',
       })
     // A status read still reaches it: a queued wake is not held as if its computer were away.
     expect(
