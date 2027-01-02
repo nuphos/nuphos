@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.voice.ChineseScript
 import ai.nuphos.android.voice.DEFAULT_WHISPER_PROMPT
 import ai.nuphos.android.voice.DeviceVoiceSettings
+import ai.nuphos.android.voice.NuphosWhisperTransport
 import ai.nuphos.android.voice.VoiceServices
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -38,7 +39,7 @@ class VoicePromptDeviceTest {
             check(prefs.edit().remove("chinese-script").commit())
             assertEquals(ChineseScript.Auto, DeviceVoiceSettings(context).chineseScript)
             DeviceVoiceSettings(context).chineseScript = ChineseScript.Traditional
-            val services = VoiceServices(DeviceVoiceSettings(context), { _, _ -> error("unused") })
+            val services = VoiceServices(DeviceVoiceSettings(context), NuphosWhisperTransport(), { error("unused") })
             assertEquals("發佈軟件", services.chineseScript("发布软件"))
             DeviceVoiceSettings(context).chineseScript = ChineseScript.Simplified
             assertEquals("发布软件", services.chineseScript("發佈軟件"))
