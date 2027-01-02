@@ -19,7 +19,7 @@ const botFaces = () => db().collection<BotFaceDoc>('botFaces')
 // Faces that start closed to teams, until an admin lists them on a team.
 const CLOSED_BY_DEFAULT = new Set(['30-christmas-napoleon'])
 
-/** Adds the built-in faces that are not stored yet; faces an admin changed are left alone. */
+/** Stores the built-in faces with the pictures of this version; which teams may pick them is kept. */
 export async function seedBotFaces(): Promise<void> {
   const dir = new URL('./bot-faces/', import.meta.url)
   const files = (await readdir(dir)).filter((file) => file.endsWith('.svg'))
@@ -33,10 +33,8 @@ export async function seedBotFaces(): Promise<void> {
           updateOne: {
             filter: { _id: name },
             update: {
-              $setOnInsert: {
-                svg: await readFile(new URL(file, dir), 'utf8'),
-                defaultAvailableToAllTeams: !CLOSED_BY_DEFAULT.has(name),
-              },
+              $set: { svg: await readFile(new URL(file, dir), 'utf8') },
+              $setOnInsert: { defaultAvailableToAllTeams: !CLOSED_BY_DEFAULT.has(name) },
             },
             upsert: true,
           },
