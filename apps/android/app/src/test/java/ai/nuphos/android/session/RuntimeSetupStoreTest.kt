@@ -425,4 +425,64 @@ class RuntimeSetupStoreTest {
         store.close()
     }
 
+    /** Each reported sign-in failure: the request's error, or "attempt" when the attempt itself failed. */
+    private fun TestScope.reporting(api: Fixture, failures: MutableList<String>, now: () -> Long = { 0 }): RuntimeSetupStore {
+        val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        return RuntimeSetupStore(api, this, { true }, { true }, selection, {}, now, signInFailed = {
+            failures += when (it) { null -> "attempt"; is RuntimeHttpFailure -> "${it.status}"; else -> it.javaClass.simpleName }
+        })
+    }
+    private val awaiting = attempt.copy(state = "awaiting_authorization", authorizationUrl = "https://example.test/auth")
+    @Test fun aRefusedStartAndARefusedCodeAreOneFailureEach() = runTest {
+        val api = fixture(); api.login = awaiting; val failures = mutableListOf<String>(); val store = reporting(api, failures)
+        api.error = RuntimeHttpFailure(409, null); store.startLogin(); advanceUntilIdle()
+        assertEquals(listOf("409"), failures)
+        api.error = null; store.startLogin(); advanceUntilIdle()
+        api.codeError = IOException(); store.submitCode("code#state"); advanceUntilIdle()
+        assertEquals(listOf("409", "IOException"), failures)
+        // The same attempt then reads as failed: that code was already counted.
+        api.login = attempt.copy(state = "failed"); store.refreshLogin(); advanceUntilIdle()
+        assertEquals("failed", store.state.attempt?.state); assertEquals(listOf("409", "IOException"), failures)
+        // Try again is a new start, and may fail on its own.
+        store.retryLogin(); advanceUntilIdle(); assertEquals(listOf("409", "IOException", "attempt"), failures)
+        store.close()
+    }
+    @Test fun aRuntimeThatIsGoneBeforeSignInStartsIsAFailure() = runTest {
+        val api = fixture(); api.statusError = RuntimeHttpFailure(404, null); val failures = mutableListOf<String>()
+        val store = reporting(api, failures); store.startLogin(); advanceUntilIdle()
+        assertEquals(0, api.starts); assertEquals(listOf("404"), failures); store.close()
+    }
+    @Test fun anUnclearStartIsAFailureOnlyWhenItCannotBeReadBack() = runTest {
+        val api = fixture(); api.login = awaiting; api.error = RuntimeHttpFailure(503, null)
+        val started = mutableListOf<String>(); val store = reporting(api, started)
+        store.startLogin(); advanceUntilIdle()
+        assertEquals("awaiting_authorization", store.state.attempt?.state); assertEquals(emptyList<String>(), started); store.close()
+        val lost = mutableListOf<String>(); val other = reporting(api, lost); api.readError = IOException()
+        other.startLogin(); advanceUntilIdle(); assertEquals(listOf("503"), lost)
+        api.readError = null; api.login = attempt.copy(state = "failed"); other.retryLogin(); advanceUntilIdle()
+        assertEquals("failed", other.state.attempt?.state); assertEquals(listOf("503"), lost); other.close()
+    }
+    @Test fun anAttemptThatFailsOrExpiresIsOneFailureHoweverOftenItIsRead() = runTest {
+        val api = fixture(); api.login = awaiting; var now = 0L; val failures = mutableListOf<String>()
+        val store = reporting(api, failures) { now }
+        store.startLogin(); advanceUntilIdle(); assertEquals(emptyList<String>(), failures)
+        now = attempt.expiresAt
+        repeat(2) { store.refreshLogin(); advanceUntilIdle() }
+        assertEquals("failed", store.state.attempt?.state); assertEquals(listOf("attempt"), failures); store.close()
+    }
+    @Test fun backgroundReadsAndCancellingAreNotFailures() = runTest {
+        val api = fixture(); api.login = awaiting; val failures = mutableListOf<String>(); val store = reporting(api, failures)
+        store.startLogin(); advanceUntilIdle(); val reads = api.logins
+        store.setForeground(true); runCurrent() // Reads once, then again every few seconds.
+        api.readError = IOException(); advanceUntilIdle()
+        assertTrue(api.logins > reads + 1); assertNotNull(store.state.error); assertEquals(emptyList<String>(), failures)
+        store.setForeground(false); api.readError = null; store.refreshLogin(); advanceUntilIdle()
+        store.cancelLogin(); advanceUntilIdle()
+        assertEquals("cancelled", store.state.attempt?.state); assertEquals(emptyList<String>(), failures); store.close()
+    }
+    @Test fun aSignInThatConnectedIsNotAFailureWhenTheCatalogCannotBeRead() = runTest {
+        val api = fixture(); api.login = attempt.copy(state = "connected"); api.readError = IOException(); val failures = mutableListOf<String>()
+        val store = reporting(api, failures); store.startLogin(); advanceUntilIdle()
+        assertEquals("connected", store.state.attempt?.state); assertNotNull(store.state.error); assertEquals(emptyList<String>(), failures); store.close()
+    }
 }

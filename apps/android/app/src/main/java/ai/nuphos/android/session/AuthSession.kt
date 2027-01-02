@@ -271,7 +271,8 @@ class AuthSession(
         }
     }
 
-    fun setAIConsent(accepted: Boolean) {
+    /** [onResult] hears null once AI access is granted or withdrawn, or why the request failed; nothing if the account changed. */
+    fun setAIConsent(accepted: Boolean, onResult: (Exception?) -> Unit = {}) {
         val current = token ?: return
         if (consentBusy || consentVersion != AccountApi.AI_CONSENT_VERSION) return
         val expected = generation
@@ -294,13 +295,17 @@ class AuthSession(
                         if (!AiAccess.grantIfCurrent(current, revision)) {
                             consentVersion = null
                             consentError = app.getString(R.string.shell_auth_ai_access_changed)
-                        } else user?.let { launchConsent.remember(current, it.id, result.version) }
+                        } else {
+                            user?.let { launchConsent.remember(current, it.id, result.version) }
+                            onResult(null)
+                        }
                     } else {
                         launchConsent.clear()
                         composerDrafts.clear()
                         onIdentityReset()
                         runtimeSelections.clear()
                         AiAccess.revokeIfCurrent(current, revision)
+                        onResult(null)
                     }
                 } else {
                     launchConsent.clear()
@@ -308,10 +313,17 @@ class AuthSession(
                     consentError = app.getString(R.string.shell_auth_consent_unconfirmed)
                 }
             } catch (_: NuphosApi.Failure.Unauthorized) {
-                if (matches(expected, current)) signOut(NuphosApi.Failure.Unauthorized.message)
+                if (matches(expected, current)) {
+                    // Before signing out, which forgets the account.
+                    onResult(NuphosApi.Failure.Unauthorized)
+                    signOut(NuphosApi.Failure.Unauthorized.message)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (matches(expected, current) && request == consentRequest) consentError = e.message ?: app.getString(R.string.shell_auth_consent_save_failed)
+                if (matches(expected, current) && request == consentRequest) {
+                    consentError = e.message ?: app.getString(R.string.shell_auth_consent_save_failed)
+                    onResult(e)
+                }
             } finally {
                 if (generation == expected && request == consentRequest) consentBusy = false
             }

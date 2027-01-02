@@ -43,6 +43,8 @@ class NewRuntimeStore(
     private val expired: () -> Unit,
     private val finished: () -> Unit,
     private val refresh: () -> Unit = {},
+    /** Why adding the runtime failed, for a caller that records it; [error] is what the sheet shows. */
+    private val createFailed: (Exception) -> Unit = {},
 ) {
     var provider by mutableStateOf<String?>(null); private set
     var name by mutableStateOf("")
@@ -94,6 +96,7 @@ class NewRuntimeStore(
                     if (!definite) uncertain = true
                     if (definite && !uncertain) { instanceId = null; requestLabel = null }
                     if (closed && uncertain) try { discard() } catch (_: Exception) { /* Keep the exact pending id for server reconciliation. */ }
+                    if (!closed && current()) createFailed(e)
                     fail(e)
                 }
                 finally { busy = false }

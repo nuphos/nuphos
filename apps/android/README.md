@@ -290,7 +290,7 @@ For signed AAB artifact CI, version inputs and administrator prerequisites, see
 
 Place your Firebase Android client configuration at `app/google-services.json` (ignored by Git).
 The package must be `ai.nuphos.android`. Without this file contributor and fixture builds remain
-available with push disabled. Only Firebase Messaging is included; Analytics is not enabled.
+available with push disabled. Only Firebase Messaging is included; Firebase Analytics is not enabled.
 
 Backend: set `FCM_PROJECT_ID` to the matching Firebase project and provide Application Default
 Credentials using `GOOGLE_APPLICATION_CREDENTIALS` when running outside the default ADC location.
@@ -705,6 +705,56 @@ change Android's link defaults. The website must separately trust the installed
 Play signing certificate (including the applicable signing lineage/platform), and
 Chrome may require an explicit user tap. An installed development APK's verified
 state does not establish Play verification. No link sends a message.
+
+## Product analytics
+
+Release builds on the default Nuphos Cloud endpoint record how far an account gets between
+sign-in and its first Bot, in the same PostHog project as iOS and Desktop and with the same
+backend user ID. Nothing is recorded by debug and benchmark builds, signed-out sessions,
+self-hosted endpoints, or while "Send usage data" is off; turning it off also drops events
+that wait on the device. The project token in `session/Analytics.kt` is public and write-only,
+so there is no key to configure.
+
+PostHog Android is pinned to 4.4.0. Automatic lifecycle, screen, deep link, tap, push, survey,
+replay, feature flag and crash capture are off, and a filter drops any event whose name does
+not start with `onboarding_`. The SDK is not started before the first event. When it starts it
+reads the project's remote settings once, which sends no event. GeoIP lookup is off: each event
+asks PostHog not to work out a place from the IP address.
+
+- `onboarding_step_viewed`, `onboarding_step_completed`, `onboarding_step_skipped`,
+  `onboarding_step_failed`: `step` is `ai_consent`, `bots`, `computer`, `tools`,
+  `notifications`, `claim`, `connect_ai` or `create_bot`. A view counts once per run of the
+  consent page or the tour. Skipping covers Not now, Skip, Later, continuing while the
+  computer still starts (`claim`), and starting with the free OpenCode or leaving without an
+  AI subscription (`connect_ai`).
+  Failures add `reason`: `no_computer`, `network`, `unauthorized`, `rejected` (any other 4xx),
+  `server_error` (5xx), `invalid_response` or `other`. A provider sign-in that fails is
+  `connect_ai`: the kind of error when starting it or sending its code failed, `other` when the
+  provider ended it or it expired. It counts once per start or code the person sends. Background
+  reads and a sign-in the person cancels are not failures.
+- `onboarding_completed`: the first Bot is created.
+
+Names and meanings are those of iOS (`apps/ios/README.md`), except in `connect_ai`: only Android
+records failures of this step, and a skip when the person leaves because the computer isn't ready
+or can't be reached.
+
+All events carry `platform=android` and `client=nuphos-android`. They never carry Bot names,
+faces, picked tools, team names or error text.
+
+The SDK adds these on its own, when it can read them:
+
+- App: name, package, version, build, and whether it was sideloaded.
+- Device: manufacturer, model, hardware code name (`Build.DEVICE`, not the name a person gives
+  the device), device type, screen size and density, and whether it is an emulator.
+- System: OS name and version, locale, app language, time zone, and the system user agent,
+  which repeats the OS version and model and adds the OS build ID.
+- Network: whether Wi-Fi, cellular and Bluetooth are connected, and the carrier name.
+- SDK: its name and version, a session ID, whether the user is identified, and the replay
+  status, which is always off.
+
+`ai_consent` is also shown to an existing account when the notice changes, so start a
+new-account funnel at `bots`. A step can be skipped or fail more than once, so count persons,
+not events.
 
 ## Performance benchmarks
 

@@ -1,8 +1,11 @@
 package ai.nuphos.android
 
 import android.app.Application
+import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.TokenStore
+import ai.nuphos.android.session.Analytics
 import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.session.PostHogClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -63,7 +66,16 @@ class NuphosApplication : Application() {
     fun updateSendUsageData(enabled: Boolean) {
         sendUsageData = enabled
         privacyPreferences.edit().putBoolean("sendUsageData", enabled).apply()
+        if (!enabled) analytics.turnedOff()
         authSession.token?.let(::reportUsageData)
+    }
+
+    val analytics by lazy {
+        Analytics(
+            enabled = { Analytics.allowed(sendUsageData, BuildConfig.BUILD_TYPE, BackendOrigin.current) },
+            userId = { authSession.user?.id },
+            client = PostHogClient(this),
+        )
     }
 
     /**
