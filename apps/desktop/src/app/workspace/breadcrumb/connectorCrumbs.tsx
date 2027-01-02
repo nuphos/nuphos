@@ -124,11 +124,6 @@ export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
         label: a.label,
         sublabel: a.clientId,
       })),
-      'zeabur-provider': (accounts?.zeabur ?? []).map((a) => ({
-        id: a.zeaburId,
-        label: a.name,
-        sublabel: a.kind === 'team' ? t('Team') : t('User'),
-      })),
     }
 
     // Picking a sibling keeps the kind of page you were on where the provider

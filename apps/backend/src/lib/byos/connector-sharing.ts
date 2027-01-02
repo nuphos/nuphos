@@ -22,7 +22,6 @@ const PROVIDERS: Record<string, string> = {
   betterStackIntegrations: 'betterstack',
   uptimeKumaInstances: 'uptime-kuma',
   tailscaleClients: 'tailscale',
-  zeaburProviders: 'zeabur',
   vantaIntegrations: 'vanta',
   secureframeIntegrations: 'secureframe',
   sonarqubeIntegrations: 'sonarqube',
@@ -56,16 +55,8 @@ export function connectorSharing(
     const items: unknown = Reflect.get(doc ?? {}, field)
 
     if (!Array.isArray(items)) continue
-    // One Zeabur connection reaches several identities, each listed on its own.
-    const rows =
-      field === 'zeaburProviders'
-        ? (items as { access?: BindingAccess; identities?: { zeaburId: string }[] }[]).flatMap(
-            ({ access, identities }) =>
-              (identities ?? []).map(({ zeaburId }) => ({ access, zeaburId })),
-          )
-        : items
 
-    for (const item of rows as {
+    for (const item of items as {
       id?: { toString(): string }
       access?: BindingAccess
       roleArn?: string
@@ -73,7 +64,6 @@ export function connectorSharing(
       subscriptionId?: string
       accountId?: string
       installationId?: number
-      zeaburId?: string
     }[]) {
       if (!item || typeof item !== 'object') continue
 
@@ -87,7 +77,6 @@ export function connectorSharing(
         azure: item.subscriptionId,
         cloudflare: item.accountId,
         github: item.installationId,
-        zeabur: item.zeaburId,
       }
       const id = Object.hasOwn(identityFields, provider)
         ? identityFields[provider]

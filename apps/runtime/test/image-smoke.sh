@@ -30,7 +30,7 @@ esac
 [ ! -e /home/node/.npm ] || fail 'npm cache left in /home/node'
 
 step 'built-in tools'
-for tool in git gh jq rg curl python3 kubectl zeabur bwrap socat tini flock; do
+for tool in git gh jq rg curl python3 kubectl bwrap socat tini flock; do
   command -v "$tool" >/dev/null || fail "$tool missing"
 done
 python3 -m venv /tmp/venv-check && rm -rf /tmp/venv-check

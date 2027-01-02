@@ -105,7 +105,7 @@ type ViewportProps = {
 }
 
 function DiagramViewport({ diagram, svg, theme, zoom, onClose }: ViewportProps) {
-  const { view, scale, attachViewport } = zoom
+  const { size, view, scale, enlarged, attachViewport } = zoom
   const [dragging, setDragging] = useState(false)
   const dragOrigin = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const dragged = useRef(false)
@@ -155,7 +155,11 @@ function DiagramViewport({ diagram, svg, theme, zoom, onClose }: ViewportProps) 
       data-testid="mermaid-lightbox-viewport"
       // Keeps Chromium from making the scroller a tab stop of its own once its content overflows.
       tabIndex={-1}
-      className="h-full w-full overflow-auto overscroll-contain outline-none"
+      // Fit has nothing to scroll, and a scrollbar there would shrink the size Fit is measured from.
+      className={clsx(
+        'h-full w-full overscroll-contain outline-none',
+        enlarged ? 'overflow-auto' : 'overflow-hidden',
+      )}
       style={{ touchAction: 'none', cursor: dragging ? 'grabbing' : 'grab' }}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
@@ -167,13 +171,13 @@ function DiagramViewport({ diagram, svg, theme, zoom, onClose }: ViewportProps) 
       }}
     >
       <div
-        className="grid place-items-center p-6"
+        className="grid place-items-center"
         onClick={(event) => {
           if (!dragged.current && event.target === event.currentTarget) onClose()
         }}
         style={{
-          minWidth: Math.max(view.width, canvasWidth + 48),
-          minHeight: Math.max(view.height, canvasHeight + 48),
+          minWidth: Math.max(view.width, size.width * scale),
+          minHeight: Math.max(view.height, size.height * scale),
         }}
       >
         <div

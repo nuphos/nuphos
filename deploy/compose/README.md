@@ -230,6 +230,10 @@ echo 'OPENAI_API_KEY=<key>' >> .env
 docker compose up -d backend
 ```
 
+Every team may use it. To decide which teams may, run a service of your own and set
+`NUPHOS_ENTITLEMENTS_URL` to it; see
+[Limit who may use voice input](https://docs.nuphos.ai/developers/self-host#limit-who-may-use-voice-input).
+
 ## Remote desktops over WebRTC (optional)
 
 A computer's desktop reaches its viewers over the backend's WebSocket stream. With

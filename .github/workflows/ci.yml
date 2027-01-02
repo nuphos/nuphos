@@ -1207,11 +1207,13 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
       - name: Run tests
-        # The hosted Mac takes 2 to 3 minutes here, where the swiftc builds in
-        # mac-screen-host.test.mjs run; 3 minutes left no room for a slow runner.
+        # node --test runs one file fewer than there are cores at a time, which is 2
+        # on the 3-core hosted Mac and took 3.5 to 5 minutes. One per core takes 2
+        # to 3. The flag is only read before the file globs, so it goes into the
+        # package.json command here.
         timeout-minutes: 5
         working-directory: apps/desktop
-        run: pnpm test
+        run: sh -c "$(node -p "require('./package.json').scripts.test.replace(' --test ', ' --test --test-concurrency=3 ')")"
       # On macOS this also compiles the native addon (apps/desktop/native).
       - name: Build renderer and main bundles
         working-directory: apps/desktop

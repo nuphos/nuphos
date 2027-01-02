@@ -212,23 +212,14 @@ export function sidebarIntegrationTabUpdate(
                                   },
                                   active: 'volcengine.clusters',
                                 }
-                              : provider === 'azure'
-                                ? {
-                                    scope: {
-                                      kind: 'azure-subscription' as const,
-                                      teamId: tab.scope.teamId,
-                                      subscriptionId: id,
-                                    },
-                                    active: 'azure.apps',
-                                  }
-                                : {
-                                    scope: {
-                                      kind: 'zeabur-provider' as const,
-                                      teamId: tab.scope.teamId,
-                                      zeaburId: id,
-                                    },
-                                    active: 'zeabur.projects',
-                                  }
+                              : {
+                                  scope: {
+                                    kind: 'azure-subscription' as const,
+                                    teamId: tab.scope.teamId,
+                                    subscriptionId: id,
+                                  },
+                                  active: 'azure.apps',
+                                }
 
   return {
     ...tab,

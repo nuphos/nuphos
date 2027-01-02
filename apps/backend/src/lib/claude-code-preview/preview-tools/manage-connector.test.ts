@@ -273,9 +273,9 @@ describe('manage_connector', () => {
       ],
     ])
 
-    await run({ action: 'create', kind: 'zeabur', fields: { token: HANDLE } })
-    expect(asked[1]!.request.question).toBe('Add a zeabur connector?')
-    expect(String(asked[1]!.request.body)).toContain("zeabur's own API")
+    await run({ action: 'create', kind: 'hetzner', fields: { token: HANDLE } })
+    expect(asked[1]!.request.question).toBe('Add a hetzner connector?')
+    expect(String(asked[1]!.request.body)).toContain("hetzner's own API")
   })
 
   test('a kind added by a sign-in can only be deleted, and one without Edit is replaced', async () => {

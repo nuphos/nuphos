@@ -15,8 +15,7 @@ type Props = {
 // Every mark is bundled locally (public/). These render as plain <img> with no
 // retry or fallback, so a runtime CDN dependency turns any network blip —
 // broken IPv6 paths, corporate firewalls, regional interference — into a
-// permanently torn image. Snapshots of the former CDN sources (simpleicons /
-// zeabur.com) live in the repo instead; refresh them by re-downloading.
+// permanently torn image. Snapshots of the former CDN sources (simpleicons) live in the repo instead; refresh them by re-downloading.
 const SRC = {
   aws: '/aws.svg',
   gcp: '/gcp.svg',
@@ -48,7 +47,6 @@ const SRC = {
   'outlook-calendar': '/outlook.svg',
   onedrive: '/onedrive.svg',
   'microsoft-teams': '/microsoft-teams.svg',
-  zeabur: '/zeabur-dark-bg.svg',
   vanta: '/vanta.png',
   secureframe: '/secureframe.png',
   sonarqube: '/sonarqube.svg',
@@ -80,7 +78,6 @@ const SRC = {
 const AWS_DARK_SRC = '/aws-dark.svg'
 const GITHUB_LIGHT_SRC = '/github-light.svg'
 const TAILSCALE_LIGHT_SRC = '/tailscale-light.svg'
-const ZEABUR_LIGHT_SRC = '/zeabur-light-bg.svg'
 
 // Marks with a dark-on-light part: white variant on the dark theme, dark in light theme.
 const THEMED_SRC = {
@@ -224,31 +221,6 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
           width={size}
           height={size}
           className="cloud-logo-github-light w-full h-full object-contain"
-        />
-      </span>
-    )
-  }
-
-  if (provider === 'zeabur') {
-    return (
-      <span
-        className={`cloud-logo-zeabur flex-shrink-0 ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <img
-          src={SRC.zeabur}
-          alt="Zeabur"
-          width={size}
-          height={size}
-          className="cloud-logo-zeabur-dark w-full h-full object-contain"
-        />
-        <img
-          src={ZEABUR_LIGHT_SRC}
-          alt=""
-          aria-hidden="true"
-          width={size}
-          height={size}
-          className="cloud-logo-zeabur-light w-full h-full object-contain"
         />
       </span>
     )

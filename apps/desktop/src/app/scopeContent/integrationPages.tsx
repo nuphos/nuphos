@@ -4,7 +4,6 @@ import {
   PanelsTopLeft as PanelsTopLeftIcon,
   TriangleAlert as TriangleAlertIcon,
   Container,
-  FolderTree,
   Server,
   ShieldAlert,
 } from 'lucide-react'
@@ -24,7 +23,6 @@ import {
   EcsTasksView,
 } from '../../views/EcsClusterViews'
 import { TailscaleDevicesView } from '../../views/TailscaleViews'
-import { ZeaburProjectsView, ZeaburServersView } from '../../views/ZeaburViews'
 
 import type { ScopeRenderContext } from './context'
 
@@ -112,36 +110,6 @@ export function renderIntegrationPages(ctx: ScopeRenderContext): React.ReactNode
       <TailscaleDevicesView
         teamId={scope.teamId}
         clientId={scope.clientId}
-        filter={filter}
-        refreshKey={refreshKey}
-        onCount={onCount}
-        onLoading={onLoading}
-      />,
-    )
-  }
-
-  if (scope.kind === 'zeabur-provider') {
-    if (active === 'zeabur.servers') {
-      return renderActiveNavPage(
-        t('Servers'),
-        <Server className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-        <ZeaburServersView
-          teamId={scope.teamId}
-          zeaburId={scope.zeaburId}
-          filter={filter}
-          refreshKey={refreshKey}
-          onCount={onCount}
-          onLoading={onLoading}
-        />,
-      )
-    }
-
-    return renderActiveNavPage(
-      t('Projects'),
-      <FolderTree className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-      <ZeaburProjectsView
-        teamId={scope.teamId}
-        zeaburId={scope.zeaburId}
         filter={filter}
         refreshKey={refreshKey}
         onCount={onCount}

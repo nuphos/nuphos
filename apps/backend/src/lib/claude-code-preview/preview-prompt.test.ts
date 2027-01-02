@@ -156,12 +156,11 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
       locale: 'en',
     })
 
-  test('omits cloud, Kubernetes, Zeabur, and cloud-IAM sections when no matching credentials are selected', async () => {
+  test('omits cloud, Kubernetes, and cloud-IAM sections when no matching credentials are selected', async () => {
     const prompt = await build()
 
     expect(prompt).not.toContain('call `get_kubeconfig`')
     expect(prompt).not.toContain('## Connected cloud accounts (BYOC)')
-    expect(prompt).not.toContain('## Nuphos ≠ Zeabur')
     expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
     expect(prompt).not.toContain('NO setup step')
     expect(prompt).not.toContain('Never run a kubeconfig-loading script')
@@ -170,7 +169,6 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
     expect(prompt).not.toContain('Skill registry (authoritative)')
     expect(prompt).not.toContain('classic Nuphos sandbox')
     expect(prompt).not.toContain('bash access')
-    expect(prompt).not.toContain('Do NOT use the `zeabur` CLI')
   })
 })
 

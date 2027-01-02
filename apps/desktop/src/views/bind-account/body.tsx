@@ -5,7 +5,7 @@ import { CloudflareConnect } from './cloudflare'
 import { SecureframeForm, TailscaleForm, VantaForm } from './forms-access'
 import { BetterStackForm, HetznerForm, LinodeForm, UptimeKumaForm } from './forms-hosting'
 import { InstaboxForm } from './forms-instabox'
-import { NotionForm, ResendForm, UpstashForm, ZeaburForm } from './forms-saas'
+import { NotionForm, ResendForm, UpstashForm } from './forms-saas'
 import { GcpBindWizard } from './gcp'
 import { HuaweiBindWizard } from './huawei'
 import { TencentBindWizard } from './tencent'
@@ -116,7 +116,7 @@ export function BindDialogBody({
           agencyName={st.huaweiAgencyName}
           onAgencyNameChange={st.setHuaweiAgencyName}
         />
-      ) : provider === 'azure' ? (
+      ) : (
         <AzureBindWizard
           step={st.azureStep}
           oidc={st.azureOidc}
@@ -130,8 +130,6 @@ export function BindDialogBody({
           subscriptionId={st.azureSubscriptionId}
           onSubscriptionIdChange={st.setAzureSubscriptionId}
         />
-      ) : (
-        <ZeaburForm st={st} />
       )}
     </>
   )

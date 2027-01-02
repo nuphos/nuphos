@@ -282,6 +282,9 @@ secrets:
   existingSecret: nuphos-backend
 ```
 
+Your own MongoDB must be a replica set, because the backend uses transactions. A
+single-member replica set is enough.
+
 With `storage.enabled: false` the chart renders no RustFS and no storage
 Ingress; create the buckets yourself, the journal bucket with Object Lock enabled. On the
 file transfers bucket, add a lifecycle rule that deletes objects under `transfers/`

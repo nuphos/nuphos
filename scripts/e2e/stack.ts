@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 
 import { assertLoopbackOnly, backendEnv } from './backend-env.ts'
 import { startDiscordStub } from './discord-stub.ts'
+import { startEntitlementsStub } from './entitlements-stub.ts'
 import { startInstaboxStub } from './instabox-stub.ts'
 import {
   artifacts,
@@ -147,6 +148,7 @@ export async function startStack(
     ...(await startDiscordStub()),
     ...(await startWhatsAppStub()),
     ...(await startWebhookReceiver()),
+    ...(await startEntitlementsStub()),
   }
 
   await until('MongoDB to become primary', async () => initiateReplicaSet(mongoUri))

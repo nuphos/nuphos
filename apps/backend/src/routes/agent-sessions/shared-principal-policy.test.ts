@@ -31,7 +31,6 @@ function optionsForActor(): AgentCredentialOptions {
     asanaAccounts: [],
     sentryAccounts: [],
     tailscaleClients: [],
-    zeaburProviders: [],
     vantaIntegrations: [],
     secureframeIntegrations: [],
     resendIntegrations: [],

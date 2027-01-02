@@ -629,14 +629,6 @@ const CASES: { name: string; nav: NavigationSnapshot }[] = [
     name: 'tailscale devices',
     nav: emptyNavigation({ kind: 'tailscale-client', teamId: T, clientId: 'ts1' }),
   },
-  {
-    name: 'zeabur projects',
-    nav: emptyNavigation({ kind: 'zeabur-provider', teamId: T, zeaburId: 'z1' }, 'zeabur.projects'),
-  },
-  {
-    name: 'zeabur servers',
-    nav: emptyNavigation({ kind: 'zeabur-provider', teamId: T, zeaburId: 'z1' }, 'zeabur.servers'),
-  },
 ]
 
 // The Chats page merged into Agent, which carries the conversation list beside
@@ -1247,4 +1239,13 @@ test('team and detail route ids reject dot segments and encoded slashes', () => 
     'diag_1-a',
   )
   assert.equal(navigationFromAppPath(`/teams/${T}/boards/board_1-a`)?.filter, 'board_1-a')
+})
+
+test('links to a removed provider page do not resolve', () => {
+  for (const path of [
+    `/teams/${T}/infra/zeabur/z1`,
+    `/teams/${T}/infra/zeabur/z1/projects`,
+    `/teams/${T}/infra/zeabur/z1/servers`,
+  ])
+    assert.equal(navigationFromAppPath(path), null)
 })

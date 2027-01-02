@@ -40,7 +40,7 @@ RUN chmod -R a+rX /opt/nuphos-runtime \
  && chmod 755 /opt/nuphos-runtime/tools/nuphos-tools.mjs \
  && ln -s /opt/nuphos-runtime/tools/nuphos-tools.mjs /usr/local/bin/nuphos-tools \
  && nuphos-tools build /usr/local/bin \
- && kubectl version --client && zeabur version
+ && kubectl version --client
 
 COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth

@@ -136,8 +136,8 @@ replacement depends on the runtime home volume, as for native session history.
 ### Command-line tools
 
 The image ships only what the agent loop and the skills use on every turn:
-`git`, `gh`, `jq`, `ripgrep`, `curl`, `python3` (with `venv`), `kubectl` and
-`zeabur`. Every other tool a skill may reach for is a small shim on `PATH` that
+`git`, `gh`, `jq`, `ripgrep`, `curl`, `python3` (with `venv`) and `kubectl`.
+Every other tool a skill may reach for is a small shim on `PATH` that
 installs the pinned release the first time it runs and then hands over to it, so
 `aws s3 ls` works as it always did — the first call just takes longer and needs
 network access.

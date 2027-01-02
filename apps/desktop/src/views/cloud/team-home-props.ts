@@ -41,7 +41,6 @@ import type {
   UptimeKumaInstance,
   VantaIntegration,
   VolcengineAccount,
-  ZeaburProvider,
 } from '../../types'
 import type { TeamMcpServer } from '../../types/mcp-servers'
 import type { ConnectorInfoProvider } from '../ConnectorInfoView'
@@ -76,7 +75,6 @@ export type TeamHomeViewProps = {
   betterStackIntegrations: BetterStackIntegration[]
   uptimeKumaInstances: UptimeKumaInstance[]
   tailscaleClients: TailscaleOAuthClient[]
-  zeaburProviders: ZeaburProvider[]
   githubInstallations: GithubInstallation[]
   gitlabBindings: GitlabBinding[]
   grafanaInstances: GrafanaInstance[]

@@ -1,7 +1,6 @@
 import { canUseAccess } from '@/lib/byos/access'
 import { extractAwsAccountId } from '@/lib/byos/account'
 import { cachedAwsAccountAlias } from '@/lib/byos/aws'
-import { ownZeaburBindingsFirst, publicZeaburProviders } from '@/lib/byos/zeabur-provider-view'
 import { resolveManagedConnectorOptions } from '@/lib/managed-connectors'
 import { parseObjectId } from '@/lib/objectid'
 import { ownPersonalCredentialOptions } from '@/lib/personal-credentials/handout'
@@ -41,7 +40,6 @@ export async function getAgentCredentialOptions(
       asanaAccounts: [],
       sentryAccounts: [],
       tailscaleClients: [],
-      zeaburProviders: [],
       vantaIntegrations: [],
       secureframeIntegrations: [],
       resendIntegrations: [],
@@ -78,7 +76,6 @@ export async function getAgentCredentialOptions(
         secureframeIntegrations: 1,
         resendIntegrations: 1,
         monidIntegrations: 1,
-        zeaburProviders: 1,
         ...connectorCredentialOptionsProjection,
       },
     },
@@ -110,12 +107,6 @@ export async function getAgentCredentialOptions(
       projectId: binding.projectId,
       serviceAccountEmail: binding.serviceAccountEmail,
     }))
-  const zeaburProviders = publicZeaburProviders(
-    ownZeaburBindingsFirst(
-      (doc?.zeaburProviders ?? []).filter((binding) => canUseAccess(binding.access, userId)),
-      userId,
-    ),
-  ).map(({ zeaburId, kind, name }) => ({ zeaburId, kind, name }))
   const linodeAccounts = (doc?.linodeAccounts ?? [])
     .filter((binding) => canUseAccess(binding.access, userId))
     .map((binding) => ({
@@ -279,7 +270,6 @@ export async function getAgentCredentialOptions(
     asanaAccounts,
     sentryAccounts,
     tailscaleClients,
-    zeaburProviders,
     vantaIntegrations,
     secureframeIntegrations,
     resendIntegrations,

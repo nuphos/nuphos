@@ -29,3 +29,8 @@ provider and reconnect; never paste them into an agent transcript.
 If Nuphos reports code 232034, the app is not installed or enabled in your
 organization. Publish a version in the developer console, or ask an organization
 admin to enable the app in the Admin Console.
+
+If the bot says it could not attach files and asks for the `im:resource`
+permission, the app was most likely connected with an earlier version of the
+wizard, which did not request it. Add it under **Permissions & Scopes** in the developer console and
+publish a new version; you do not need to reconnect the app in Nuphos.

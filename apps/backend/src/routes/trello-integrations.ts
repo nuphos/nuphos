@@ -191,7 +191,6 @@ export async function persistTrelloBinding(
           githubInstallations: [],
           cloudflareAccounts: [],
           tailscaleClients: [],
-          zeaburProviders: [],
         },
       },
       { upsert: true },

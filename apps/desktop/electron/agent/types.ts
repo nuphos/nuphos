@@ -41,7 +41,6 @@ export type AgentCredentialSelection = {
   hetznerAccountIds: string[]
   betterStackIntegrationIds: string[]
   tailscaleClientIds: string[]
-  zeaburIds: string[]
 }
 
 export type AgentCredentialAccess = AgentCredentialSelection & {
@@ -78,11 +77,6 @@ export type AgentCredentialOptions = {
     clientId: string
     label: string
     oauthClientId: string
-  }[]
-  zeaburProviders: {
-    zeaburId: string
-    kind: 'user' | 'team'
-    name: string
   }[]
 }
 

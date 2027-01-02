@@ -141,7 +141,6 @@ export const DEFAULT_KEY: Record<Scope['kind'], string> = {
   'uptime-kuma-instance': 'uptime-kuma.monitors',
   'compliance-integration': 'compliance.tests',
   'tailscale-client': 'tailscale.devices',
-  'zeabur-provider': 'zeabur.projects',
   cluster: 'workloads.pods',
   'aws-ecs-cluster': 'ecs.services',
 }
@@ -186,7 +185,6 @@ export const CONNECTOR_INFO_PROVIDERS = [
   'azure',
   'betterstack',
   'uptime-kuma',
-  'zeabur',
   'instabox',
   'github',
   'gitlab',
@@ -232,7 +230,6 @@ export const CONNECTOR_INFO_LABELS: Record<ConnectorInfoProvider, string> = {
   azure: 'Microsoft Azure',
   betterstack: 'Better Stack',
   'uptime-kuma': 'Uptime Kuma',
-  zeabur: 'Zeabur',
   instabox: 'instabox',
   github: 'GitHub',
   gitlab: 'GitLab',

@@ -103,7 +103,7 @@ export function usePanelTranscripts(acc: Acc) {
   )
 
   // Normalize so legacy tabs/snapshots persisted before a field existed (e.g.
-  // `zeaburIds`) don't reach the selector with a missing array and crash on
+  // `tailscaleClientIds`) don't reach the selector with a missing array and crash on
   // `.length`. Then prune any selected ids that are no longer in the current
   // options, so a credential revoked/removed since it was picked stops showing
   // as selected once the options list refreshes. Skip pruning until options

@@ -210,12 +210,6 @@ export const sealers = {
     keyId: () => config.byos.linode.encryptionKeyId,
     recovery: 'Reconnect the Telegram bot in Connectors.',
   }),
-  zeabur: createSealer({
-    subject: 'Zeabur credentials',
-    keyEnvs: byok('ZEABUR_PROVIDER_ENCRYPTION_KEY'),
-    keyId: () => config.byos.zeabur.encryptionKeyId,
-    recovery: 'Re-bind the Zeabur provider.',
-  }),
 }
 
 export type SealerName = keyof typeof sealers
@@ -251,7 +245,6 @@ export const { seal: encryptUpstashSecret, open: decryptUpstashSecret } = sealer
 export const { seal: encryptUptimeKumaSecret, open: decryptUptimeKumaSecret } = sealers.uptimeKuma
 export const { seal: encryptVantaSecret, open: decryptVantaSecret } = sealers.vanta
 export const { seal: encryptWebhookSecret, open: decryptWebhookSecret } = sealers.webhooks
-export const { seal: encryptZeaburToken, open: decryptZeaburToken } = sealers.zeabur
 
 export function grafanaBindingToken(binding: {
   encryptedSaToken?: EncryptedSecret

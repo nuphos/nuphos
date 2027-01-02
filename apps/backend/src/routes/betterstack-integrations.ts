@@ -91,7 +91,6 @@ router.handle(
           githubInstallations: [],
           cloudflareAccounts: [],
           linodeAccounts: [],
-          zeaburProviders: [],
         },
       },
       { upsert: true },

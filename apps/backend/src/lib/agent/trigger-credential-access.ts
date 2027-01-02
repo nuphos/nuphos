@@ -32,7 +32,6 @@ const CREDENTIAL_ARRAY_KEYS = [
   'vercelIntegrationIds',
   'canvaIntegrationIds',
   'tailscaleClientIds',
-  'zeaburIds',
   'vantaIntegrationIds',
   'secureframeIntegrationIds',
   'resendIntegrationIds',

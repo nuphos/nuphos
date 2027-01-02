@@ -244,3 +244,20 @@ test('a targetless desktop in a tab’s history is dropped and the current page 
   assert.equal(restored.navHistory.length, 1)
   assert.equal(restored.navHistoryIndex, 0)
 })
+
+test('drops a saved tab on a page of a removed provider', () => {
+  const strip = persistedStrip(2, 1)
+  // What an older build saved: a scope and page key this build no longer has.
+  const retired = {
+    scope: { kind: 'zeabur-provider', teamId: TEAM, zeaburId: 'z1' },
+    active: 'zeabur.projects',
+  }
+
+  Object.assign(strip.tabs[1].navHistory[0], retired)
+
+  const bucket = hydrateWorkspaceState({ 'session-a': strip }).buckets['session-a']
+
+  assert.equal(bucket.tabs.length, 1)
+  assert.equal(bucket.activeTabId, bucket.tabs[0].id)
+  assert.equal(bucket.tabs[0].scope.kind, 'team')
+})

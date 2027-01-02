@@ -82,14 +82,12 @@ export function bindFormValid(st: BindState): boolean {
                                         // Don't offer Bind when we know the connector is
                                         // unconfigured (binding would 503).
                                         st.huaweiOidc?.configured !== false
-                                      : st.provider === 'azure'
-                                        ? st.azureLabel.trim().length > 0 &&
-                                          AZURE_GUID_PATTERN.test(st.azureTenantId.trim()) &&
-                                          AZURE_GUID_PATTERN.test(st.azureClientId.trim()) &&
-                                          AZURE_GUID_PATTERN.test(st.azureSubscriptionId.trim()) &&
-                                          // Don't offer Bind when the connector is known-unconfigured.
-                                          st.azureOidc?.configured !== false
-                                        : st.zeaburToken.trim().length > 0
+                                      : st.azureLabel.trim().length > 0 &&
+                                        AZURE_GUID_PATTERN.test(st.azureTenantId.trim()) &&
+                                        AZURE_GUID_PATTERN.test(st.azureClientId.trim()) &&
+                                        AZURE_GUID_PATTERN.test(st.azureSubscriptionId.trim()) &&
+                                        // Don't offer Bind when the connector is known-unconfigured.
+                                        st.azureOidc?.configured !== false
 }
 
 export function providerLabelOf(provider: Provider): string {
@@ -129,7 +127,5 @@ export function providerLabelOf(provider: Provider): string {
                                     ? 'Volcengine'
                                     : provider === 'huawei'
                                       ? 'Huawei Cloud'
-                                      : provider === 'azure'
-                                        ? 'Microsoft Azure'
-                                        : 'Zeabur'
+                                      : 'Microsoft Azure'
 }

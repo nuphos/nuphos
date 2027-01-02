@@ -202,7 +202,6 @@ export async function persistSlackBinding(
             linodeAccounts: [],
             betterStackIntegrations: [],
             tailscaleClients: [],
-            zeaburProviders: [],
             linearWorkspaces: [],
           },
         },
