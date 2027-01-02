@@ -2,10 +2,10 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { InputGroup, InputGroupInput } from '../../components/ui/input-group'
+import { useFindShortcut } from '../../hooks/useFindShortcut'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { t } from '../../i18n'
 import { findOffsets } from '../../lib/findOffsets'
-import { isMac } from '../../lib/platform'
 
 import type { RefObject } from 'react'
 
@@ -243,34 +243,7 @@ export function SessionFindBar({
   const [open, setOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (!active) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      // Ctrl+F on macOS is forward-char in text fields.
-      if (!(isMac ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return
-      // An editor that handles ⌘F itself (YAML, query consoles) keeps it, and
-      // so does anything focused in the workspace tab beside the session.
-      if (event.key.toLowerCase() !== 'f' || event.defaultPrevented) return
-      if (document.activeElement?.closest('[data-workspace-focus-surface="tab"]')) return
-      const root = rootRef.current
-      const box = root?.getBoundingClientRect()
-
-      // Only when the transcript is what is on screen: not hidden behind
-      // Settings or an expanded dock, and not covered by a modal.
-      if (!root || !box) return
-      const centre = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-
-      if (!root.contains(centre)) return
-      event.preventDefault()
-      setOpen(true)
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active, rootRef])
+  useFindShortcut(rootRef, inputRef, active, setOpen)
 
   if (!open || !active) return null
 

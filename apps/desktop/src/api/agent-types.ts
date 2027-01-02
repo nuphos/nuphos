@@ -254,6 +254,7 @@ export type AgentPersistedMessage = {
   id: string
   role: 'user' | 'assistant'
   parts: unknown[]
+  unreadable?: boolean // The text says why it could not be opened here; it is not the message.
   turnOrigin?: 'autonomous'
   turnKind?: 'plan-approval'
   stoppedByUser?: boolean

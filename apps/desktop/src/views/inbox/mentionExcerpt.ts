@@ -35,8 +35,8 @@ export function mentionExcerpt(text: string, names: (string | undefined)[]) {
   }
 }
 
-/** The start of the sentence the mention is in, or of a word near it when that is far back. */
-function excerptStart(words: string, at: number): number {
+/** The start of the sentence the word at `at` is in, or of a word near it when that is far back. */
+export function excerptStart(words: string, at: number): number {
   if (at <= LEAD) return 0
   const lead = words.slice(0, at)
   const sentence = [...lead.matchAll(/[.!?]\s+|[。！？]\s*/g)].at(-1)
