@@ -1243,13 +1243,14 @@ class AgentStore(
 
     /**
      * The chats kept in memory, as on Desktop (#3526): the most recent [RETAINED_CHATS]. One that is
-     * replying or sending is never let go, and a screen still holding one it lets go keeps using it.
+     * replying or sending, or holds an unsent message, is never let go, and a screen still holding one it
+     * lets go keeps using it.
      */
     private fun retained(key: SessionKey, make: () -> ChatSession): ChatSession {
         val session = sessions.remove(key) ?: make()
         sessions[key] = session
         val over = sessions.size - RETAINED_CHATS
-        if (over > 0) sessions.entries.filter { it.key != key && it.value.idle }.take(over).forEach { sessions.remove(it.key) }
+        if (over > 0) sessions.entries.filter { it.key != key && it.value.idle && !it.value.holdsUnsent }.take(over).forEach { sessions.remove(it.key) }
         return session
     }
     private val hasAiAccess = AiAccess.bind(token)
