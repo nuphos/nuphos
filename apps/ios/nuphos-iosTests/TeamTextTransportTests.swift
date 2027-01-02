@@ -434,6 +434,24 @@ struct TeamTextTransportTests {
         }
     }
 
+    /// A message that did not open is not searched, and the search says so.
+    @Test func aSearchLeavesOutWhatCannotBeOpened() async throws {
+        try await signedIn {
+            func message(_ id: String, _ text: String) -> String {
+                #"{"id":"\#(id)","role":"user","createdAt":"2026-11-03T09:20:00.000Z","metadata":{"version":1,"sender":{"type":"user","id":"u1","displayName":"Ann"},"sentAt":"2026-11-03T09:20:00.000Z"},"parts":[{"type":"text","text":"\#(text)"}]}"#
+            }
+            let (read, moved) = (message("m0", try sealed("The harbour hall")), message("m1", try sealed("The harbour hall", "s-9")))
+            Backend.reply = #"{"firstIndex":0,"messages":[\#(read),\#(moved)]}"#
+            let search = ChannelSearch(token: "team-text-transport", teamId: Self.team, channelId: "s-1")
+            await search.read()
+            await search.match("harbour")
+            #expect(search.complete && search.unreadable)
+            #expect(search.hits.map(\.id) == ["m0"])
+            await search.match("decrypt")
+            #expect(search.hits.isEmpty)
+        }
+    }
+
     @Test func anUnlockThatWasDeclinedIsAskedForAgainOnlyToSend() async throws {
         try await signedIn {
             host.held = .init(missing: .locked)

@@ -48,7 +48,7 @@ struct MessageJumpTests {
             let sentAt = "2026-11-03T09:20:00.000Z"
             return ["id": "m\(index)", "role": "user", "createdAt": sentAt,
                     "metadata": ["version": 1, "sender": ["type": "user", "id": "u1", "displayName": "Ann"], "sentAt": sentAt],
-                    "parts": [["type": "text", "text": index == 7 ? TeamText.unreadable + "Cannot be read here" : "Message \(index)"]]]
+                    "parts": [["type": "text", "text": "Message \(index)"]]]
         }
     }
 
@@ -108,10 +108,7 @@ struct MessageJumpTests {
             #expect(search.complete)
             // Newest first, in any case.
             #expect(search.hits.map(\.id) == (1_100..<1_200).reversed().map { "m\($0)" } + (110..<120).reversed().map { "m\($0)" } + ["m11"])
-            // One that did not decrypt is not searched, and the search says so.
-            #expect(search.unreadable)
-            await search.match("read here")
-            #expect(search.hits.isEmpty)
+            #expect(!search.unreadable)
 
             // The chat goes to an older one, with some before it and none missing after it.
             chat.showOlder(search.posts(around: "m110"))
