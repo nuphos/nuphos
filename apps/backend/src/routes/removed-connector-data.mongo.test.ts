@@ -4,7 +4,10 @@
 import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
+
+import type { AuthVariables } from '@/middleware/auth'
 
 // Seals the Linode token the team holds, as in mfa.test.ts.
 process.env.LINODE_BYOK_ENCRYPTION_KEY ??= 'a'.repeat(64)
@@ -14,8 +17,18 @@ const { upsertConversationShell } = await import('@/lib/agent/db/conversations')
 const { closeDb, connectDb } = await import('@/lib/db')
 const { mintCliToken } = await import('@/lib/identity/cli-tokens')
 const { teams, users } = await import('@/lib/identity/shared')
-const { app } = await import('@/index-app')
+const { errorHandler } = await import('@/lib/errors')
+const { agent } = await import('@/routes/agent')
+const { teamsRoutes } = await import('@/routes/teams')
 const { teamByosBindings } = await import('@/models')
+
+// Only these routers, not the whole app: every *.mongo.test.ts shares one process, and loading
+// an unrelated router here would fix its real auth middleware before that suite replaces it.
+const app = new Hono<{ Variables: AuthVariables }>()
+
+app.route('/teams', teamsRoutes)
+app.route('/agent', agent)
+app.onError(errorHandler)
 
 const userId = new ObjectId()
 const teamId = new ObjectId()
