@@ -92,6 +92,7 @@ export const sidebarScenarios: Scenario[] = [
         must(top >= now.bottom, `the peek to start under the titlebar, got its top at ${top}`)
         must(onTop === 'Show sidebar', `the toggle to stay uncovered, got ${String(onTop)} there`)
       }
+
       // The avatar menu opens over the sidebar, so the pointer rests there as it hides.
       await avatarMenu(page).click()
       const { x, y } = await toggleSpot(page.getByRole('menuitem', { name: /^Hide sidebar/ }))
