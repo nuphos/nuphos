@@ -14,7 +14,6 @@ import { Welcome } from './homeAnimation'
 import { useLocalSessionImport } from './importLocalSession'
 import { ModelSelector } from './ModelSelector'
 import { noAgentToRun } from './runtimeControlSignOut'
-import { useAddAgent } from './useAddAgent'
 import { useRuntimeModelConfig } from './useRuntimeModelConfig'
 
 import type { PanelViewCtx } from './ctx'
@@ -49,7 +48,6 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
   const draftKey = newChatDraftKey(teamId, c.newChatDraftId)
   const project = useTaskProject(c)
   const owner = useThisComputer()
-  const addAgent = useAddAgent(teamId, selectConversationRuntime)
   const { importSession } = useLocalSessionImport({
     teamId,
     runtime: newConversationRuntime,
@@ -94,7 +92,6 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     loading: runtimeInstancesLoading,
     error: runtimeInstancesError,
     onSettings: onOpenAgentSettings,
-    ...addAgent.control,
     onConnectAgent,
   }
   const newConversationModelControl = modelRuntimeId && (
@@ -108,7 +105,6 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
 
   return variant === 'page' ? (
     <>
-      {addAgent.dialog}
       <AgentHomePage
         onOpenNuphosLink={c.onOpenNuphosLink}
         onImportSession={importSession}
@@ -137,7 +133,6 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     </>
   ) : (
     <>
-      {addAgent.dialog}
       <Welcome onPick={(prompt) => (onConnectAgent ? onConnectAgent() : startChatWith(prompt))} />
       <ChatColumn sidebar={isSidebarMode}>
         <Composer

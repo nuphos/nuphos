@@ -92,7 +92,12 @@ const TEAM_GROUPS: SettingsNavGroup[] = [
     title: t('Team'),
     items: [
       { key: 'workspace.general', label: t('General'), icon: Settings },
-      { key: 'workspace.computers', label: t('Computers'), icon: Monitor },
+      {
+        key: 'workspace.computers',
+        label: t('Computers'),
+        icon: Monitor,
+        keywords: [t('Add account'), 'claude', 'codex'],
+      },
       { key: 'workspace.members', label: t('Members'), icon: Users },
       {
         key: 'workspace.encryption',

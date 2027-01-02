@@ -19,7 +19,7 @@ export function Choice({
 }: {
   icon: ReactNode
   title: string
-  description: string
+  description: ReactNode
   selected?: boolean
   disabled?: boolean
   onClick: () => void

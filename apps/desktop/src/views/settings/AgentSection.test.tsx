@@ -21,6 +21,7 @@ mock.module('../../hooks/useToolbarPrimaryAction', () => ({ useToolbarPrimaryAct
 mock.module('../../hooks/useWorkspaceTab', () => ({
   useWorkspaceTab: () => ({ isActive: true }),
 }))
+mock.module('./AddAccountDialog', () => ({ AddAccountDialog: nothing }))
 mock.module('./AddAgentDialog', () => ({ AddAgentDialog: nothing }))
 mock.module('./AgentList', () => ({
   AgentList: ({ onSelect }: { onSelect: (id: string) => void }) =>

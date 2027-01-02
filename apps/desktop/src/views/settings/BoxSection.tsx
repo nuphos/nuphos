@@ -46,14 +46,17 @@ export function BoxSection({
   teamId,
   instances,
   onSelect,
+  onAddComputer,
   canCreate,
 }: {
   teamId: string
-  /** Only the team's administrators add computers, from the page's Add computer, and manage
+  /** Only the team's administrators add computers, from Add computer, and manage
    *  everyone's; the backend enforces it. */
   canCreate: boolean
   instances: RuntimeInstance[]
   onSelect: (runtimeId: string) => void
+  /** Any member may add their own computer; the dialog offers a Box only to administrators. */
+  onAddComputer: () => void
 }) {
   const thisComputer = useThisComputer()
   const previous = useRef<AgentDevice[]>([])
@@ -108,14 +111,18 @@ export function BoxSection({
       <PanelHeading
         title={t('Computers')}
         right={
-          list?.boxAvailable &&
-          !canCreate && (
-            <span className="text-[11.5px] text-tertiary">
-              {admin
-                ? t('Ask {name} to rent a computer from Nuphos.', { name: admin })
-                : t('Administrators rent computers from Nuphos.')}
-            </span>
-          )
+          <div className="flex items-center gap-3">
+            {list?.boxAvailable && !canCreate && (
+              <span className="text-[11.5px] text-tertiary">
+                {admin
+                  ? t('Ask {name} to rent a computer from Nuphos.', { name: admin })
+                  : t('Administrators rent computers from Nuphos.')}
+              </span>
+            )}
+            <Button size="sm" variant="secondary" onClick={onAddComputer}>
+              {t('Add computer')}
+            </Button>
+          </div>
         }
       />
       <div

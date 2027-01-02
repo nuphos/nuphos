@@ -47,7 +47,7 @@ export function SidebarAccountItems({ waiting }: { waiting: AccountSummary[] }) 
         )
       })}
       <MenuItem icon={<UserPlus className="h-3.5 w-3.5" />} onClick={() => requestAddAccount()}>
-        {t('Add account')}
+        {t('Add Nuphos account')}
       </MenuItem>
     </>
   )

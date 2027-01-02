@@ -1,14 +1,12 @@
 import { useState } from 'react'
 
-import { newAgentAction } from './agentPresentation'
-import { BoxAgentSetup } from './BoxAgentSetup'
+import { AddAccountDialog } from './AddAccountDialog'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 
 import type { AgentDevice } from '../../api'
-import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
-/** Adding an agent to a computer and signing one in: what starts each, and the dialog it opens. */
+/** Adding an account to a computer and signing one in: what starts each, and the dialog it opens. */
 export function useAgentSetup(
   teamId: string,
   device: AgentDevice,
@@ -18,30 +16,23 @@ export function useAgentSetup(
 ) {
   // An older host's existing agent, signing in.
   const [signingIn, setSigningIn] = useState<string | null>(null)
-  const [adding, setAdding] = useState<LocalAgentProvider | null>(null)
+  const [adding, setAdding] = useState(false)
   const signingInAgent = agents.find((agent) => agent.id === signingIn)
 
   return {
     signIn: setSigningIn,
-    add: (provider: LocalAgentProvider) => {
-      const action = newAgentAction(agents, provider)
-
-      if ('signIn' in action) return setSigningIn(action.signIn)
-      setAdding(provider)
-    },
+    add: () => setAdding(true),
     dialog: (
       <>
         {adding && (
-          <BoxAgentSetup
+          <AddAccountDialog
             teamId={teamId}
-            device={device}
-            provider={adding}
-            agents={agents}
-            onDone={(runtimeId) => {
-              setAdding(null)
+            deviceId={device.deviceId}
+            onClose={() => {
+              setAdding(false)
               changed()
-              if (runtimeId) onSelect(runtimeId)
             }}
+            onAdded={onSelect}
           />
         )}
         {signingInAgent && (

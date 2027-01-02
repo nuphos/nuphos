@@ -10,7 +10,7 @@ import { agentName } from './agentPresentation'
 import { DeskArt } from './BoxDesk'
 import { deskModel } from './boxDeskModel'
 import { clock, deskReadings } from './boxMetricsPresentation'
-import { NewAgentMenu } from './BoxParts'
+import { AddAccountButton } from './BoxParts'
 import { machineLine } from './boxPresentation'
 import { accountState, cliGroups } from './computerDetail'
 import { PreviewTag } from './PreviewTag'
@@ -18,7 +18,6 @@ import { STATUS_DOT } from './runtimePresentation'
 import { RuntimeUsageRows } from './RuntimeUsageBar'
 
 import type { AgentDevice } from '../../api'
-import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { MetricsStatus } from './boxMetricsPresentation'
 import type { ReactNode } from 'react'
@@ -176,7 +175,6 @@ export function ComputerDetailDialog({
   update,
   status,
   busy,
-  here,
   onAdd,
   onSelect,
   onSignIn,
@@ -193,9 +191,7 @@ export function ComputerDetailDialog({
   /** Whether it is reachable, beside the close button. */
   status?: ReactNode
   busy: boolean
-  /** This is the computer the app runs on. */
-  here: boolean
-  onAdd: (provider: LocalAgentProvider) => void
+  onAdd: () => void
   onSelect: (runtimeId: string) => void
   onSignIn?: (runtimeId: string) => void
   onClose: () => void
@@ -228,15 +224,7 @@ export function ComputerDetailDialog({
                 : t('{n} accounts', { n: String(agents.length) })}
             </span>
           )}
-          <NewAgentMenu
-            text
-            teamId={teamId}
-            device={device}
-            agents={agents}
-            busy={busy}
-            here={here}
-            onAdd={onAdd}
-          />
+          <AddAccountButton text busy={busy} onClick={onAdd} />
         </div>
       </div>
       {agents.length === 0 ? (
