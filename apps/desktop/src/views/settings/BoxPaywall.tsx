@@ -7,7 +7,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { locale, t } from '../../i18n'
 import { memberDisplayName, useTeamMembers } from '../../lib/bindingAccess'
 
-import { useOpenBilling } from './billing'
+import { useBoxPlans, useOpenBilling } from './billing'
 import { PlanCards } from './BillingNoPlan'
 import { boxPaywall, boxPaywallLimitRead, paywallAudience } from './boxPaywallStore'
 import { useBoxUsage } from './useBoxUsage'
@@ -21,6 +21,7 @@ function BoxPaywall({ request }: { request: BoxPaywallRequest }) {
   const { isAdmin, admins } = paywallAudience(members, useCurrentUser()?.id)
   const { usage, watch } = useBoxUsage(request.teamId)
   const billing = useOpenBilling(request.teamId, watch)
+  const sold = useBoxPlans(request.teamId)
 
   useEffect(() => {
     if (usage) boxPaywallLimitRead(usage.limitVcpus)
@@ -59,6 +60,7 @@ function BoxPaywall({ request }: { request: BoxPaywallRequest }) {
           </div>
           <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto px-5 py-4">
             <PlanCards
+              sold={sold}
               billing={isAdmin ? billing : null}
               current={usage?.subscribed ? usage.limitVcpus : null}
               needs={request.needs}

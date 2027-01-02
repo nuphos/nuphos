@@ -5,9 +5,9 @@ import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
-import { useOpenBilling } from './billing'
+import { useBoxPlans, useOpenBilling } from './billing'
 import { FreeCreditCards } from './BillingFreeCredit'
-import { NoPlan } from './BillingNoPlan'
+import { NoPlan, PlansUnread } from './BillingNoPlan'
 import {
   BillingButton,
   CARD,
@@ -17,18 +17,25 @@ import {
   Pill,
   PlansTable,
 } from './BillingParts'
-import { blockedStart, boxRows, planDetail, renewal, statusTone } from './billingPresentation'
-import { BOX_PLANS } from './boxPresentation'
+import {
+  blockedStart,
+  boxRows,
+  changePlanText,
+  planDetail,
+  renewal,
+  statusTone,
+} from './billingPresentation'
 import { BoxUsageChart } from './BoxUsageChart'
 import { LoadFailed, SectionHeader } from './shared'
 import { useAdminName } from './useAdminName'
 import { useAgentDevices } from './useAgentDevices'
 import { useBoxUsage } from './useBoxUsage'
 
-import type { OpenBilling } from './billing'
+import type { BoxPlans, OpenBilling } from './billing'
 import type { BillingSummary, BoxUsage } from '../../api/device-types'
 
 function PlanCard({
+  sold,
   billing,
   isAdmin,
   usage,
@@ -37,6 +44,7 @@ function PlanCard({
   onRetry,
   admin,
 }: {
+  sold: BoxPlans
   billing: OpenBilling
   isAdmin: boolean
   usage: BoxUsage
@@ -45,14 +53,15 @@ function PlanCard({
   onRetry: () => void
   admin: string | null
 }) {
-  const plan = BOX_PLANS.find(({ vcpus }) => vcpus === usage.limitVcpus)
+  const plan = sold.plans?.find(({ vcpus }) => vcpus === usage.limitVcpus)
+  const named = sold.plans !== null || sold.failed
   const billed = summary?.plan
 
   return (
     <section className={CARD}>
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="text-[20px] font-semibold text-main">
-          {plan?.name ?? t('{n} vCPU', { n: String(usage.limitVcpus) })}
+          {plan?.name ?? (named ? t('{n} vCPU', { n: String(usage.limitVcpus) }) : t('Loading…'))}
         </h2>
         {plan && <span className="text-[14px] text-secondary">{planDetail(plan)}</span>}
         {billed && <Pill tone={statusTone(billed.status)}>{billed.status.replace('_', ' ')}</Pill>}
@@ -102,13 +111,8 @@ function PlanCard({
   )
 }
 
-function changePlanText(admin: string | null) {
-  return admin
-    ? t('Only {name} can change the plan.', { name: admin })
-    : t('Only team administrators can change the plan.')
-}
-
 function Subscribed({
+  sold,
   teamId,
   billing,
   isAdmin,
@@ -118,6 +122,7 @@ function Subscribed({
   onRetry,
   admin,
 }: {
+  sold: BoxPlans
   teamId: string
   billing: OpenBilling
   isAdmin: boolean
@@ -135,6 +140,7 @@ function Subscribed({
   return (
     <>
       <PlanCard
+        sold={sold}
         billing={billing}
         isAdmin={isAdmin}
         usage={usage}
@@ -145,6 +151,7 @@ function Subscribed({
       />
       {blocked && (
         <LimitCallout
+          plans={sold.plans}
           billing={billing}
           isAdmin={isAdmin}
           usage={usage}
@@ -164,16 +171,22 @@ function Subscribed({
           )}
         </p>
       )}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-semibold text-main">{t('Plans')}</h2>
-        <PlansTable current={usage.limitVcpus} />
-        <p className="text-[12px] text-tertiary">
-          {t(
-            'The limit counts the vCPU of running computers; each computer counts at its own size.',
-          )}{' '}
-          {isAdmin ? t('Change plan, card or cancel in Manage billing.') : changePlanText(admin)}
-        </p>
-      </section>
+      {sold.plans?.length !== 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[13px] font-semibold text-main">{t('Plans')}</h2>
+          {sold.plans ? (
+            <PlansTable plans={sold.plans} current={usage.limitVcpus} />
+          ) : (
+            <PlansUnread sold={sold} />
+          )}
+          <p className="text-[12px] text-tertiary">
+            {t(
+              'The limit counts the vCPU of running computers; each computer counts at its own size.',
+            )}{' '}
+            {isAdmin ? t('Change plan, card or cancel in Manage billing.') : changePlanText(admin)}
+          </p>
+        </section>
+      )}
       {summary && <Invoices invoices={summary.invoices} />}
     </>
   )
@@ -188,6 +201,7 @@ export function BillingSection({ teamId, isAdmin }: { teamId: string; isAdmin: b
   const admin = useAdminName(teamId, !isAdmin)
   const [summaryRevision, setSummaryRevision] = useState(0)
   const billing = useOpenBilling(teamId, watch)
+  const sold = useBoxPlans(teamId)
   const [summary, setSummary] = useState<BillingSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const billed = isAdmin && Boolean(usage?.billingUrl)
@@ -233,6 +247,7 @@ export function BillingSection({ teamId, isAdmin }: { teamId: string; isAdmin: b
         )}
         {usage && usage.limitVcpus !== null && usage.subscribed && (
           <Subscribed
+            sold={sold}
             teamId={teamId}
             billing={billing}
             isAdmin={isAdmin}
@@ -245,6 +260,7 @@ export function BillingSection({ teamId, isAdmin }: { teamId: string; isAdmin: b
         )}
         {usage && usage.limitVcpus !== null && !usage.subscribed && (
           <NoPlan
+            sold={sold}
             teamId={teamId}
             billing={isAdmin && usage.billingUrl ? billing : null}
             isAdmin={isAdmin}

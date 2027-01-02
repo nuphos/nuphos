@@ -6,6 +6,7 @@ import type {
   BoxAccess,
   BoxSize,
   BoxStatus,
+  BoxPlan,
   BoxUsage,
   BoxUsageHistory,
   CustomProviderAgent,
@@ -180,6 +181,7 @@ export type WindowDeviceApi = {
   boxUsage(teamId: string): Promise<BoxUsage>
   boxUsageHistory(teamId: string, range: '1d' | '7d' | '30d'): Promise<BoxUsageHistory>
   boxBillingPage(teamId: string, vcpus?: number): Promise<{ url: string }>
+  boxPlans(teamId: string, lang: string): Promise<BoxPlan[]>
   boxBillingSummary(teamId: string): Promise<BillingSummary>
   boxJoinToken(): Promise<{ token: string; expiresAt: string; apiUrl: string | null }>
   sshHosts(): Promise<SshHost[]>

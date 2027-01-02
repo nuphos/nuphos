@@ -46,7 +46,8 @@ mock.module('../account-request.ts', {
     stillCurrent: () => {},
   },
 })
-const { boxBillingPage, boxBillingSummary, listAgentDevices } = await import('./boxes.ts')
+const { boxBillingPage, boxBillingSummary, boxPlans } = await import('./billing.ts')
+const { listAgentDevices } = await import('./boxes.ts')
 
 test('default and explicit false device lists do not request metrics', async () => {
   assert.equal(await listAgentDevices(), list)
@@ -116,4 +117,17 @@ test('a plan Checkout for a subscribed team falls back to the portal; the summar
       auth: 'Bearer session-token',
     },
   ])
+})
+
+test("the plans come from billing in the app's language, without the session token", async (t) => {
+  const requests: { url: string; headers: unknown }[] = []
+
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    requests.push({ url, headers: init?.headers })
+
+    return new Response(JSON.stringify({ plans: [{ name: 'Pro', vcpus: 12 }] }))
+  })
+
+  assert.deepEqual(await boxPlans('t1', 'zh-TW'), [{ name: 'Pro', vcpus: 12 }])
+  assert.deepEqual(requests, [{ url: 'http://billing.test/plans?lang=zh-TW', headers: undefined }])
 })

@@ -1,12 +1,11 @@
 import { t } from '../../i18n/index.ts'
 
-import type { BOX_PLANS } from './boxPresentation'
-import type { AgentDevice, BillingSummary, BoxUsage } from '../../api/device-types'
+import type { AgentDevice, BillingSummary, BoxPlan, BoxUsage } from '../../api/device-types'
 
 export const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '—')
 export const money = (cents: number, currency: string) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100)
-export const planDetail = ({ vcpus, usdPerMonth }: (typeof BOX_PLANS)[number]) =>
+export const planDetail = ({ vcpus, usdPerMonth }: BoxPlan) =>
   t('up to {n} vCPU running · ${price} / month', { n: vcpus, price: usdPerMonth })
 
 export type BoxRow = {
@@ -42,6 +41,11 @@ export function boxRows(usage: BoxUsage, devices: AgentDevice[]): BoxRow[] {
 
   return rows
 }
+
+export const changePlanText = (admin: string | null) =>
+  admin
+    ? t('Only {name} can change the plan.', { name: admin })
+    : t('Only team administrators can change the plan.')
 
 /** Whether running computers use all of the plan's vCPU. A team without a plan (0) has no limit to reach. */
 export const atVcpuLimit = (used: number | null, limit: number | null) =>

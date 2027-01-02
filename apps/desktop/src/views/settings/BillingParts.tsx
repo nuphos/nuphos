@@ -5,12 +5,18 @@ import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
-import { atVcpuLimit, date, money, planDetail, statusTone } from './billingPresentation'
-import { BOX_PLANS } from './boxPresentation'
+import {
+  atVcpuLimit,
+  changePlanText,
+  date,
+  money,
+  planDetail,
+  statusTone,
+} from './billingPresentation'
 
 import type { OpenBilling } from './billing'
 import type { BoxRow } from './billingPresentation'
-import type { BillingSummary, BoxUsage } from '../../api/device-types'
+import type { BillingSummary, BoxPlan, BoxUsage } from '../../api/device-types'
 import type { ReactNode } from 'react'
 
 export const CARD =
@@ -69,14 +75,22 @@ export function BillingButton({
     </Button>
   )
 }
+const askToUpgrade = (admin: string | null, plan: string) =>
+  admin
+    ? t('Pause one of your computers, or ask {name} to upgrade to {plan}.', { name: admin, plan })
+    : t('Pause one of your computers, or ask a team administrator to upgrade to {plan}.', { plan })
+
 /** Red once the plan is used up; amber while only the next computer doesn't fit. */
 export function LimitCallout({
+  plans,
   billing,
   isAdmin,
   usage,
   message,
   admin,
 }: {
+  /** Null until read: the team may or may not be on the largest plan. */
+  plans: BoxPlan[] | null
   billing: OpenBilling
   isAdmin: boolean
   usage: BoxUsage
@@ -84,7 +98,8 @@ export function LimitCallout({
   /** Who a member asks to upgrade; null until known. */
   admin: string | null
 }) {
-  const next = BOX_PLANS.find(({ vcpus }) => vcpus > (usage.limitVcpus ?? 0))
+  const next = plans?.find(({ vcpus }) => vcpus > (usage.limitVcpus ?? 0))
+  const canUpgrade = !plans || next !== undefined
   const atLimit = atVcpuLimit(usage.usedVcpus, usage.limitVcpus)
 
   return (
@@ -106,7 +121,7 @@ export function LimitCallout({
         {message}
       </p>
       <p className="text-secondary">
-        {next
+        {canUpgrade
           ? t(
               "Your running computers use {used} of {limit} vCPU. They keep running; starting or resuming a computer that doesn't fit is refused until you pause a computer or upgrade.",
               { used: usage.usedVcpus ?? '', limit: usage.limitVcpus ?? '' },
@@ -116,29 +131,21 @@ export function LimitCallout({
               { used: usage.usedVcpus ?? '', limit: usage.limitVcpus ?? '' },
             )}
       </p>
-      {next &&
+      {canUpgrade &&
         (isAdmin && usage.billingUrl ? (
           <div className="flex items-center gap-3">
             <BillingButton billing={billing}>
-              {t('Upgrade to {plan}', { plan: next.name })}
+              {next ? t('Upgrade to {plan}', { plan: next.name }) : t('Change plan')}
             </BillingButton>
-            <span className="text-[12px] text-tertiary">
-              {next.name} · {planDetail(next)}
-            </span>
+            {next && (
+              <span className="text-[12px] text-tertiary">
+                {next.name} · {planDetail(next)}
+              </span>
+            )}
           </div>
         ) : (
           <p className="text-[12px] text-tertiary">
-            {admin
-              ? t('Pause one of your computers, or ask {name} to upgrade to {plan}.', {
-                  name: admin,
-                  plan: next.name,
-                })
-              : t(
-                  'Pause one of your computers, or ask a team administrator to upgrade to {plan}.',
-                  {
-                    plan: next.name,
-                  },
-                )}
+            {next ? askToUpgrade(admin, next.name) : changePlanText(admin)}
           </p>
         ))}
     </section>
@@ -222,8 +229,8 @@ export function InUse({
   )
 }
 
-/** The three plans, the team's current one marked; the portal changes it. */
-export function PlansTable({ current }: { current: number | null }) {
+/** The plans on sale, the team's current one marked; the portal changes it. */
+export function PlansTable({ plans, current }: { plans: BoxPlan[]; current: number | null }) {
   return (
     <div className="overflow-hidden rounded-lg border border-white/[0.09] text-[13px]">
       <div className="flex px-3.5 py-2 text-[11px] font-medium text-tertiary">
@@ -231,7 +238,7 @@ export function PlansTable({ current }: { current: number | null }) {
         <span className="flex-1">{t('Running vCPU')}</span>
         <span>{t('Price')}</span>
       </div>
-      {BOX_PLANS.map(({ name, vcpus, usdPerMonth }) => (
+      {plans.map(({ name, vcpus, usdPerMonth }) => (
         <div
           key={vcpus}
           className={clsx(

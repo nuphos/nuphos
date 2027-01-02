@@ -12,8 +12,6 @@ import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 export const GIFT_MODEL = 'openrouter/deepseek/deepseek-v4.1-flash'
 /** GIFT_MODEL as OpenCode names it, for pages with no session of that model to ask. */
 export const GIFT_MODEL_NAME = 'DeepSeek V4.1 Flash'
-/** What a Box's key is capped at when its usage does not say: the backend's GIFT_USD. */
-export const GIFT_USD = 1
 export const FREE_CREDIT_WINDOW = 'free_credit'
 /** Under a cent left buys no reply: it is used up. */
 const USED_UP_USD = 0.01
