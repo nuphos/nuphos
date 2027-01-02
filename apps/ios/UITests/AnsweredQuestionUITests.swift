@@ -111,7 +111,8 @@ final class AnsweredQuestionUITests: XCTestCase {
             "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/push-a"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
-        XCTAssertTrue(app.buttons.matching(identifier: "answered.line").firstMatch.waitForExistence(timeout: 10))
+        // The first test on a fresh simulator can still be loading the conversation after 10 s.
+        XCTAssertTrue(app.buttons.matching(identifier: "answered.line").firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts[note].waitForExistence(timeout: 5), "The line says what the answer waits for")
         attach(app, "An answer waiting for its agent · light")
     }

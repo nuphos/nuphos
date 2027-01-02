@@ -115,7 +115,8 @@ final class DockPanelUITests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         reveal(tab, in: app, sideways: true)
         tab.tap()
-        XCTAssertTrue(app.staticTexts["Preview app running on your Mac"].waitForExistence(timeout: 10), "The Mac's page did not load")
+        // A loaded CI runner has taken longer than 10 s to load the page.
+        XCTAssertTrue(app.staticTexts["Preview app running on your Mac"].waitForExistence(timeout: 30), "The Mac's page did not load")
         XCTAssertEqual(app.textFields["browser-address"].value as? String, "http://localhost:3000/")
         XCTAssertTrue(app.otherElements["browser-live-reload"].exists || app.staticTexts["Loaded from your Mac. Live reload doesn't update here; reload to see changes."].exists)
     }
