@@ -166,7 +166,9 @@ class TeamTextInterceptor(
         return when (type?.subtype) {
             "event-stream" -> response.newBuilder().body(
                 Lines(response.body.source()) { line ->
-                    if (!line.startsWith("data:")) line else open(line.removePrefix("data:"))?.let { "data: $it\n" } ?: line
+                    if (!line.startsWith("data:")) return@Lines line
+                    val data = TeamText.unmarked(line)
+                    open(data.removePrefix("data:"))?.let { "data: $it\n" } ?: data
                 }.buffer().asResponseBody(type),
             ).build()
             "json" -> {

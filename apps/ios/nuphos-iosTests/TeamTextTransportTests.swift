@@ -385,6 +385,17 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func aRunningTurnIsReadWithoutTheMarkThatCameWithIt() async throws {
+        try await signedIn {
+            let quoted = TeamText.unreadable + "quoted"
+            Backend.type = "text/event-stream"
+            Backend.reply = "data: {\"delta\":\"\(quoted)\"}\n\ndata: {\"delta\":\"\(try sealed(quoted))\"}\n\ndata: [DONE]"
+            var read: [String] = []
+            for try await event in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) { read.append(event.data) }
+            #expect(read == [#"{"delta":"quoted"}"#, #"{"delta":"quoted"}"#, "[DONE]"])
+        }
+    }
+
     @Test func wordsThatCannotBeOpenedSaySoAndAreNeverSentBack() async throws {
         try await signedIn {
             Backend.reply = #"{"text":"\#(try sealed("SECRET"))","other":"\#(try sealed("SECRET", "s-9"))"}"#
