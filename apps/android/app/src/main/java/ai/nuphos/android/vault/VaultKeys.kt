@@ -1,14 +1,14 @@
 package ai.nuphos.android.vault
 
+import ai.nuphos.android.data.VaultDevice
 import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
 import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import ai.nuphos.android.data.VaultDevice
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -16,6 +16,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * This device's Vault identity: the id the backend gave it and its public key, which are not secret, and the
@@ -77,7 +78,14 @@ class VaultKeys(private val context: Context, userId: String) {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
                 .setUserAuthenticationRequired(true)
-                .setUserAuthenticationParameters(UNLOCK_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        setUserAuthenticationParameters(UNLOCK_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        setUserAuthenticationValidityDurationSeconds(UNLOCK_SECONDS)
+                    }
+                }
                 .build())
         }.generateKey()
         val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key) }
@@ -127,7 +135,12 @@ class VaultKeys(private val context: Context, userId: String) {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { done.resume(true) }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { done.resume(false) }
             }
-            BiometricPrompt.Builder(context).setTitle(title).setAllowedAuthenticators(ALLOWED).build()
+            BiometricPrompt.Builder(context).setTitle(title)
+                .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setAllowedAuthenticators(ALLOWED)
+                    else @Suppress("DEPRECATION") setDeviceCredentialAllowed(true)
+                }
+                .build()
                 .authenticate(signal, context.mainExecutor, callback)
             done.invokeOnCancellation { signal.cancel() }
         }
