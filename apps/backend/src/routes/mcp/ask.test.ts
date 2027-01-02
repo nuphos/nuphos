@@ -37,7 +37,6 @@ let answeredByAgent: unknown[] = []
 let answeredVersions: (string | undefined)[] = []
 // The kind of sender each answer was given as.
 let answeredAs: (string | undefined)[]
-let answeredVia: (string | undefined)[]
 let refuse: AppError | undefined
 let runs: Record<string, unknown>[]
 let finishRun: () => void
@@ -66,13 +65,12 @@ useDb({
 })
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
-  createMessageMetadata: async (userId, _source, _device, cliToken, via) =>
+  createMessageMetadata: async (userId, _source, _device, cliToken) =>
     ({
       version: 1,
       sender: cliToken
         ? { type: 'agent', id: cliToken.id, displayName: cliToken.name }
         : { type: 'user', id: userId, displayName: 'Ada' },
-      ...(via ? { via } : {}),
     }) as never,
 })
 // The caller's runtimes: r1 is theirs to use; any other is gone.
@@ -108,7 +106,6 @@ useDecisionAnswer({
     answeredVersions.push(expectedVersion)
     answered.push({ requestId, answer, actor: actor.id })
     answeredAs.push(actor.sent?.sender?.type)
-    answeredVia.push(actor.sent?.via)
   },
 })
 let running = false
@@ -204,7 +201,6 @@ beforeEach(() => {
   answered = []
   answeredVersions = []
   answeredAs = []
-  answeredVia = []
   refuse = undefined
   runs = []
   events = []
@@ -229,7 +225,6 @@ describe('nuphos_ask request_id', () => {
 
     expect(result).toMatchObject({ status: 'running', session_id: 's1' })
     expect(answered).toEqual([{ requestId: 'q1', answer: { text: 'eu' }, actor: ME }])
-    expect(answeredVia).toEqual(['mcp'])
     expect(runs).toEqual([])
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
   })
@@ -374,11 +369,6 @@ describe('nuphos_ask on a teammate’s session', () => {
     const sent = nuphosAsk({ prompt: 'Use eu.', team_id: 't1', session_id: 's1', wait: false }, ctx)
 
     expect(body(await sent)).toMatchObject({ status: 'running', session_id: 's1' })
-    // Marked, so it is not taken for one typed in a Nuphos app.
-    expect((runs[0]!.messages as { metadata: unknown }[]).at(-1)!.metadata).toMatchObject({
-      sender: { type: 'user', id: ME },
-      via: 'mcp',
-    })
     // The session's queue is its owner's; the message stays the participant's.
     expect(claims).toEqual([{ userId: 'owner', actorUserId: ME }])
     expect(runs[0]).toMatchObject({

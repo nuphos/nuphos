@@ -18,15 +18,13 @@ import { logError } from '@/lib/observability'
 /**
  * `deviceId` is client-claimed, so it only counts when registered to this user.
  * `cliToken` is the stored token the request authenticated with: an agent
- * token's message is the bot's, sent on the user's behalf. `via` marks one no
- * person typed in a Nuphos app.
+ * token's message is the bot's, sent on the user's behalf.
  */
 export async function createMessageMetadata(
   userId: string,
   source: MessageMetadata['source'],
   deviceId?: string,
   cliToken?: CliTokenPrincipal,
-  via?: MessageMetadata['via'],
 ): Promise<MessageMetadata> {
   const [user, device] = await Promise.all([
     getNuphosUserById(userId),
@@ -34,10 +32,7 @@ export async function createMessageMetadata(
   ])
 
   const displayName = user?.name || user?.username || userId
-  const sentWith = {
-    ...(cliToken ? { cliTokenId: cliToken.id } : {}),
-    ...(via ? { via } : {}),
-  }
+  const token = cliToken ? { cliTokenId: cliToken.id } : {}
 
   if (cliToken?.kind === 'agent') {
     return {
@@ -51,7 +46,7 @@ export async function createMessageMetadata(
       },
       source,
       sentAt: new Date().toISOString(),
-      ...sentWith,
+      ...token,
     }
   }
 
@@ -70,7 +65,7 @@ export async function createMessageMetadata(
     ...(device ? { device: { label: device.label, platform: device.platform } } : {}),
     source,
     sentAt: new Date().toISOString(),
-    ...sentWith,
+    ...token,
   }
 }
 
