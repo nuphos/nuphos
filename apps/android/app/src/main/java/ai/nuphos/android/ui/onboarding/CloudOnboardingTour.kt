@@ -115,6 +115,8 @@ fun CloudOnboardingTour(
     onOpenBot: (OnboardingBotChat) -> Unit = {},
     resuming: Boolean = false,
     onClaim: () -> Unit = {},
+    // Without it no notification can arrive, so the tour does not offer them.
+    push: Boolean = ai.nuphos.android.data.hasPlayServices(LocalContext.current),
 ) {
     val context = LocalContext.current
     // The pages pushed after the first, as iOS's navigation path.
@@ -154,7 +156,7 @@ fun CloudOnboardingTour(
                 when (page) {
                     0 -> AppDemoPage(animate, next = { path = path + 1 })
                     1 -> ComputerPage(animate, next = { path = path + 2 })
-                    2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + 3 })
+                    2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + if (push) 3 else 4 })
                     3 -> NotificationsPage(animate, next = { path = path + 4 })
                     else -> ClaimPage(animate, token, toolPicks, startClaimed = claimed,
                         onClaimed = {

@@ -220,7 +220,7 @@ private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
                 // A refused code comes back here; a success leaves this screen.
                 auth.verifyMfa(code) { message -> done.resumeWith(Result.failure(Exception(message))) }
             }
-        }, passkey = if (activity == null) null else ({
+        }, passkey = if (activity == null || !ai.nuphos.android.data.Passkeys.available(activity)) null else ({
             val challenge = auth.mfaChallenge ?: throw IllegalStateException(expiredMessage)
             val answer = ai.nuphos.android.data.Passkeys.answer(
                 activity, ai.nuphos.android.data.AccountApi("").signInPasskeyOptions(challenge),

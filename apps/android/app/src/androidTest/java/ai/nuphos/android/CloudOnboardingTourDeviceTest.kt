@@ -61,10 +61,10 @@ class CloudOnboardingTourDeviceTest {
         MobileOnboardingSwitch.enabledForTests = false
     }
 
-    private fun showTour(startPage: Int = 0) {
+    private fun showTour(startPage: Int = 0, push: Boolean = true) {
         compose.runOnIdle {
             compose.activity.setContent {
-                NuphosTheme { CloudOnboardingTour(more = {}, onFinish = { finished++ }, startPage = startPage) }
+                NuphosTheme { CloudOnboardingTour(more = {}, onFinish = { finished++ }, startPage = startPage, push = push) }
             }
         }
     }
@@ -156,6 +156,14 @@ class CloudOnboardingTourDeviceTest {
         waitForTag("onboarding.next")
         compose.onNodeWithTag("onboarding.tool.sentry").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
         compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen()
+    }
+
+    @Test fun withoutPushTheToolsPageGoesToTheClaim() {
+        showTour(startPage = 2, push = false)
+        waitForTag("onboarding.next")
+        compose.onNodeWithTag("onboarding.next").performClick()
+        waitForTag("onboarding.page.4")
+        assertEquals(0, compose.onAllNodesWithTagCount("onboarding.page.3"))
     }
 
     @Test fun theNotificationsPageGoesToTheClaim() {
