@@ -19,7 +19,7 @@ import {
   isSubscriptionRequired,
   markVoiceUnsubscribed,
   needsVoiceSubscription,
-  planAllowsVoice,
+  voiceAllowed,
   voiceSubscriptionToast,
 } from './voiceSubscription'
 import { createTakes } from './voiceTakes'
@@ -136,8 +136,8 @@ export function useVoiceDictation({
     if (!teamId || recorder.current || opening.current) return
     opening.current = true
     discard.current = false
-    // Refused before: ask the plan again, since a teammate may have subscribed since.
-    if (needsVoiceSubscription(teamId) && !(await planAllowsVoice(teamId))) {
+    // Refused before: ask again, since a teammate may have subscribed since.
+    if (needsVoiceSubscription(teamId) && !(await voiceAllowed(teamId))) {
       opening.current = false
       voiceSubscriptionToast(teamId, canSubscribe.current)
 
