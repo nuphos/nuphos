@@ -9,6 +9,6 @@
     "test": "node --test --experimental-strip-types test/*.test.ts"
   },
   "dependencies": {
-    "ws": "8.21.0"
+    "ws": "8.23.4"
   }
 }
