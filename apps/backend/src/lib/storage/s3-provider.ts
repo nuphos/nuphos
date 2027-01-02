@@ -64,6 +64,8 @@ export class S3StorageProvider implements StorageProvider {
         secretAccessKey,
         endpoint: url,
         requestChecksumCalculation: 'WHEN_REQUIRED',
+        // A silent connection fails its attempt, so the next one runs on a new connection.
+        idleTimeoutMs: 2_000,
         // Waits 0.2, 0.4, 0.8 and 1.6 s, whatever the store answers: long enough
         // for a brief 502/503, and short of the caller's request timeout.
         retryStrategy: new ConfiguredRetryStrategy(5, (retry: number) => 100 * 2 ** retry),

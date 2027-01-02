@@ -97,7 +97,8 @@ print(f"Uploaded {ok}/{len(created.get('files', []))} file(s)")
 PY
 
 # 4. Finalize — backend HEADs each object and sets the group ready/partial.
-final_resp="$(printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL -X POST -H @- "${api}/${group_id}/finalize")"
+#    Safe to repeat, so a request that gets no answer is given up and sent again.
+final_resp="$(printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL --max-time 20 --retry 2 -X POST -H @- "${api}/${group_id}/finalize")"
 status="$(echo "$final_resp" | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
 
 echo "Transfer group ${group_id} is ${status} (${count} file(s))."
