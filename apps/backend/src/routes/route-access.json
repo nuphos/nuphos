@@ -860,7 +860,6 @@
   "POST /github-app/confirm": "public",
   "POST /github-app/webhook": "public",
   "POST /gitlab-app/webhook": "public",
-  "POST /internal/download-handoff-rate-limit": "public",
   "POST /invitations/:invitationId/accept": "user",
   "POST /invitations/:invitationId/reject": "user",
   "POST /lark/events/:appId": "public",

@@ -28,7 +28,6 @@ import { cloudflareAppRoutes } from '@/routes/cloudflare-app'
 import { desktopRoutes } from '@/routes/desktop'
 import { discordRoutes } from '@/routes/discord'
 import { discordAppRoutes } from '@/routes/discord-app'
-import { downloadHandoffRateLimitRoutes } from '@/routes/download-handoff-rate-limit'
 import { feedbackRoutes } from '@/routes/feedback'
 import { githubAppRoutes } from '@/routes/github-app'
 import { gitlabAppRoutes } from '@/routes/gitlab-app'
@@ -108,9 +107,6 @@ app.route('/auth', cliAuthRoutes)
 app.route('/auth', auth)
 app.route('/avatars', avatarsRoutes)
 app.route('/bot-faces', botFacesRoutes)
-// Server-to-server abuse fence for nuphos.ai's public email handoff. The route
-// authenticates its caller and fails closed when shared Redis is unavailable.
-app.route('/internal/download-handoff-rate-limit', downloadHandoffRateLimitRoutes)
 app.route('/internal/claude-code-runtime-skills', claudeCodeRuntimeSkills)
 app.route('/cli', cliRoutes)
 app.route('/desktop', desktopRoutes)
