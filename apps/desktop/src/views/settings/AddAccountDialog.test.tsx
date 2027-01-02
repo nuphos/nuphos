@@ -156,6 +156,16 @@ test('the computer it was opened from is chosen, else this one, else a running o
   await view.close()
 })
 
+test('an out-of-date computer says so and still takes an account', async () => {
+  devices = [computer('old', { outdated: 'cli' })]
+  instances = []
+  const view = await open('old')
+
+  assert.equal(view.step().blocked, 'false')
+  assert.match(view.text(), /Nuphos on this computer is out of date/)
+  await view.close()
+})
+
 test('a signed-out account is signed in rather than added again; a signed-in one gets another', async () => {
   devices = [computer('here')]
   instances = [agent('out', 'here', 'claude-code', false), agent('in', 'here', 'codex', true)]

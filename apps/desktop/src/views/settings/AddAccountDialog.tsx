@@ -78,7 +78,7 @@ export function AddAccountDialog({
   const isHere = (device: AgentDevice) =>
     isThisComputer(thisComputer, { userId: device.ownerUserId, deviceId: device.deviceId })
   const computers = hereFirst(devices.list?.devices ?? [], isHere)
-  const usable = (device: AgentDevice) => boxState(device) === 'running' && !device.outdated
+  const usable = (device: AgentDevice) => boxState(device) === 'running'
   const device =
     started ??
     computers.find((next) => keyOf(next) === picked) ??

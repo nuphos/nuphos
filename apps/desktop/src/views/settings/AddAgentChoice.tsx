@@ -114,7 +114,8 @@ export function ComputerOption({
   const owner = useComputerOwner(teamId, device)
   const state = boxState(device)
   const outdated = outdatedNotice(device, here)
-  const ready = state === 'running' && !outdated
+  // Out of date is only a warning: the backend refuses the few runtimes such a Nuphos cannot take.
+  const ready = state === 'running'
   const resumable = device.box !== undefined && boxActions(state).resume
   let status = [
     BOX_BADGE[state].label,
