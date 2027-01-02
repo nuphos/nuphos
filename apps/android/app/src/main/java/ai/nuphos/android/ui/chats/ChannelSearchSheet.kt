@@ -81,7 +81,7 @@ private fun Hit(hit: ChannelSearch.Hit, onClick: () -> Unit) {
         Text(buildAnnotatedString {
             append(hit.excerpt.text)
             hit.excerpt.mention?.let { addStyle(SpanStyle(color = heading), it.first, it.last + 1) }
-        }, style = IosText.subheadline, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }, style = IosText.subheadline, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
