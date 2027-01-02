@@ -14,6 +14,10 @@ internal class ServerQueueStore(
     private val read: suspend () -> AgentChatApi.Queue,
     private val remove: suspend (String) -> AgentChatApi.QueueRecall,
     private val steer: suspend (AgentChatApi.QueuedMessage) -> Unit,
+    /** [items] is what the server just said. */
+    private val onRead: () -> Unit = {},
+    /** The person took this message out of the queue, or sent it into the running turn. */
+    private val onMoved: (String) -> Unit = {},
 ) {
     var items by mutableStateOf(emptyList<AgentChatApi.QueuedMessage>())
         private set
@@ -46,7 +50,7 @@ internal class ServerQueueStore(
         val epoch = revision
         try {
             val result = read()
-            if (current() && revision == epoch) { items = result.messages.filter { it.mine }.distinctBy { it.id }; held = result.held; error = null }
+            if (current() && revision == epoch) { items = result.messages.filter { it.mine }.distinctBy { it.id }; held = result.held; error = null; onRead() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { if (current() && revision == epoch) error = "Could not refresh queued messages. Retry to check their current state." }
         finally { if (revision == epoch) reading = false }
@@ -62,6 +66,7 @@ internal class ServerQueueStore(
         busy = busy + id
         try {
             val text = remove(id)
+            onMoved(id)
             if (!current() || epoch != revision) return
             items = items.filterNot { it.id == id }
             error = null
@@ -89,6 +94,7 @@ internal class ServerQueueStore(
         steering = steering + id
         try {
             steer(item)
+            onMoved(id)
             if (current() && epoch == revision) { items = items.filterNot { it.id == id }; error = null }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) {
