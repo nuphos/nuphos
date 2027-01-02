@@ -300,3 +300,56 @@ test('an effort level a person picked after a fallback replaces the earlier one'
 
   expect(currentPick(stored() as never)).toMatchObject({ model: 'sol', effort: 'low' })
 })
+
+// A fallback can take the effort level away; going back to the model brings it back.
+const fellBackFromMedium = async () => {
+  conversation(attached(undefined, { model: 'sol', effort: 'medium' }))
+  await storeSessionConfig('c', 't', 's', options('astra', 'low'), {
+    actorId: 'system',
+    via: 'runtime_reported',
+  })
+}
+
+test('picking the model a fallback left brings back its effort level', async () => {
+  await fellBackFromMedium()
+  const brought = await storeSessionConfig('c', 't', 's', options('sol', 'low'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+
+  expect(brought).toBe('medium')
+  expect(stored().claudeCodePreview).toMatchObject({ pendingSessionConfig: { effort: 'medium' } })
+  expect(currentPick(stored() as never)).toMatchObject({ model: 'sol', effort: 'medium' })
+  expect(history()?.at(-1)).toMatchObject({
+    actorId: 'owner',
+    model: { to: { value: 'sol' } },
+  })
+})
+
+test('an effort level picked on the fallback model stays when the model is picked back', async () => {
+  await fellBackFromMedium()
+  await storeSessionConfig('c', 't', 's', options('astra', 'medium'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+  await storeSessionConfig('c', 't', 's', options('astra', 'low'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+  await storeSessionConfig('c', 't', 's', options('sol', 'low'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+
+  expect(currentPick(stored() as never)).toMatchObject({ model: 'sol', effort: 'low' })
+})
+
+test('the runtime reporting the picked model again changes no effort level', async () => {
+  await fellBackFromMedium()
+  await storeSessionConfig('c', 't', 's', options('sol', 'low'), {
+    actorId: 'system',
+    via: 'runtime_reported',
+  })
+
+  expect(stored().claudeCodePreview).not.toHaveProperty('pendingSessionConfig')
+})
