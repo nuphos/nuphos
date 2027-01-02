@@ -163,3 +163,9 @@ test('it fails rather than passes when it cannot tell', () => {
   assert.notEqual(gate('missing', cli, '10=success').status, 0)
   assert.equal(gate(ios2, commit('no number', 'b.md')).status, 1)
 })
+
+test('a suite job named for its matrix part counts as the suite', () => {
+  const part = { ...ui(1, 'completed', 'success'), name: 'iOS UI tests (simulator) (1)' }
+
+  assert.equal(verdict([scope(1, 'completed', 'success'), part]).outcome, 'pass')
+})
