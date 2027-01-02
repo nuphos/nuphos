@@ -1,6 +1,6 @@
 // A group chat's member, not its owner, brings a teammate in; removing people stays the owner's.
-import { joinTeam } from './dashboard-scenarios.ts'
 import { rest, rowOf } from './leave-helpers.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'

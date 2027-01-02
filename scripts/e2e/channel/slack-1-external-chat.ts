@@ -4,13 +4,13 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
+import { joinTeam } from '../members.ts'
 import { artifacts, until } from '../processes.ts'
-import { joinTeam } from '../dashboard-scenarios.ts'
-import { addSlackUser, sealSlackToken, sendSlackEvent, slackPosts } from '../slack-stub.ts'
+import { startMemberComputer } from '../second-computer.ts'
 import { verifyConversationMapping } from '../slack-conversation-auth.ts'
 import { verifySlackFileShare } from '../slack-file-share.ts'
 import { shootSettings, verifySlackReplyLocations } from '../slack-reply-locations.ts'
-import { startMemberComputer } from '../second-computer.ts'
+import { addSlackUser, sealSlackToken, sendSlackEvent, slackPosts } from '../slack-stub.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'

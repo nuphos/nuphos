@@ -8,9 +8,6 @@ import { chain } from '../chain.ts'
 import { computersEntryScenarios } from '../computers-entry-scenarios.ts'
 import { customProviderScenarios } from '../custom-provider-scenarios.ts'
 import { customRuntimeScenarios } from '../custom-runtime-scenarios.ts'
-import { dashboardRetirementScenario } from '../dashboard-retirement-scenario.ts'
-import { dashboardScenarios } from '../dashboard-scenarios.ts'
-import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
 import { emailDomainScenarios } from '../email-domain-scenarios.ts'
 import { filePreviewScenarios } from '../file-preview-scenarios.ts'
@@ -66,12 +63,7 @@ chain('1b', [
   ...filePreviewScenarios,
   // It needs the Bot the access scenarios create.
   ...computersEntryScenarios,
-  // It removes a member from the team.
-  ...dashboardScenarios,
-  dashboardRetirementScenario,
-  // It opens the dashboards the two above leave behind.
-  ...dashboardUiScenarios,
-  // Right after the one above, which leaves the app in another team: it switches back.
+  // It leaves the app in another team, then switches back.
   ...teamSwitchTasksScenarios,
   // Right after the one above, back on a Task that 404s: its new Task leaves it.
   // It needs the Bot the access scenarios create. It leaves the window split, then closes a pane.

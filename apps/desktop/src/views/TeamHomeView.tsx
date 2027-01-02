@@ -1,11 +1,7 @@
-import { ChartNoAxesColumn } from 'lucide-react'
-
 import { HomeWidgets } from '../components/agent/panel/HomeWidgets'
 import { t } from '../i18n'
 
 import { StatsSubscriptions } from './stats/StatsSubscriptions'
-
-import type { ReactNode } from 'react'
 
 /** One shared, personal data surface above Bots and Tasks. */
 export function TeamHomeView({
@@ -14,16 +10,12 @@ export function TeamHomeView({
   isTeamAdmin,
   onOpenConversation,
   onOpenLink,
-  customBoards,
-  customBoardOpen,
 }: {
   teamId: string
   refreshKey: number
   isTeamAdmin: boolean
   onOpenConversation: (id: string) => void
   onOpenLink: (href: string) => void
-  customBoards: ReactNode
-  customBoardOpen: boolean
 }) {
   return (
     <div className="h-full overflow-y-auto px-6 pb-12 pt-5 scrollbar-thin">
@@ -57,21 +49,6 @@ export function TeamHomeView({
         <section aria-label={t('Subscription usage')}>
           <h2 className="mb-4 text-sm font-medium text-main">{t('Subscription usage')}</h2>
           <StatsSubscriptions teamId={teamId} />
-        </section>
-        <section aria-label={t('Custom boards')}>
-          <h2 className="mb-4 flex items-center gap-2 text-sm font-medium text-main">
-            <ChartNoAxesColumn className="size-4 text-tertiary" />
-            {t('Custom boards')}
-          </h2>
-          <div
-            className={
-              customBoardOpen
-                ? 'h-[640px] min-h-0 overflow-hidden rounded-xl border border-line-control'
-                : ''
-            }
-          >
-            {customBoards}
-          </div>
         </section>
       </div>
     </div>

@@ -1,6 +1,6 @@
 // A group chat with a teammate's Bot, set up by that teammate through the API and read in the app.
-import { joinTeam } from './dashboard-scenarios.ts'
 import { details } from './bot-details-narrow.ts'
+import { joinTeam } from './members.ts'
 import { artifacts } from './processes.ts'
 import { startMemberComputer } from './second-computer.ts'
 

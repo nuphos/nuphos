@@ -1,7 +1,7 @@
 // #3009: New Group Chat asks for a name and members first; nothing exists until Create.
 // Its owner then renames it from the chat's header.
-import { joinTeam } from './dashboard-scenarios.ts'
 import { listed, rest, rowOf } from './leave-helpers.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'

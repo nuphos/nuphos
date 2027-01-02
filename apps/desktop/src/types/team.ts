@@ -191,7 +191,7 @@ export type HomeGithubCard =
   | { id: string; kind: 'pulls'; repos: HomeRepo[]; statuses: HomePullStatus[] }
   | { id: string; kind: 'ci'; repos: HomeRepo[]; statuses: HomeRunStatus[] }
 
-/** A Nuphos Dashboards panel pinned to the home page. */
+/** A retired Dashboard pin: never drawn, but the server's layout still requires `panels`. */
 export type HomePanel = { dashboardId: string; panelId: string }
 
 /** A Board runner pinned to home: the item it writes, on its Board. */
@@ -199,7 +199,7 @@ export type HomeRunner = { boardId: string; itemId: string }
 
 /**
  * What the home page shows: the team activity card, the repositories each
- * GitHub card follows (a card with none is hidden) and the dashboard panels
+ * GitHub card follows (a card with none is hidden) and the Board runners
  * pinned as cards of their own.
  */
 export type HomeLayout = {

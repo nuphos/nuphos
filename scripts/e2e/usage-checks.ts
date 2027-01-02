@@ -1,5 +1,5 @@
 // Checks and captures the token usage scenarios share.
-import { api } from './dashboard-scenarios.ts'
+import { api } from './members.ts'
 import { artifacts } from './processes.ts'
 
 import type { Stack } from './stack.ts'
