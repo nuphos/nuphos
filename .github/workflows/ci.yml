@@ -646,7 +646,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -839,7 +839,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: steps.plan.outputs.run == 'true'
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so the headless Chrome the
@@ -1122,7 +1122,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1200,7 +1200,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1253,7 +1253,7 @@ jobs:
       # ESLint's plugin set needs `Set.prototype.union` (Node 22+).
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1324,7 +1324,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Install dependencies
@@ -1370,7 +1370,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1434,7 +1434,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1468,7 +1468,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1525,7 +1525,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: matrix.build == 'debug'
         with:
-          node-version: 24
+          node-version: 26
       - name: Test the phone runtime
         if: matrix.build == 'debug'
         working-directory: apps/android/runtime/phone
@@ -1659,7 +1659,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '22'
+          node-version: '26'
       # kubeconform fetches its schemas from raw.githubusercontent.com, which fails now and
       # then. The nightly run saves them on main, where every pull request can read them.
       - name: Restore the Kubernetes schemas
@@ -1791,7 +1791,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'npm' || '' }}
           cache-dependency-path: apps/docs/package-lock.json
       - run: npm ci --ignore-scripts
@@ -1814,7 +1814,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Test the image's helpers, defaults and release gate
         run: npm test
       - name: Install the pinned Codex ACP adapter
@@ -1867,7 +1867,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
       # The toolchain the Desktop and CLI releases build openab with (prepare.mjs).
       - name: Install Rust
         run: rustup toolchain install 1.99.0 --profile minimal
@@ -1958,7 +1958,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -2038,7 +2038,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: ${{ !inputs.no_cache && (inputs.nightly || inputs.ref || needs.changes.outputs.windows_screen == 'true') && 'pnpm' || '' }}
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
 
