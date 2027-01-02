@@ -172,6 +172,13 @@ instruments for agent runs. No user, team, session or stream ids are attached.
 `completed`, `paused`, `aborted`, `failed`, `stalled`, `terminal_synthesized` or
 `rejected_draining`; the last one appears only on `agent.run.outcomes`.
 
+## Event loop stalls
+
+When the backend does not run for more than half a second, it logs
+`backend.event_loop.stalled`. `stacks` names the functions, files and lines that
+were running, with no arguments or values. This keeps a sampling profiler on;
+set `EVENT_LOOP_STALL_STACKS=false` to stop it.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not
