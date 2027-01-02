@@ -18,6 +18,8 @@ const MAKE_BOT_PROMPT =
   'From the conversation so far, choose a short name for yourself and write the instructions you should keep following, ' +
   'then save both with the `update_self` tool. Reply with one line saying who you are now.'
 
+const subTask = () => new AppError(400, 'invalid_request', 'A sub-task cannot become a Bot')
+
 // "Make this a Bot": a top-level Task gets the face its id derives, so it is a Bot at
 // once, and is asked to name and describe itself with `update_self`.
 agent.post('/conversations/:sessionId/bot', async (c) => {
@@ -30,13 +32,14 @@ agent.post('/conversations/:sessionId/bot', async (c) => {
     throw new AppError(404, 'not_found', 'Conversation not found')
   if (conversation.avatar) return c.json({ avatar: conversation.avatar })
   // A sub-task stays its parent's: as a Bot it would show both there and in Bots.
-  if (conversation.parentSessionId)
-    throw new AppError(400, 'invalid_request', 'A sub-task cannot become a Bot')
+  if (conversation.parentSessionId) throw subTask()
   const avatar = derivedAvatar(sessionId)
 
   // A second click that lost the race finds the face set: nothing more to do.
   if (!(await claimBotAvatar(sessionId, avatar, userId))) {
     const current = await getReadableConversation(sessionId, userId, teamId)
+
+    if (current?.parentSessionId && !current.avatar) throw subTask()
 
     return c.json({ avatar: current?.avatar ?? avatar })
   }

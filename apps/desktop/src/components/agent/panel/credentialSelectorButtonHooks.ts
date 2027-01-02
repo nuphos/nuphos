@@ -10,7 +10,6 @@ import {
   buildOnpremCredentialSections,
   buildTencentCredentialSections,
   buildVolcengineCredentialSections,
-  buildZeaburCredentialSections,
 } from './credentialSections'
 import {
   buildAsanaCredentialSections,
@@ -56,10 +55,6 @@ export function useCredentialSections(options: CredentialSelectorControl['option
   const gcpSections = useMemo(
     () => buildGcpCredentialSections(options.gcpServiceAccounts),
     [options.gcpServiceAccounts],
-  )
-  const zeaburSections = useMemo(
-    () => buildZeaburCredentialSections(options.zeaburProviders),
-    [options.zeaburProviders],
   )
   const linodeSections = useMemo(
     () => buildLinodeCredentialSections(options.linodeAccounts),
@@ -209,7 +204,6 @@ export function useCredentialSections(options: CredentialSelectorControl['option
   return {
     awsSections,
     gcpSections,
-    zeaburSections,
     linodeSections,
     hetznerSections,
     tencentSections,

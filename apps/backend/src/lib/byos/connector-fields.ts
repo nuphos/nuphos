@@ -82,7 +82,6 @@ const SLOTS: Partial<
   sonarqube: { secrets: [['token']], urls: [['baseUrl']] },
   notion: { secrets: [['token']] },
   upstash: { secrets: [['apiKey']] },
-  zeabur: { secrets: [['token']] },
 }
 
 /** The top-level fields that hold a secret in some kind. */

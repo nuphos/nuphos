@@ -212,14 +212,22 @@ test('inline card scopes SVG ids, lazy-mounts lightbox, and supports zoom, short
     const resetBtn = lightbox.querySelector('button[aria-label="Zoom to fit"]') as HTMLButtonElement
     const copyBtn = lightbox.querySelector('button[aria-label="Copy source"]') as HTMLButtonElement
 
+    // A scrollbar at Fit would shrink the size Fit is measured from, and the diagram would flicker.
+    const overflow = () =>
+      lightbox
+        .querySelector('[data-testid="mermaid-lightbox-viewport"]')
+        ?.className.match(/overflow-\w+/)?.[0]
+
     assert.equal(resetBtn.textContent, '100%')
     assert.equal(zoomOut.disabled, true)
+    assert.equal(overflow(), 'overflow-hidden')
 
     await act(async () => {
       zoomIn.click()
     })
     assert.equal(resetBtn.textContent, '150%')
     assert.equal(zoomOut.disabled, false)
+    assert.equal(overflow(), 'overflow-auto')
 
     await act(async () => {
       zoomCallback?.('in')

@@ -197,12 +197,6 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, tailscaleClientIds: ids })}
       />
       <CredentialSectionGroup
-        sections={sections.zeaburSections}
-        selectedIds={value.zeaburIds}
-        newIds={unseen?.zeaburIds}
-        onChangeIds={(ids) => onChange({ ...value, zeaburIds: ids })}
-      />
-      <CredentialSectionGroup
         sections={sections.githubSections}
         selectedIds={value.githubInstallationIds}
         newIds={unseen?.githubInstallationIds}

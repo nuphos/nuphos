@@ -1,3 +1,6 @@
+import { MAX_ITEMS } from '@/lib/agent/board-item-schema'
+import { MAX_RUNNERS } from '@/routes/board-runners'
+
 import { sha256 } from './format'
 import { importedRows } from './records'
 import { invalidArchive } from './zip'
@@ -12,6 +15,7 @@ type Staged = {
 const sessions: MigrationPart = 'conversations/sessions.ndjson'
 const panels: MigrationPart = 'work/panels.ndjson'
 const dashboards: MigrationPart = 'work/dashboards.ndjson'
+const boards: MigrationPart = 'work/boards.ndjson'
 
 function requireReference(archive: Staged, part: MigrationPart, value: unknown, field: string) {
   if (typeof value !== 'string' || !archive.keys.get(part)?.has(value))
@@ -24,12 +28,16 @@ export async function checkArchiveReferences(archive: Staged) {
   for await (const row of importedRows(archive.paths.get('team.json')!)) team = row
   if (team?.sourceTeamId !== archive.manifest.sourceTeamId)
     invalidArchive('team id disagrees with manifest')
-  const home = team?.homeLayout as { panels?: { panelId: string; dashboardId: string }[] } | null
+  const home = team?.homeLayout as {
+    panels?: { panelId: string; dashboardId: string }[]
+    runners?: { boardId: string; itemId: string }[]
+  } | null
 
   for (const panel of home?.panels ?? []) {
     requireReference(archive, dashboards, panel.dashboardId, 'home dashboard')
     requireReference(archive, panels, panel.panelId, 'home panel')
   }
+  await checkBoardReferences(archive, home?.runners ?? [])
   await checkConversationReferences(archive)
   for (const part of ['conversations/messages.ndjson', 'work/bots.ndjson'] as const) {
     for await (const row of importedRows(archive.paths.get(part)!))
@@ -70,6 +78,35 @@ export async function checkArchiveReferences(archive: Staged) {
     if (!skillNames.has(key.split('/')[1]!)) invalidArchive('skill file has no package')
     if (sha256(Buffer.from(String(row.text))) !== row.sha256) invalidArchive('skill hash mismatch')
   }
+}
+
+async function checkBoardReferences(
+  archive: Staged,
+  pins: readonly { boardId: string; itemId: string }[],
+) {
+  const counts = new Map<string, number>()
+  const limits = { item: MAX_ITEMS, runner: MAX_RUNNERS }
+  const runnerIds = new Set<string>()
+
+  for await (const row of importedRows(archive.paths.get('work/board-rows.ndjson')!)) {
+    requireReference(archive, boards, row.boardId, 'board of an item or runner')
+    const kind = row.kind as keyof typeof limits
+    const board = `${String(row.boardId)}:${kind}`
+    const count = (counts.get(board) ?? 0) + 1
+
+    if (count > limits[kind]) invalidArchive(`too many ${kind}s on one board`)
+    counts.set(board, count)
+    // A runner script is found by its id alone, whichever Board it is on.
+    if (kind === 'runner') {
+      if (runnerIds.has(row.id as string)) invalidArchive('duplicate runner id')
+      runnerIds.add(row.id as string)
+    }
+  }
+  const runners = archive.keys.get('work/board-rows.ndjson')!
+
+  for (const pin of pins)
+    if (!runners.has(`${pin.boardId}:runner:${pin.itemId}`))
+      invalidArchive('missing home runner reference')
 }
 
 async function checkConversationReferences(archive: Staged) {

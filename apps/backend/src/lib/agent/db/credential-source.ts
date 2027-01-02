@@ -1,8 +1,12 @@
+import { AppError } from '@/lib/errors'
+import { outsideTokenTeamScope } from '@/lib/identity/token-team-scope'
+
 import { descendantSessionIds } from './archive'
 import { isBot, NOT_A_BOT } from './read-state'
 import { agentConversations, withTeamScope } from './shared'
 
 import type { AgentConversation } from './shared'
+import type { ClientSession } from 'mongodb'
 
 type Link = Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId' | 'parentSessionId'>
 export type CredentialSource = Link &
@@ -30,6 +34,7 @@ const projection = {
  */
 export async function credentialSource<T extends Link>(
   conversation: T,
+  session?: ClientSession,
 ): Promise<T | CredentialSource> {
   const seen = new Set([conversation.sessionId])
   let source: T | CredentialSource = conversation
@@ -40,7 +45,7 @@ export async function credentialSource<T extends Link>(
     source.parentSessionId &&
     !(await agentConversations().findOne(
       { sessionId: source.sessionId, ...NOT_A_BOT },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1 }, session },
     ))
   )
     return source
@@ -54,7 +59,7 @@ export async function credentialSource<T extends Link>(
         ),
         kind: { $ne: 'channel' },
       },
-      { projection },
+      { projection, session },
     )
 
     if (!parent) break
@@ -67,11 +72,47 @@ export async function credentialSource<T extends Link>(
 }
 
 /** As `credentialSource`, from a session id; null when there is no such conversation. */
-export async function credentialSourceOf(sessionId: string): Promise<CredentialSource | null> {
-  const conversation = await agentConversations().findOne({ sessionId }, { projection })
+export async function credentialSourceOf(
+  sessionId: string,
+  session?: ClientSession,
+): Promise<CredentialSource | null> {
+  const conversation = await agentConversations().findOne({ sessionId }, { projection, session })
 
-  return conversation && credentialSource(conversation)
+  return conversation && credentialSource(conversation, session)
 }
+
+/**
+ * Whether `conversation`, moved under `parentSessionId` (null: under none), would use the
+ * selection it uses now, or the one `moverSessionId` uses. Compares whose selection it is,
+ * not what is in it: that can change later. Looked up as a turn does, without the team
+ * limit of an agent token: it would hide a parent that has no team, which a turn uses.
+ */
+export async function keepsCredentialSource(
+  conversation: Link,
+  parentSessionId: string | null,
+  moverSessionId: string | undefined,
+  session: ClientSession,
+): Promise<boolean> {
+  return outsideTokenTeamScope(async () => {
+    const { sessionId: after } = await credentialSource(
+      { ...conversation, parentSessionId: parentSessionId ?? undefined },
+      session,
+    )
+
+    if (after === (await credentialSource(conversation, session)).sessionId) return true
+    if (moverSessionId === undefined) return false
+
+    return after === (await credentialSourceOf(moverSessionId, session))?.sessionId
+  })
+}
+
+/** An agent asked for a change that `keepsCredentialSource` rules out. */
+export const moveNotAllowed = () =>
+  new AppError(
+    403,
+    'move_not_allowed',
+    'That would change whose credentials and mode the conversation uses. Its owner can make it in the app.',
+  )
 
 /** Every conversation that uses `source`'s selection: itself and the Tasks below it. */
 export async function credentialHeirs(source: Link): Promise<string[]> {

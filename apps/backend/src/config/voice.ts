@@ -1,7 +1,7 @@
 import { boundedInt, optional } from './env'
 
 /**
- * Voice input: the deployment's OpenAI key transcribes for subscribed teams; unset turns it off.
+ * Voice input: the deployment's OpenAI key transcribes; unset turns it off.
  * Live voice calls: the deployment's Gemini key mints Live API tokens; unset turns them off.
  */
 export type VoiceConfig = {

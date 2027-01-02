@@ -16,22 +16,6 @@
       },
       "commands": { "kubectl": "kubectl" }
     },
-    "zeabur": {
-      "version": "v0.16.0",
-      "kind": "binary",
-      "baked": true,
-      "downloads": {
-        "amd64": {
-          "url": "https://github.com/zeabur/cli/releases/download/v0.16.0/zeabur_0.16.0_linux_amd64",
-          "sha256": "bce6364237d058dd943e07cb9ceaa4a2f5b4c2194b235c9efac70aaf2b817071"
-        },
-        "arm64": {
-          "url": "https://github.com/zeabur/cli/releases/download/v0.16.0/zeabur_0.16.0_linux_arm64",
-          "sha256": "30c67201d65983719baa72b5bf1656f8002fad443c0a5425f2e29b0669d081e0"
-        }
-      },
-      "commands": { "zeabur": "zeabur" }
-    },
     "aws": {
       "version": "2.34.45",
       "kind": "aws",

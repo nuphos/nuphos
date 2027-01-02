@@ -227,15 +227,6 @@ export const integrationsApi = {
     recorderTag?: string,
   ) =>
     window.api.atlasGenerateTailscaleAclSnippet(teamId, clientId, targetTag, sshUsers, recorderTag),
-  atlasListZeaburProviders: (teamId: string) => window.api.atlasListZeaburProviders(teamId),
-  atlasBindZeaburProvider: (teamId: string, token: string) =>
-    window.api.atlasBindZeaburProvider(teamId, token),
-  atlasUnbindZeaburProvider: (teamId: string, zeaburId: string) =>
-    window.api.atlasUnbindZeaburProvider(teamId, zeaburId),
-  atlasListZeaburProjects: (teamId: string, zeaburId: string) =>
-    window.api.atlasListZeaburProjects(teamId, zeaburId),
-  atlasListZeaburServers: (teamId: string, zeaburId: string) =>
-    window.api.atlasListZeaburServers(teamId, zeaburId),
   atlasListLinodeInstances: (teamId: string, accountId: string) =>
     window.api.atlasListLinodeInstances(teamId, accountId),
   atlasListLkeClusters: (teamId: string, accountId: string) =>

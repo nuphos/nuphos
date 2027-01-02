@@ -10,7 +10,6 @@ export type BindProvider =
   | 'betterstack'
   | 'uptime-kuma'
   | 'tailscale'
-  | 'zeabur'
   | 'vanta'
   | 'secureframe'
   | 'notion'

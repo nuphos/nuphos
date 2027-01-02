@@ -12,44 +12,6 @@ export type TailscaleOAuthClient = {
   sandboxAccess?: TailscaleSandboxAccess | null
 }
 
-export type ZeaburProvider = {
-  providerId: string
-  zeaburId: string
-  kind: 'user' | 'team'
-  name: string
-  createdAt?: string
-}
-
-export type ZeaburProject = {
-  id: string
-  name: string
-  status: string | null
-  region: string | null
-  createdAt: string | null
-}
-
-export type ZeaburServer = {
-  id: string
-  name: string
-  status: string | null
-  region: string | null
-  createdAt: string | null
-  ip?: string | null
-  sshPort?: number | null
-  sshUsername?: string | null
-  isOnline?: boolean | null
-  vmStatus?: string | null
-  sshAvailable?: boolean | null
-  latency?: number | null
-  totalCPU?: number | null
-  usedCPU?: number | null
-  totalMemory?: number | null
-  usedMemory?: number | null
-  totalDisk?: number | null
-  usedDisk?: number | null
-  warnings?: string[]
-}
-
 export type LinodeInstance = {
   id: number
   label: string

@@ -42,7 +42,9 @@ function startProxy(port: number, target: number) {
         proxy.silence = undefined
         incoming.removeAllListeners('data')
         incoming.resume()
-        // Silent, not closed: the far end letting go must not reach the caller.
+        // Silent, not closed: the far end letting go must not reach the caller. Without the unpipe,
+        // dropping a connection that is still opening ends `incoming` as well.
+        upstream.unpipe(incoming)
         upstream.removeAllListeners('close')
         upstream.destroy()
 

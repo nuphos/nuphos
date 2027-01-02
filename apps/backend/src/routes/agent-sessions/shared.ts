@@ -28,7 +28,6 @@ import type {
   SentryAccountVariables,
   TailscaleClientVariables,
   TeamAuthVariables,
-  ZeaburProviderVariables,
 } from '@/middleware/auth'
 import type { AgentCredentialOptions } from '@/routes/agent/types'
 import type { MiddlewareHandler } from 'hono'
@@ -55,7 +54,6 @@ export type AgentResendVars = AgentVars & ResendIntegrationVariables
 export type AgentTrelloVars = AgentVars & TrelloIntegrationVariables
 export type AgentSentryVars = AgentVars & SentryAccountVariables
 export type AgentTailscaleVars = AgentVars & TailscaleClientVariables
-export type AgentZeaburVars = AgentVars & ZeaburProviderVariables
 
 export function execCredentialResponse(
   c: { header(name: string, value: string): void; json(object: unknown): Response },

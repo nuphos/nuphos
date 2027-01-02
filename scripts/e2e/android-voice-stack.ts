@@ -31,7 +31,11 @@ const stt = Bun.serve({
 const stack = await startStack({
   backendStub: {
     preload: resolve(import.meta.dirname, 'cli-release-stub.ts'),
-    env: { OPENAI_BASE_URL: `http://127.0.0.1:${String(sttPort)}/v1` },
+    env: {
+      OPENAI_BASE_URL: `http://127.0.0.1:${String(sttPort)}/v1`,
+      // Nothing to ask, so the team may transcribe.
+      NUPHOS_ENTITLEMENTS_URL: '',
+    },
   },
 })
 
@@ -43,23 +47,6 @@ const consent = await fetch(`${stack.apiUrl}/auth/ai-consent`, {
 })
 
 if (!consent.ok) throw new Error(`Consent answered ${String(consent.status)}`)
-
-// The stack runs with a billing service, so the team needs a plan of its own to transcribe.
-const plan = Bun.spawnSync(
-  [
-    'bun',
-    '-e',
-    `import { MongoClient, ObjectId } from 'mongodb'
-     const client = await MongoClient.connect(process.argv[1])
-     await client.db('nuphos_e2e').collection('teams').updateOne({ _id: new ObjectId(process.argv[2]) }, { $set: { boxVcpuLimit: 2 } })
-     await client.close()`,
-    stack.mongoUri,
-    stack.teamId,
-  ],
-  { cwd: resolve(import.meta.dirname, '../../apps/backend'), stderr: 'inherit' },
-)
-
-if (plan.exitCode !== 0) throw new Error('Could not give the E2E team a plan')
 
 writeFileSync(
   join(artifacts, 'voice.json'),

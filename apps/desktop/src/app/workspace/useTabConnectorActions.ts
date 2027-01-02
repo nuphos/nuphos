@@ -185,16 +185,6 @@ export function useTabConnectorActions({
     },
     [enterScopeInTab, tab.scope.teamId, tabId],
   )
-  const onOpenZeaburProvider = useCallback(
-    (zeaburId: string) => {
-      enterScopeInTab(tabId, {
-        kind: 'zeabur-provider',
-        teamId: tab.scope.teamId,
-        zeaburId,
-      })
-    },
-    [enterScopeInTab, tab.scope.teamId, tabId],
-  )
 
   return {
     onPickAwsRole,
@@ -214,6 +204,5 @@ export function useTabConnectorActions({
     onOpenBetterStackIntegration,
     onOpenUptimeKumaInstance,
     onOpenTailscaleClient,
-    onOpenZeaburProvider,
   }
 }

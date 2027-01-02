@@ -97,7 +97,6 @@ export function useWorkspaceTeamResources(a: Args) {
             betterstack: bundle.betterstack ?? [],
             uptimeKuma: bundle.uptimeKuma ?? [],
             tailscale: bundle.tailscale ?? [],
-            zeabur: bundle.zeabur ?? [],
             linear: bundle.linear ?? [],
             jira: bundle.jira ?? [],
             asana: bundle.asana ?? [],

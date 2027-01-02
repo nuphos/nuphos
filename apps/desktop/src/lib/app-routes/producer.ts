@@ -159,10 +159,6 @@ export function pageLocationForNavigation(
       return pageLocation(
         `/teams/${pathSegment(scope.teamId)}/infra/tailscale/${pathSegment(scope.clientId)}/${sectionSegment('tailscale', active)}`,
       )
-    case 'zeabur-provider':
-      return pageLocation(
-        `/teams/${pathSegment(scope.teamId)}/infra/zeabur/${pathSegment(scope.zeaburId)}/${sectionSegment('zeabur', active)}`,
-      )
     case 'cloudflare-zone':
       return pageLocation(
         `/teams/${pathSegment(scope.teamId)}/infra/cloudflare/${pathSegment(scope.accountId)}/zones/${pathSegment(scope.zoneId)}/${sectionSegment('cloudflare', active)}`,

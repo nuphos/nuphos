@@ -43,7 +43,6 @@ import type {
   TailscaleOAuthClientBinding,
   UptimeKumaInstanceBinding,
   VantaIntegrationBinding,
-  ZeaburProviderBinding,
 } from '@/models/bindings-integrations'
 import type { MonidIntegrationBinding } from '@/models/monid'
 import type { Collection, ObjectId } from 'mongodb'
@@ -77,7 +76,6 @@ export type TeamByosBindings = {
   betterStackIntegrations: BetterStackIntegrationBinding[]
   uptimeKumaInstances?: UptimeKumaInstanceBinding[]
   tailscaleClients: TailscaleOAuthClientBinding[]
-  zeaburProviders: ZeaburProviderBinding[]
   linearWorkspaces: LinearWorkspaceBinding[]
   jiraSites: JiraSiteBinding[]
   // Optional: existing team docs predate this field, so every reader uses
@@ -147,7 +145,6 @@ export function emptyTeamByosBindings(): Omit<TeamByosBindings, '_id' | 'updated
     betterStackIntegrations: [],
     uptimeKumaInstances: [],
     tailscaleClients: [],
-    zeaburProviders: [],
     linearWorkspaces: [],
     jiraSites: [],
     asanaAccounts: [],

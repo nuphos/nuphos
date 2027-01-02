@@ -24,7 +24,6 @@ export type ConnectorParentKind =
   | 'betterstack-integration'
   | 'uptime-kuma-instance'
   | 'tailscale-client'
-  | 'zeabur-provider'
 
 export type ConnectorParentRef = { kind: ConnectorParentKind; id: string }
 
@@ -44,7 +43,6 @@ export type ConnectorParentLogo =
   | 'betterstack'
   | 'uptime-kuma'
   | 'tailscale'
-  | 'zeabur'
 
 export type ConnectorParentMeta = {
   /** Vendor mark for the crumb and its picker rows. */
@@ -92,7 +90,6 @@ export const CONNECTOR_PARENT_META: Record<ConnectorParentKind, ConnectorParentM
     group: 'Uptime Kuma',
   },
   'tailscale-client': { logo: 'tailscale', fallbackLabel: 'Tailscale', group: 'Tailscale' },
-  'zeabur-provider': { logo: 'zeabur', fallbackLabel: 'Zeabur', group: 'Zeabur' },
   'tencent-account': { logo: 'tencent', fallbackLabel: 'Tencent Cloud', group: 'Tencent Cloud' },
   'aliyun-account': { logo: 'aliyun', fallbackLabel: 'Alibaba Cloud', group: 'Alibaba Cloud' },
   'volcengine-account': { logo: 'volcengine', fallbackLabel: 'Volcengine', group: 'Volcengine' },
@@ -134,8 +131,6 @@ export function connectorParentRef(scope: Scope): ConnectorParentRef | null {
       return { kind: 'uptime-kuma-instance', id: scope.instanceId }
     case 'tailscale-client':
       return { kind: 'tailscale-client', id: scope.clientId }
-    case 'zeabur-provider':
-      return { kind: 'zeabur-provider', id: scope.zeaburId }
     // Resources nested a level deeper still name their connector.
     case 'cluster':
       return scope.parentKind === 'onprem-cluster'
@@ -197,7 +192,6 @@ const PARENT_SCOPES: Record<ConnectorParentKind, (teamId: string, id: string) =>
     instanceId: id,
   }),
   'tailscale-client': (teamId, id) => ({ kind: 'tailscale-client', teamId, clientId: id }),
-  'zeabur-provider': (teamId, id) => ({ kind: 'zeabur-provider', teamId, zeaburId: id }),
 }
 
 /** The scope the crumb's sibling picker jumps to. Inverse of
@@ -241,7 +235,6 @@ export const CONNECTOR_SETTINGS_PAGES: Record<ConnectorParentKind, readonly stri
   'betterstack-integration': [],
   'uptime-kuma-instance': [],
   'tailscale-client': [],
-  'zeabur-provider': [],
 }
 
 export function isSettingsNavigation(scope: Scope, active: string): boolean {

@@ -73,6 +73,7 @@ const dateFields = [
   'disabledAt',
   'lastVerifiedAt',
   'expiresAt',
+  'pinnedAt',
 ] as const
 
 export function remapRecord(
@@ -201,6 +202,17 @@ export function remapRecord(
         createdAt: new Date(String(version.createdAt)),
       }))
       break
+    case 'work/boards.ndjson':
+      row._id = ids.object(part, source._id)
+      row.teamId = teamId
+      row.createdBy = actorId
+      row.visibility = 'team'
+      row.botId =
+        row.botId && ids.ids.has(`${sessions}:${row.botId as string}`)
+          ? ids.ref(sessions, row.botId)
+          : null
+      row.items = []
+      break
     case 'work/diagrams.ndjson':
     case 'work/designs.ndjson':
       row._id = ids.object(part, source._id)
@@ -220,6 +232,7 @@ export function remapRecord(
     case 'knowledge/skills.ndjson':
     case 'knowledge/skill-files.ndjson':
     case 'work/bots.ndjson':
+    case 'work/board-rows.ndjson':
     case 'work/schedules.ndjson':
     case 'not-migrated.json':
       invalidArchive('unsupported destination collection')

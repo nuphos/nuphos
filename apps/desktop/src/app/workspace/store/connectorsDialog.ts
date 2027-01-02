@@ -48,7 +48,6 @@ const PARENT_INFO_PROVIDERS: Partial<Record<ConnectorParentKind, ConnectorInfoPr
   'betterstack-integration': 'betterstack',
   'uptime-kuma-instance': 'uptime-kuma',
   'tailscale-client': 'tailscale',
-  'zeabur-provider': 'zeabur',
 }
 
 /** The Connectors detail for the connector a resource scope hangs off, or

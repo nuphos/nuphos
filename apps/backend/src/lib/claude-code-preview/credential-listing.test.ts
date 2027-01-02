@@ -37,7 +37,6 @@ function emptyOptions(): AgentCredentialOptions {
     asanaAccounts: [],
     sentryAccounts: [],
     tailscaleClients: [],
-    zeaburProviders: [],
     vantaIntegrations: [],
     secureframeIntegrations: [],
     resendIntegrations: [],
@@ -76,7 +75,6 @@ function oneOfEach(): AgentCredentialOptions {
     asanaAccounts: [{ accountId: ID, label, accountEmail: null }],
     sentryAccounts: [{ accountId: ID, label, userEmail: null }],
     tailscaleClients: [{ clientId: ID, label, oauthClientId: 'o' }],
-    zeaburProviders: [{ zeaburId: ID, kind: 'team', name: label }],
     vantaIntegrations: [{ integrationId: ID, label, authType: 'client_credentials' }],
     secureframeIntegrations: [{ integrationId: ID, label, region: 'us' }],
     trelloIntegrations: [{ integrationId: ID, label, username: 'fixture' }],
@@ -338,24 +336,6 @@ describe('flattenSelectedCredentials', () => {
         label: 'Asleep (darwin)',
         usage:
           'Selected, but offline or with local exec turned off; local_exec cannot reach it until Nuphos Desktop is open on it with local exec allowed.',
-      },
-    ])
-  })
-
-  test('surfaces a selected Zeabur provider through its session-scoped vending route', () => {
-    const options = emptyOptions()
-
-    options.zeaburProviders = [
-      { zeaburId: 'provider-1', kind: 'team', name: 'Production' },
-      { zeaburId: 'provider-2', kind: 'user', name: 'Personal' },
-    ]
-
-    expect(flattenSelectedCredentials({ zeaburIds: ['provider-1'] }, options)).toEqual([
-      {
-        provider: 'zeabur',
-        id: 'provider-1',
-        label: 'Production',
-        credentialPath: 'zeabur-providers/provider-1/credentials',
       },
     ])
   })

@@ -142,10 +142,6 @@ const PROVIDER_SECTIONS: Record<string, SectionDef[]> = {
   ],
   'uptime-kuma': [{ active: 'uptime-kuma.monitors', segment: 'monitors' }],
   tailscale: [{ active: 'tailscale.devices', segment: 'devices', aliases: ['tailscale/devices'] }],
-  zeabur: [
-    { active: 'zeabur.projects', segment: 'projects' },
-    { active: 'zeabur.servers', segment: 'servers' },
-  ],
 }
 
 export function sectionSegment(provider: string, active: string): string {

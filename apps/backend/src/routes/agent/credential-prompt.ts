@@ -37,7 +37,6 @@ import {
   appendSentryAccountLines,
   appendTailscaleClientLines,
   appendVantaIntegrationLines,
-  appendZeaburProviderLines,
 } from './credential-prompt-sections-saas'
 import {
   hasCloudCredentials,
@@ -92,7 +91,6 @@ export function renderAgentCredentialPrompt(
   appendAsanaAccountLines(lines, selected.asanaAccounts, teamId)
   appendSentryAccountLines(lines, selected.sentryAccounts, teamId)
   appendTailscaleClientLines(lines, selected.tailscaleClients, teamId)
-  appendZeaburProviderLines(lines, selected.zeaburProviders, teamId)
   appendVantaIntegrationLines(lines, selected.vantaIntegrations)
   appendSecureframeIntegrationLines(lines, selected.secureframeIntegrations)
   appendResendIntegrationLines(lines, selected.resendIntegrations, teamId)
@@ -162,21 +160,13 @@ const KUBERNETES_GUIDANCE = [
   'Kubernetes: `~/.kube/config` starts empty. Before the first kubectl/helm/flux/argocd call, call `get_kubeconfig` (in `nuphos-tools`) and write the returned YAML to `~/.kube/config` with mode 0600. It holds one context per cluster the selected credentials reach — EKS, GKE, on-prem, and the other providers — and no current-context, so pass `--context <name>` (helm: `--kube-context`) on every call. Call it again and rewrite the file when kubectl reports an authentication error, a connection timeout, connection refused or no such host (the cluster’s API endpoint may have moved), or when a cluster the user just connected is missing. Re-fetch once; if the same error persists, report it instead of fetching again. Do not use `gcloud container clusters get-credentials`, other provider kubeconfig commands, or the kubectl skill’s `sync-clusters.sh`. When a cluster credential selected mid-conversation left the kubectl, helm, fluxcd, argocd or k8s-monitoring skill out of your list, read it at `skills/<name>/SKILL.md`.',
 ].join('\n')
 
-const NUPHOS_ZEABUR_GUIDANCE = [
-  '## Nuphos ≠ Zeabur',
-  '',
-  'Nuphos and Zeabur (the PaaS at zeabur.com) are separate product lines. Nuphos operates on the user\'s own cloud accounts via BYOC; Zeabur the PaaS operates on Zeabur-managed infrastructure. Nuphos cloud resources live in the user\'s connected cloud accounts and are reachable via the cloud CLIs (`aws`, `gcloud`, `kubectl`, …). When the user says "staging X", "prod Y", or "the foo project" in a cloud context, default to interpreting these as Kubernetes namespaces or cloud-account resources — not Zeabur PaaS projects.',
-  'The `zeabur` CLI and the Zeabur GraphQL API are for exactly one thing: operating a Zeabur provider that the credentials section lists. When no Zeabur provider is listed, do not use either of them. Never use them to answer questions about Nuphos cloud resources.',
-].join('\n')
-
-/** Cloud, Kubernetes, and Zeabur operational guidance, injected only when relevant credentials are selected. */
+/** Cloud and Kubernetes operational guidance, injected only when relevant credentials are selected. */
 export function renderCloudGuidancePrompt(selected: SelectedAgentCredentials): string {
   const sections: string[] = []
   const hasCloud = hasCloudCredentials(selected)
 
   if (hasCloud) sections.push(CLOUD_BYOC_GUIDANCE)
   if (hasKubernetesCredentials(selected)) sections.push(KUBERNETES_GUIDANCE)
-  if (hasCloud || selected.zeaburProviders.length > 0) sections.push(NUPHOS_ZEABUR_GUIDANCE)
 
   return sections.join('\n\n')
 }

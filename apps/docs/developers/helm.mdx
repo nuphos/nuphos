@@ -146,6 +146,9 @@ kubectl -n nuphos create secret generic nuphos-mongo \
   --from-literal=MONGODB_URI='mongodb+srv://nuphos:<password>@mongo.example.com/nuphos?tls=true'
 ```
 
+Your own MongoDB must be a replica set, because the backend uses transactions. A
+single-member replica set is enough.
+
 When you set `secrets.existingSecret`, the chart creates no Secret of its own
 and reads these keys from yours:
 

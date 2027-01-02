@@ -36,7 +36,6 @@ export const CONNECT_SELECTION_KEY = {
   betterstack: 'betterStackIntegrationIds',
   'uptime-kuma': 'uptimeKumaInstanceIds',
   tailscale: 'tailscaleClientIds',
-  zeabur: 'zeaburIds',
   vanta: 'vantaIntegrationIds',
   secureframe: 'secureframeIntegrationIds',
   aws: 'awsRoleIds',

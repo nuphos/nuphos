@@ -104,7 +104,7 @@ export function registerTeamImportRoutes(routes: Hono<{ Variables: AuthVariables
               'email-domain auto-join',
               'local computer sharing',
               'trigger enablement',
-              'dashboard refresh schedules',
+              'dashboard and Board refresh schedules',
               'runtime sessions and credentials',
             ],
           })

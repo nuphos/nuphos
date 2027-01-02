@@ -45,7 +45,6 @@ export function TeamHomeView({
   betterStackIntegrations,
   uptimeKumaInstances,
   tailscaleClients,
-  zeaburProviders,
   githubInstallations,
   gitlabBindings,
   grafanaInstances,
@@ -104,7 +103,6 @@ export function TeamHomeView({
       betterStackIntegrations,
       uptimeKumaInstances,
       tailscaleClients,
-      zeaburProviders,
       onOpenConnectorInfo,
     }),
     ...buildSaasConnectorRows({

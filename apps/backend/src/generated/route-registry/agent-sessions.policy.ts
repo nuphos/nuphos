@@ -66,7 +66,4 @@ export const agentSessionsPolicies = {
   'agentSessions.teams.uptimeKumaInstances.monitors.any.create': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow' } },
   'agentSessions.teams.vercelIntegrations.execute.create': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow' } },
   'agentSessions.teams.volcengineAccounts.credentials.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow', panel: 'allow' } },
-  'agentSessions.teams.zeaburProviders.credentials.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow', panel: 'allow' } },
-  'agentSessions.teams.zeaburProviders.projects.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow', panel: 'allow' } },
-  'agentSessions.teams.zeaburProviders.servers.list': { access: 'user', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'allow', panel: 'allow' } },
 } as const satisfies PolicyFor<typeof agentSessionsRoutes>

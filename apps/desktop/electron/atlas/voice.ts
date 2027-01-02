@@ -21,6 +21,11 @@ export async function voiceTranscribe(
   )
 }
 
+/** Throws the backend's refusal when the team's recordings would not be transcribed. */
+export async function voiceAccess(teamId: string): Promise<void> {
+  return call('GET', `/teams/${encodeURIComponent(teamId)}/voice-transcriptions/access`)
+}
+
 const voiceCalls = (teamId: string) => `/teams/${encodeURIComponent(teamId)}/voice-calls`
 
 /**

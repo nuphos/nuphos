@@ -400,36 +400,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "zeaburProviders": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "zeaburId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 120
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "user",
-                              "team"
-                            ]
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "zeaburId",
-                          "kind",
-                          "name"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
                     "vantaIntegrations": {
                       "type": "array",
                       "items": {
@@ -812,7 +782,6 @@
                     "betterStackIntegrations",
                     "uptimeKumaInstances",
                     "tailscaleClients",
-                    "zeaburProviders",
                     "vantaIntegrations",
                     "secureframeIntegrations",
                     "resendIntegrations",
@@ -975,15 +944,6 @@
                         "items": {
                           "type": "string",
                           "pattern": "^[a-f0-9]{24}$"
-                        },
-                        "default": []
-                      },
-                      "zeaburIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
                         },
                         "default": []
                       },
@@ -1290,14 +1250,6 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
-                        "zeaburIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 120
-                          }
-                        },
                         "vantaIntegrationIds": {
                           "type": "array",
                           "items": {
@@ -1494,7 +1446,6 @@
                         "betterStackIntegrationIds",
                         "uptimeKumaInstanceIds",
                         "tailscaleClientIds",
-                        "zeaburIds",
                         "vantaIntegrationIds",
                         "secureframeIntegrationIds"
                       ],
@@ -1848,36 +1799,6 @@
                               "clientId",
                               "label",
                               "oauthClientId"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "zeaburProviders": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "zeaburId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 120
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "user",
-                                  "team"
-                                ]
-                              },
-                              "name": {
-                                "type": "string",
-                                "minLength": 1
-                              }
-                            },
-                            "required": [
-                              "zeaburId",
-                              "kind",
-                              "name"
                             ],
                             "additionalProperties": false
                           }
@@ -2264,7 +2185,6 @@
                         "betterStackIntegrations",
                         "uptimeKumaInstances",
                         "tailscaleClients",
-                        "zeaburProviders",
                         "vantaIntegrations",
                         "secureframeIntegrations",
                         "resendIntegrations",
@@ -6211,373 +6131,6 @@
                   },
                   "required": [
                     "changes"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
-    "/teams/{teamId}/zeabur-providers": {
-      "get": {
-        "operationId": "teams.zeaburProviders.list",
-        "tags": [
-          "Zeabur providers"
-        ],
-        "summary": "List bound Zeabur providers",
-        "description": "List Zeabur user and team identities connected to a Nuphos team without returning raw provider credentials.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "teamId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{24}$",
-              "description": "Nuphos team id."
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "providers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "providerId": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          },
-                          "zeaburId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 120
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "user",
-                              "team"
-                            ]
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "providerId",
-                          "zeaburId",
-                          "kind",
-                          "name"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "providers"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
-    "/teams/{teamId}/zeabur-providers/{zeaburId}/projects": {
-      "get": {
-        "operationId": "teams.zeaburProjects.list",
-        "tags": [
-          "Zeabur providers"
-        ],
-        "summary": "List Zeabur projects",
-        "description": "List projects visible through a bound Zeabur provider. This route proxies Zeabur data and does not expose the underlying Zeabur token.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "teamId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{24}$",
-              "description": "Nuphos team id."
-            }
-          },
-          {
-            "name": "zeaburId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120,
-              "description": "Bound Zeabur user or team id."
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "projects": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "status": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "region": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "nullable": true
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "status",
-                          "region",
-                          "createdAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "projects"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
-    "/teams/{teamId}/zeabur-providers/{zeaburId}/servers": {
-      "get": {
-        "operationId": "teams.zeaburServers.list",
-        "tags": [
-          "Zeabur providers"
-        ],
-        "summary": "List Zeabur servers",
-        "description": "List servers visible through a bound Zeabur provider, including safe diagnostics such as IP, VM status, SSH availability, resource usage, and warnings.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "teamId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{24}$",
-              "description": "Nuphos team id."
-            }
-          },
-          {
-            "name": "zeaburId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120,
-              "description": "Bound Zeabur user or team id."
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "servers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "status": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "region": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "ip": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "sshPort": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "sshUsername": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "isOnline": {
-                            "type": "boolean",
-                            "nullable": true
-                          },
-                          "vmStatus": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "sshAvailable": {
-                            "type": "boolean",
-                            "nullable": true
-                          },
-                          "latency": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "totalCPU": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "usedCPU": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "totalMemory": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "usedMemory": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "totalDisk": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "usedDisk": {
-                            "type": "number",
-                            "nullable": true
-                          },
-                          "warnings": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "status",
-                          "region",
-                          "createdAt",
-                          "ip",
-                          "sshPort",
-                          "sshUsername",
-                          "isOnline",
-                          "vmStatus",
-                          "sshAvailable",
-                          "latency",
-                          "totalCPU",
-                          "usedCPU",
-                          "totalMemory",
-                          "usedMemory",
-                          "totalDisk",
-                          "usedDisk",
-                          "warnings"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "servers"
                   ],
                   "additionalProperties": false
                 }

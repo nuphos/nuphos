@@ -183,7 +183,6 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
     asanaAccountIds: normalizeObjectIdList(raw.asanaAccountIds, 'asanaAccountIds'),
     sentryAccountIds: normalizeObjectIdList(raw.sentryAccountIds, 'sentryAccountIds'),
     tailscaleClientIds: normalizeObjectIdList(raw.tailscaleClientIds, 'tailscaleClientIds'),
-    zeaburIds: normalizeStringList(raw.zeaburIds, 'zeaburIds'),
     vantaIntegrationIds: normalizeObjectIdList(raw.vantaIntegrationIds, 'vantaIntegrationIds'),
     secureframeIntegrationIds: normalizeObjectIdList(
       raw.secureframeIntegrationIds,

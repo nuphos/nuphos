@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
 import { config } from '@/config'
-import { teamVcpuLimit } from '@/lib/agent/devices/box-instabox-limit'
+import { assertEntitled } from '@/lib/entitlements'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { createRouter } from '@/routes/registry/router'
@@ -13,10 +13,8 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024
 
 /**
- * Voice input from the mobile apps: the recording is transcribed by OpenAI
- * with the deployment's key. It is part of a subscription, so a team
- * without one is refused; a deployment with no billing service has no plans
- * and lets every team use it.
+ * Voice input from the apps: the recording is transcribed by OpenAI with the
+ * deployment's key, for any team its entitlements service does not refuse.
  */
 const router = createRouter(
   '/teams/:teamId/voice-transcriptions',
@@ -28,13 +26,7 @@ async function assertVoiceAccess(teamId: string) {
   if (!config.voice.openaiApiKey) {
     throw new AppError(503, 'voice_unavailable', 'Voice input is not available on this server.')
   }
-  if (config.box.billingUrl && !(await teamVcpuLimit(teamId)).own) {
-    throw new AppError(
-      402,
-      'subscription_required',
-      'Voice input is included with a Nuphos subscription.',
-    )
-  }
+  await assertEntitled(teamId, 'voice-input')
 }
 
 /** Never the error message: OpenAI can quote part of the key in it. */

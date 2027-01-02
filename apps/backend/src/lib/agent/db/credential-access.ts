@@ -23,7 +23,6 @@ export type AgentCredentialAccess = {
   // Optional for docs written before Sentry joined the session-isolation tier.
   sentryAccountIds?: string[]
   tailscaleClientIds: string[]
-  zeaburIds: string[]
   vantaIntegrationIds: string[]
   secureframeIntegrationIds: string[]
   // Optional for docs written before Resend joined the session-isolation tier.

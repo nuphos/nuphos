@@ -25,7 +25,6 @@ const providers = [
   'tailscale',
   'tencent',
   'volcengine',
-  'zeabur',
 ]
 
 describe('provider semantic scripts', () => {

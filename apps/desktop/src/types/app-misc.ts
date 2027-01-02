@@ -2,7 +2,6 @@ import type {
   BetterStackIntegration,
   TailscaleOAuthClient,
   UptimeKumaInstance,
-  ZeaburProvider,
 } from './infra-integrations.ts'
 import type { DiscordConnection, LarkInstallation, SlackInstallation } from './messaging'
 import type {
@@ -191,7 +190,6 @@ export type TeamConnectorsBundle = {
   betterstack: BetterStackIntegration[]
   uptimeKuma: UptimeKumaInstance[]
   tailscale: TailscaleOAuthClient[]
-  zeabur: ZeaburProvider[]
   github: GithubInstallation[]
   gitlab: GitlabBinding[]
   grafana: GrafanaInstance[]
@@ -256,7 +254,6 @@ export type CredentialSectionProvider =
   | 'plaud'
   | 'instabox'
   | 'tailscale'
-  | 'zeabur'
   | 'vanta'
   | 'secureframe'
   | 'resend'

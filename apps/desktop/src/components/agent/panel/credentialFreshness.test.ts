@@ -24,7 +24,6 @@ function selection(partial: Partial<AgentCredentialSelection>): AgentCredentialS
     asanaAccountIds: [],
     sentryAccountIds: [],
     tailscaleClientIds: [],
-    zeaburIds: [],
     vantaIntegrationIds: [],
     secureframeIntegrationIds: [],
     resendIntegrationIds: [],
