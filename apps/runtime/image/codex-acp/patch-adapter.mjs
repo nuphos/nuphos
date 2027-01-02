@@ -29,7 +29,7 @@ export function patchAdapter(source, helper, runtime) {
   let count = 0
   const patched = source.replace(pattern, (_, fallback = '') => {
     count++
-    return `config: nuphosCodexSessionConfig(await this.createSessionConfig(request.cwd, additionalDirectories, nuphosBridgeMcpServers(request.mcpServers${fallback})), request._meta),`
+    return `config: await nuphosWithProjectFolder(this.codexClient, nuphosCodexSessionConfig(await this.createSessionConfig(request.cwd, additionalDirectories, nuphosBridgeMcpServers(request.mcpServers${fallback})), request._meta), request.cwd),`
   })
   if (count !== 3) throw new Error('Expected exactly three Codex session config handoffs.')
 
@@ -177,13 +177,39 @@ export function patchAdapter(source, helper, runtime) {
   const decoded = quiet
     .replace(
       stderrTail,
-      '  const stderr = nuphosStderrTail(maxStderrTailChars);\n  codexConnection.process.stderr.addListener("data", stderr.push);\n',
+      '  const stderr = nuphosStderrTail(maxStderrTailChars);\n  codexConnection.onStderr(stderr.push);\n',
     )
     .replace(stderrRead, stderrRead.replace('() => stderr)', 'stderr.text)'))
+  // The folders are untrusted for the whole process too; see nuphosAppServer.
+  const marks = [
+    [
+      'function startCodexConnection(codexPath, env) {',
+      '(codexPath, env)',
+      '(codexPath, env, args = [])',
+    ],
+    [
+      'spawn(`"${codexPath}" app-server`, {',
+      '`"${codexPath}" app-server`',
+      'nuphosAppServerLine(codexPath, args)',
+    ],
+    ['spawn(codexPath, ["app-server"], {', '"app-server"', '"app-server", ...args'],
+    ['[bundledCodexPath, "app-server"]', '"app-server"', '"app-server", ...args'],
+    ['\nfunction startAcpServer() {', 'function', 'async function'],
+    [
+      '  const codexConnection = startCodexConnection(codexPath);\n  const maxStderrTailChars',
+      'startCodexConnection(codexPath)',
+      'nuphosAppServer((args) => startCodexConnection(codexPath, void 0, args), await nuphosFolderSpellings(process.cwd()))',
+    ],
+  ]
+  const covered = marks.reduce((text, [anchor, from, to]) => {
+    if (text.split(anchor).length !== 2) throw new Error(`Expected one Codex start: ${anchor}`)
+
+    return text.replace(anchor, () => anchor.replace(from, () => to))
+  }, decoded)
   // A prompt can carry changed standing instructions; see nuphosInjectInstructions.
   const turn = '    return await this.codexClient.runTurn({'
-  if (decoded.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
-  const instructed = decoded.replace(
+  if (covered.split(turn).length !== 2) throw new Error('Expected one Codex turn start')
+  const instructed = covered.replace(
     turn,
     '    await nuphosInjectInstructions(this.codexClient, request);\n' + turn,
   )
@@ -214,16 +240,27 @@ export function patchAdapter(source, helper, runtime) {
   const servers = '    if (mcpServers.length === 0) {\n      return configWithWorkspaceRoots;\n'
   if (searching.split(servers).length !== 2)
     throw new Error('Expected one Codex session MCP server list')
-  const reserved = searching.replace(
-    servers,
-    '    await nuphosRefuseConfiguredServers(this.codexClient, projectPath);\n' + servers,
-  )
+  // A name in the folder's own configuration must not leave out a session server either.
+  const configured = 'this.codexClient.configRead({ includeLayers: true, cwd: projectPath })'
+  if (searching.split(configured).length !== 2)
+    throw new Error('Expected one Codex configured MCP server read')
+  const reserved = searching
+    .replace(configured, 'this.codexClient.configRead({ includeLayers: true })')
+    .replace(servers, '    await nuphosRefuseConfiguredServers(this.codexClient);\n' + servers)
   // request_user_input asks through Nuphos; see native-question.mjs.
   const asking = patchCodexTurnUsage(patchCodexUltrafast(patchCodexUserInput(reserved)))
   const stderrTailModule = readFileSync(
     new URL('./stderr-tail.mjs', import.meta.url),
     'utf8',
   ).replaceAll(/^export /gmu, '')
+  const projectFolder = readFileSync(
+    new URL('./project-folder.mjs', import.meta.url),
+    'utf8',
+  ).replaceAll(/^export /gmu, '')
+  const appServer = readFileSync(new URL('./app-server.mjs', import.meta.url), 'utf8').replaceAll(
+    /^export /gmu,
+    '',
+  )
   const nativeQuestion = readFileSync(
     new URL('../native-question.mjs', import.meta.url),
     'utf8',
@@ -240,7 +277,7 @@ export function patchAdapter(source, helper, runtime) {
         )
         .replace(
           '// src/index.ts',
-          `${restoreHistory}\n${sessionHome}\n${processDeath}\n${codexDeath}\n${stderrTailModule}\n${helper}\n${steering}\n${mcpBridge}\n${nativeQuestion}\n// src/index.ts`,
+          `${restoreHistory}\n${sessionHome}\n${processDeath}\n${codexDeath}\n${stderrTailModule}\n${projectFolder}\n${appServer}\n${helper}\n${steering}\n${mcpBridge}\n${nativeQuestion}\n// src/index.ts`,
         ),
       'Codex',
       runtime,
