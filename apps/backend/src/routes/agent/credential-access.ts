@@ -32,7 +32,6 @@ export function allCredentialAccessFromOptions(
     posthogIntegrationIds: options.posthogIntegrations.map((entry) => entry.integrationId),
     plaudAccountIds: options.plaudAccounts.map((account) => account.bindingId),
     tailscaleClientIds: options.tailscaleClients.map((client) => client.clientId),
-    zeaburIds: options.zeaburProviders.map((provider) => provider.zeaburId),
     vantaIntegrationIds: options.vantaIntegrations.map((integration) => integration.integrationId),
     secureframeIntegrationIds: options.secureframeIntegrations.map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map((entry) => entry.integrationId),
@@ -205,7 +204,6 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.posthogIntegrations.length +
       options.plaudAccounts.length +
       options.tailscaleClients.length +
-      options.zeaburProviders.length +
       options.vantaIntegrations.length +
       options.secureframeIntegrations.length +
       options.resendIntegrations.length +

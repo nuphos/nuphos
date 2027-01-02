@@ -109,7 +109,6 @@ describe('vendored prompt files', () => {
     const { prompt } = await getSystemPrompt('en')
 
     expect(prompt).toContain('# Never self-limit')
-    expect(prompt).not.toContain('# Nuphos ≠ Zeabur')
     expect(prompt).not.toContain('Kubernetes access has its own setup')
     expect(prompt).not.toContain('git, gh, aws, gcloud, kubectl, helm')
     expect(prompt).not.toContain("team's workspace")

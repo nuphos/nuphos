@@ -93,11 +93,6 @@ export function scopeChip(
         accounts?.tailscale.find((c) => c.id === scope.clientId)?.label,
         <CloudLogo provider="tailscale" size={14} />,
       )
-    case 'zeabur-provider':
-      return chip(
-        accounts?.zeabur.find((p) => p.zeaburId === scope.zeaburId)?.name,
-        <CloudLogo provider="zeabur" size={14} />,
-      )
     case 'cluster':
       return chip(
         clusterLabel || scope.clusterName,

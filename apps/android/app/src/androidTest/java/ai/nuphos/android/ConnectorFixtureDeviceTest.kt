@@ -170,23 +170,17 @@ class ConnectorFixtureDeviceTest {
         compose.onNodeWithTag("team-aws-status", useUnmergedTree = true).assertTextEquals("Connected")
         compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
     }
-    @Test fun allInventoryObjectSlotsAndDistinctZeaburIdentitiesRender() {
-        response = """{"zeabur":[{"providerId":"p","zeaburId":"a","kind":"user","name":"Fixture user"},{"providerId":"p","zeaburId":"b","kind":"team","name":"Fixture team"}],"slack":{"installation":null,"linkedChannels":{"count":2}},"lark":{"installation":{"id":"l","tenantName":"Fixture Lark"}},"discord":{"configured":true,"installation":{"guildId":"g","guildName":"Fixture Discord"},"channels":[{"channelId":"c"}]}}"""
+    @Test fun allInventoryObjectSlotsRender() {
+        response = """{"slack":{"installation":null,"linkedChannels":{"count":2}},"lark":{"installation":{"id":"l","tenantName":"Fixture Lark"}},"discord":{"configured":true,"installation":{"guildId":"g","guildName":"Fixture Discord"},"channels":[{"channelId":"c"}]}}"""
         render()
         compose.waitUntil(5000) { store.phase == ConnectorsStore.Phase.Loaded }
-        // Two Zeabur identities make one catalog row that counts them.
-        mainList().performScrollToNode(hasTestTag("team-zeabur"))
-        // A clickable row merges its text, so the row node itself carries it.
-        compose.onNode(hasTestTag("team-zeabur") and hasText("2 accounts")).assertIsDisplayed()
-        compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("5 connected").performClick()
-        compose.onNode(hasText("Fixture user") and connectedPage()).assertIsDisplayed()
-        compose.onNode(hasText("Fixture team") and connectedPage()).assertIsDisplayed()
+        compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("3 connected").performClick()
         compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Linked Slack channels"))
         compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Fixture Lark"))
         compose.onNodeWithTag("connector-connected-list").performScrollToNode(hasText("Fixture Discord"))
         compose.onNode(hasText("Fixture Discord") and connectedPage()).assertIsDisplayed()
         capture("14-connector-inventory-fixture")
-        assertEquals(5, store.inventory.rows.size)
+        assertEquals(3, store.inventory.rows.size)
         assertTrue(requests.all { it == "GET:connectors" })
     }
     /** #6415: a member's unconnected team rows carry no pill and say an administrator connects them. */

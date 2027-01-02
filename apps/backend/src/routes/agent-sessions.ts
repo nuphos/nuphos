@@ -37,7 +37,6 @@ import { requireCloudCredentialRole } from '@/routes/agent-sessions/shared'
 import { tailscaleScoped } from '@/routes/agent-sessions/tailscale'
 import { sessionScopedConnectors } from '@/routes/agent-sessions/token-connectors'
 import { uptimeKumaScoped } from '@/routes/agent-sessions/uptime-kuma'
-import { zeaburScoped } from '@/routes/agent-sessions/zeabur'
 import { readerDownloads, sessionFileTransfersRouter } from '@/routes/file-transfers'
 import { createRouter } from '@/routes/registry/router'
 import { conversationTeamApiPathAllowed } from '@/routes/teams/conversation-api-routes'
@@ -230,7 +229,6 @@ teamScoped.include(jiraScoped)
 teamScoped.include(asanaScoped)
 teamScoped.include(sessionScopedConnectors)
 teamScoped.include(tailscaleScoped)
-teamScoped.include(zeaburScoped)
 
 // Vanta and Secureframe are read-only compliance providers: the agent reads
 // failing tests through the team-scoped, member-gated `/tests` proxy

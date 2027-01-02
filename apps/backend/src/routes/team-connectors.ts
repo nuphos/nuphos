@@ -1,8 +1,6 @@
 import { Hono } from 'hono'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { syncZeaburProviderBindings } from '@/lib/byos/account'
-import { zeaburProvidersFor } from '@/lib/byos/zeabur-provider-view'
 import { connectorSharing } from '@/lib/byos/connector-sharing'
 import { getDiscordConnection } from '@/lib/discord/connection'
 import { getLarkBindingForTeam, publicLarkInstallationView } from '@/lib/lark/installations'
@@ -77,10 +75,6 @@ export function connectorViews<T, V>(
   })
 }
 
-// Zeabur identities are refreshed opportunistically on list; keep the same
-// throttle as the dedicated /zeabur-providers route.
-const ZEABUR_IDENTITY_SYNC_INTERVAL_MS = 5 * 60 * 1000
-
 // Aggregated connector inventory: everything the Connectors page shows, in one
 // round trip. Each field carries exactly the same shape (and member-visibility
 // rules) as the corresponding per-provider list endpoint — the mapping is the
@@ -91,28 +85,16 @@ router.handle('teams.connectors.list', async (c) => {
   const teamRole = c.get('teamRole')
 
   const doc = await teamByosBindings().findOne({ _id: teamId })
-  const [
-    aws,
-    gcp,
-    zeaburBindings,
-    slackBinding,
-    slackMappings,
-    larkBinding,
-    discord,
-    managedConnectors,
-  ] = await Promise.all([
-    awsAccountsView(doc?.awsRoles, userId, teamRole),
-    gcpProjectsView(doc?.gcpServiceAccounts, userId, teamRole, teamId.toHexString()),
-    syncZeaburProviderBindings(teamId, {
-      minIntervalMs: ZEABUR_IDENTITY_SYNC_INTERVAL_MS,
-      fallbackOnError: true,
-    }),
-    getSlackBindingForTeam(teamId),
-    listSlackChannelMappings(teamId.toHexString()),
-    getLarkBindingForTeam(teamId),
-    getDiscordConnection(teamId.toHexString(), userId),
-    teamManagedConnectors(teamId.toHexString()),
-  ])
+  const [aws, gcp, slackBinding, slackMappings, larkBinding, discord, managedConnectors] =
+    await Promise.all([
+      awsAccountsView(doc?.awsRoles, userId, teamRole),
+      gcpProjectsView(doc?.gcpServiceAccounts, userId, teamRole, teamId.toHexString()),
+      getSlackBindingForTeam(teamId),
+      listSlackChannelMappings(teamId.toHexString()),
+      getLarkBindingForTeam(teamId),
+      getDiscordConnection(teamId.toHexString(), userId),
+      teamManagedConnectors(teamId.toHexString()),
+    ])
 
   // A team without its own installation can still have Slack through channel
   // mappings served by other workspaces' installations — surface that so the
@@ -226,7 +208,6 @@ router.handle('teams.connectors.list', async (c) => {
       visibleBindings(doc?.tailscaleClients, userId),
       tailscaleClientView,
     ),
-    zeabur: zeaburProvidersFor(zeaburBindings, userId),
     github: connectorViews(
       'github',
       visibleBindings(doc?.githubInstallations, userId),

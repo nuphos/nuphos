@@ -108,7 +108,6 @@ export type ScopeContentProps = {
   onOpenBetterStackIntegration: (integrationId: string) => void
   onOpenUptimeKumaInstance: (instanceId: string) => void
   onOpenTailscaleClient: (clientId: string) => void
-  onOpenZeaburProvider: (zeaburId: string) => void
   onPickCloudflareZone: (z: CloudflareZone) => void
   onPickCluster: (c: AtlasCluster) => void
   onPickEcsCluster: (c: AwsEcsCluster) => void

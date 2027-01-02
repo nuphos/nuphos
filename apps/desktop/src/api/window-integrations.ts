@@ -10,9 +10,6 @@ import type {
   LkeCluster,
   TailscaleDevice,
   TailscaleOAuthClient,
-  ZeaburProject,
-  ZeaburProvider,
-  ZeaburServer,
 } from '../types/infra-integrations.ts'
 import type { BindingAccess } from '../types/k8s-core.ts'
 import type {
@@ -253,11 +250,6 @@ export type WindowIntegrationsApi = {
     sshUsers: string[],
     recorderTag?: string,
   ): Promise<string>
-  atlasListZeaburProviders(teamId: string): Promise<ZeaburProvider[]>
-  atlasBindZeaburProvider(teamId: string, token: string): Promise<ZeaburProvider[]>
-  atlasUnbindZeaburProvider(teamId: string, zeaburId: string): Promise<void>
-  atlasListZeaburProjects(teamId: string, zeaburId: string): Promise<ZeaburProject[]>
-  atlasListZeaburServers(teamId: string, zeaburId: string): Promise<ZeaburServer[]>
   atlasListLinodeInstances(teamId: string, accountId: string): Promise<LinodeInstance[]>
   atlasListLkeClusters(teamId: string, accountId: string): Promise<LkeCluster[]>
   atlasUseLinodeCluster(

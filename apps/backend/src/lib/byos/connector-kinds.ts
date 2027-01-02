@@ -29,7 +29,6 @@ export const CONNECTOR_KIND_COLLECTIONS = {
   sonarqube: 'sonarqube-integrations',
   notion: 'notion-integrations',
   upstash: 'upstash-accounts',
-  zeabur: 'zeabur-providers',
   onprem: 'onprem-clusters',
   github: 'github-installations',
   gitlab: 'gitlab-bindings',

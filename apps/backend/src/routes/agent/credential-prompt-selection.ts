@@ -21,7 +21,6 @@ export type AgentCredentialAccessSelection = Pick<
   | 'asanaAccountIds'
   | 'sentryAccountIds'
   | 'tailscaleClientIds'
-  | 'zeaburIds'
   | 'vantaIntegrationIds'
   | 'secureframeIntegrationIds'
   | 'resendIntegrationIds'
@@ -143,11 +142,6 @@ export function selectAgentCredentials(
       options.tailscaleClients,
       access.tailscaleClientIds,
       (client) => client.clientId,
-    ),
-    zeaburProviders: pick(
-      options.zeaburProviders,
-      access.zeaburIds,
-      (provider) => provider.zeaburId,
     ),
     vantaIntegrations: pick(
       options.vantaIntegrations,

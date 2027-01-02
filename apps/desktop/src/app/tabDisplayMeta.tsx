@@ -23,7 +23,7 @@ export function workspaceTabDisplayMeta(
   const base = workspaceTabDisplayMetaBase(tab, accounts)
 
   // A tab opened from a Favorites row wears that row's name for as long as it
-  // stays on the page it opened to — clicking "Zeabur · Monitors" must not
+  // stays on the page it opened to — clicking "Sentry · Issues" must not
   // produce a tab called "Monitors". Navigating away stops the href matching,
   // and the tab goes back to naming itself.
   if (tab.favoriteTitle?.href === base.location.href) {
@@ -207,15 +207,6 @@ function workspaceTabDisplayMetaBase(
       return {
         title: client?.label || titleFromLocation(location),
         icon: <CloudLogo provider="tailscale" size={14} />,
-        location,
-      }
-    }
-    case 'zeabur-provider': {
-      const provider = accounts?.zeabur.find((item) => item.zeaburId === scope.zeaburId)
-
-      return {
-        title: provider?.name || titleFromLocation(location),
-        icon: <CloudLogo provider="zeabur" size={14} />,
         location,
       }
     }

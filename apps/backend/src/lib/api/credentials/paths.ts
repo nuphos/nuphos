@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export const objectIdStringSchema = z.string().regex(/^[a-f0-9]{24}$/i)
-export const zeaburIdStringSchema = z.string().trim().min(1).max(120)
 
 export const teamPathSchema = z.object({
   teamId: objectIdStringSchema.describe('Nuphos team id.'),

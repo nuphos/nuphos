@@ -125,7 +125,6 @@ export const agentApi = {
       hetznerAccountIds: string[]
       betterStackIntegrationIds: string[]
       tailscaleClientIds: string[]
-      zeaburIds: string[]
     }
   }) => ipcRenderer.invoke('agent:updateConversationCredentials', args),
   agentSyncConversationTranscript: (args: {

@@ -16,7 +16,6 @@ import type { ConnectorSelection, ScopedConnectorBinding } from './conversation-
 
 describe('conversation team API capabilities', () => {
   test('accepts the ordinary provider paths backed by selected-credential handlers', () => {
-    expect(conversationTeamApiPathAllowed('GET', '/zeabur-providers/user-1/projects')).toBe(true)
     expect(
       conversationTeamApiPathAllowed(
         'GET',
@@ -30,7 +29,6 @@ describe('conversation team API capabilities', () => {
 
   test('denies unrelated team APIs and unsupported methods by default', () => {
     expect(conversationTeamApiPathAllowed('GET', '/billing')).toBe(false)
-    expect(conversationTeamApiPathAllowed('DELETE', '/zeabur-providers/user-1')).toBe(false)
     expect(conversationTeamApiPathAllowed('POST', '/aws-accounts/123456789012/credentials')).toBe(
       false,
     )
@@ -75,7 +73,6 @@ describe('conversation team API capabilities', () => {
       'asana-accounts',
       'sentry-accounts',
       'tailscale-clients',
-      'zeabur-providers',
       'vanta-integrations',
       'secureframe-integrations',
       'resend-integrations',
@@ -200,7 +197,6 @@ describe('conversation team API capabilities', () => {
       '/resend-integrations/resend-1/credentials',
       '/sentry-accounts/sentry-1/credentials',
       '/tailscale-clients/tailscale-1/credentials',
-      '/zeabur-providers/zeabur-1/credentials',
     ]
 
     for (const path of selectedCredentialPaths) {

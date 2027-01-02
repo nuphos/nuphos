@@ -225,7 +225,6 @@ export const cloudOpsApi = {
       hetznerAccountIds: string[]
       betterStackIntegrationIds: string[]
       tailscaleClientIds: string[]
-      zeaburIds: string[]
     }
   }) => ipcRenderer.invoke('agent:start', withTranscriptTail(args)),
   agentSetVisibleSessions: (sessionIds: string[]) =>

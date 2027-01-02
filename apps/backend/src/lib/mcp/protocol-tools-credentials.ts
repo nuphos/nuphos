@@ -3,7 +3,7 @@ export const CREDENTIAL_TOOLS = [
     name: 'nuphos_list_credentials',
     description:
       'List the credentials (GitHub installations, personal credentials, AWS roles, GCP service accounts, Linode/Hetzner ' +
-      'accounts, Better Stack/Uptime Kuma/Jira/Asana/Sentry/Tailscale/Zeabur/Vanta/Secureframe/Resend integrations) ' +
+      'accounts, Better Stack/Uptime Kuma/Jira/Asana/Sentry/Tailscale/Vanta/Secureframe/Resend integrations) ' +
       'you can use in a team. Pass session_id to also see which of them are ' +
       'currently enabled for that conversation. New conversations start with ALL ' +
       'listed credentials enabled EXCEPT Resend, which sends mail and must be ' +
@@ -68,7 +68,6 @@ export const CREDENTIAL_TOOLS = [
         asana_account_ids: { type: 'array', items: { type: 'string' } },
         sentry_account_ids: { type: 'array', items: { type: 'string' } },
         tailscale_client_ids: { type: 'array', items: { type: 'string' } },
-        zeabur_ids: { type: 'array', items: { type: 'string' } },
         vanta_integration_ids: { type: 'array', items: { type: 'string' } },
         secureframe_integration_ids: { type: 'array', items: { type: 'string' } },
         resend_integration_ids: { type: 'array', items: { type: 'string' } },

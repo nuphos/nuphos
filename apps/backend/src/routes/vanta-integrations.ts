@@ -117,7 +117,6 @@ router.handle(
           githubInstallations: [],
           cloudflareAccounts: [],
           tailscaleClients: [],
-          zeaburProviders: [],
         },
       },
       { upsert: true },

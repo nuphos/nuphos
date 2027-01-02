@@ -21,7 +21,6 @@ import {
   submitSecureframe,
   submitUpstash,
   submitVanta,
-  submitZeabur,
 } from './submit-saas'
 
 import type { SubmitEnv } from './submit-env'
@@ -65,9 +64,7 @@ export async function submitBind(st: BindState, env: SubmitEnv) {
     await submitVolcengine(st, env)
   } else if (st.provider === 'huawei') {
     await submitHuawei(st, env)
-  } else if (st.provider === 'azure') {
-    await submitAzure(st, env)
   } else {
-    await submitZeabur(st, env)
+    await submitAzure(st, env)
   }
 }

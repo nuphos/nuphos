@@ -34,10 +34,6 @@ const ROUTES: { method: string; path: RegExp }[] = [
   },
   { method: 'GET', path: /^\/tailscale-clients\/[^/]+\/credentials$/u },
   { method: 'POST', path: /^\/tailscale-clients\/[^/]+\/tailnet-sessions$/u },
-  {
-    method: 'GET',
-    path: /^\/zeabur-providers\/[^/]+\/(?:credentials|projects|servers)$/u,
-  },
 ]
 
 const CONNECTOR_DEEP_READ_COLLECTIONS = new Set([

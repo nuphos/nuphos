@@ -73,7 +73,6 @@ describe('listAccessibleTeamCredentials', () => {
       },
       { provider: 'Google Cloud', entries: ['sa@proj.iam.gserviceaccount.com (proj)'] },
       { provider: 'Cloudflare', entries: ['cf-1'] },
-      { provider: 'Zeabur', entries: ['Acme, Acme Team'] },
     ])
   })
 

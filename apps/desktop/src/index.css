@@ -225,34 +225,25 @@
 
   .cloud-logo-aws,
   .cloud-logo-github,
-  .cloud-logo-tailscale,
-  .cloud-logo-zeabur {
+  .cloud-logo-tailscale {
     display: inline-flex;
-  }
-
-  .cloud-logo-zeabur {
-    box-sizing: border-box;
-    padding: 2px;
   }
 
   .cloud-logo-aws-light,
   .cloud-logo-github-light,
-  .cloud-logo-tailscale-light,
-  .cloud-logo-zeabur-light {
+  .cloud-logo-tailscale-light {
     display: none;
   }
 
   html.light .cloud-logo-aws-dark,
   html.light .cloud-logo-github-dark,
-  html.light .cloud-logo-tailscale-dark,
-  html.light .cloud-logo-zeabur-dark {
+  html.light .cloud-logo-tailscale-dark {
     display: none;
   }
 
   html.light .cloud-logo-aws-light,
   html.light .cloud-logo-github-light,
-  html.light .cloud-logo-tailscale-light,
-  html.light .cloud-logo-zeabur-light {
+  html.light .cloud-logo-tailscale-light {
     display: block;
   }
 

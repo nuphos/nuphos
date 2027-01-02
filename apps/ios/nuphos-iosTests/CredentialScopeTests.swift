@@ -5,6 +5,12 @@ import Testing
 enum CredentialScopeTests {
     @Test static func run() {
         aStoredSelectionSendsOnlyItsKinds()
+        // A removed provider's keys, from an older server or an old selection, decode and round-trip.
+        let old = CredentialCatalog(json: JSONValue.parse(#"{"zeaburProviders":[{"zeaburId":"z","name":"Old","kind":"user"}],"awsRoles":[{"roleId":"aws","accountId":"1"}]}"#)!)
+        #expect(old.allItems.map(\.id) == ["aws"])
+        let removed = CredentialSelection(json: JSONValue.parse(#"{"zeaburIds":["z"]}"#)!)
+        #expect(removed.json["zeaburIds"]?.arrayValue?.compactMap(\.stringValue) == ["z"])
+        #expect(ConnectorInventory(json: JSONValue.parse(#"{"zeabur":[{"providerId":"p","zeaburId":"z"}]}"#)!).isEmpty)
         // The member's own GitHub is a credential like any other, its id the provider the server answers asks by.
         let personal = CredentialCatalog(json: JSONValue.parse(#"{"personalCredentials":[{"provider":"github","login":"octocat"}]}"#)!)
         #expect(personal.allItems.map(\.id) == ["github"])

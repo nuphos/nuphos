@@ -70,7 +70,6 @@ export function ConnectorsList({
       betterStackIntegrations={accounts?.betterstack ?? []}
       uptimeKumaInstances={accounts?.uptimeKuma ?? []}
       tailscaleClients={accounts?.tailscale ?? []}
-      zeaburProviders={accounts?.zeabur ?? []}
       githubInstallations={info.githubInstallations}
       gitlabBindings={info.gitlabBindings}
       grafanaInstances={info.grafanaInstances}

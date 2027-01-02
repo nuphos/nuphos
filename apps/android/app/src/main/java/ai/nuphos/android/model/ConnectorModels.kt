@@ -30,7 +30,7 @@ data class ConnectorProvider(
     @StringRes val note: Int? = null,
 ) {
     val category: String get() = when (key) {
-        "aws", "gcp", "azure", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "huawei", "zeabur", "onprem" -> "Infrastructure"
+        "aws", "gcp", "azure", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "huawei", "onprem" -> "Infrastructure"
         "betterstack", "uptimeKuma", "grafana", "sentry", "posthog" -> "Observability"
         "tailscale" -> "Networking"
         "vanta", "secureframe", "sonarqube" -> "Compliance"
@@ -49,7 +49,6 @@ data class ConnectorProvider(
         "aws" -> listOf("alias", "accountId")
         "gcp" -> listOf("projectId")
         "cloudflare" -> listOf("accountName", "label")
-        "zeabur" -> listOf("name")
         "grafana" -> listOf("name")
         "github" -> listOf("accountLogin")
         "gitlab" -> listOf("username")
@@ -62,7 +61,6 @@ data class ConnectorProvider(
         "azure" -> listOf("subscriptionId")
         "cloudflare" -> listOf("accountId")
         "volcengine" -> listOf("roleTrn")
-        "zeabur" -> listOf("kind")
         "onprem" -> listOf("contextName")
         "uptimeKuma", "sonarqube" -> listOf("baseUrl")
         "grafana" -> listOf("grafanaUrl")
@@ -125,7 +123,7 @@ fun validHttpUrl(value: String): Boolean = runCatching {
 
 object ConnectorCatalog {
     val categoryOrder = listOf("Infrastructure", "Observability", "Databases", "Networking", "Compliance", "Source control", "Project management", "Document", "Design", "Email", "Messaging", "Other")
-    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "zeabur", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel", "canva")
+    val arrayKeys = listOf("aws", "gcp", "cloudflare", "linode", "hetzner", "tencent", "aliyun", "volcengine", "azure", "huawei", "vanta", "secureframe", "sonarqube", "notion", "onprem", "upstash", "resend", "posthog", "betterstack", "uptimeKuma", "tailscale", "github", "gitlab", "grafana", "linear", "jira", "asana", "trello", "sentry", "plaud", "figma", "supabase", "vercel", "canva")
     private fun label() = ConnectorField("label", R.string.connectors_field_label, max = 100)
     private fun secret(key: String, @StringRes title: Int, max: Int = Int.MAX_VALUE, required: Boolean = true, trim: Boolean = true) = ConnectorField(key, title, ConnectorFieldKind.Secret, required, max, trim)
     private fun form(key: String, title: String, path: String, vararg fields: ConnectorField, @StringRes note: Int? = null) = ConnectorProvider(key, title, path, fields.toList(), note = note)
@@ -137,7 +135,6 @@ object ConnectorCatalog {
         form("linode", "Linode", "linode-accounts", label(), secret("token", R.string.connectors_field_api_token)),
         form("hetzner", "Hetzner Cloud", "hetzner-accounts", label(), secret("token", R.string.connectors_field_api_token)),
         ConnectorProvider("tencent", "Tencent Cloud"), ConnectorProvider("aliyun", "Alibaba Cloud"), ConnectorProvider("volcengine", "Volcengine"),
-        form("zeabur", "Zeabur", "zeabur-providers", secret("token", R.string.connectors_field_api_token)),
         ConnectorProvider("onprem", "Clusters"),
         form("betterstack", "Better Stack", "betterstack-integrations", label(), secret("uptimeApiToken", R.string.connectors_field_uptime_api_token, required = false), secret("telemetryApiToken", R.string.connectors_field_telemetry_api_token, required = false)),
         form("uptimeKuma", "Uptime Kuma", "uptime-kuma-instances", label(), ConnectorField("baseUrl", R.string.connectors_field_base_url, ConnectorFieldKind.Url), secret("authToken", R.string.connectors_field_auth_token, required = false), ConnectorField("username", R.string.connectors_field_username, required = false, max = 255), secret("password", R.string.connectors_field_password, required = false, trim = false)),
@@ -167,17 +164,16 @@ data class ConnectorBinding(val provider: String, val bindingId: String, val key
 data class ConnectorInventory(val rows: List<ConnectorBinding> = emptyList()) {
     fun contains(provider: String, bindingId: String) = rows.any { it.provider == provider && it.bindingId == bindingId }
     companion object {
-        private val idKeys = listOf("id", "roleId", "serviceAccountId", "accountId", "providerId", "installationId", "clusterId")
+        private val idKeys = listOf("id", "roleId", "serviceAccountId", "accountId", "installationId", "clusterId")
         fun bindingId(row: JsonValue): String? = idKeys.firstNotNullOfOrNull { row[it]?.stringValue?.takeIf(String::isNotBlank) }
         fun decode(json: JsonValue): ConnectorInventory {
             val rows = mutableListOf<ConnectorBinding>()
             ConnectorCatalog.arrayKeys.forEach { provider ->
                 json[provider]?.arrayValue.orEmpty().forEach rowLoop@{ row ->
                     val id = bindingId(row) ?: return@rowLoop
-                    val identity = if (provider == "zeabur") ":${row["zeaburId"]?.stringValue.orEmpty()}:${row["kind"]?.stringValue.orEmpty()}" else ""
                     val label = (ConnectorCatalog.named(provider)?.labelKeys.orEmpty() + listOf("label", "name", "alias", "accountLogin", "accountName", "projectId", "workspaceName", "username")).distinct().firstNotNullOfOrNull { row[it]?.stringValue?.takeIf(String::isNotBlank) } ?: ConnectorCatalog.named(provider)?.title ?: provider
                     val detail = (ConnectorCatalog.named(provider)?.detailKeys.orEmpty() + listOf("kind", "accountType", "siteUrl", "baseUrl", "grafanaUrl", "email", "accountId")).distinct().firstNotNullOfOrNull { row[it]?.stringValue?.takeIf { value -> value.isNotBlank() && value != label } }
-                    rows.add(ConnectorBinding(provider, id, "$provider:$id$identity", label, detail, row["installationId"]?.numberValue?.toLong()))
+                    rows.add(ConnectorBinding(provider, id, "$provider:$id", label, detail, row["installationId"]?.numberValue?.toLong()))
                 }
             }
             listOf("slack", "lark").forEach { provider ->

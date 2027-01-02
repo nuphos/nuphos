@@ -100,12 +100,6 @@ export function computeRootIntegrations({
       iconNode: <CloudLogo provider="tailscale" size={16} />,
       enabled: true,
     })),
-    ...accounts.zeabur.map((provider) => ({
-      key: `integration:zeabur:${provider.zeaburId}`,
-      label: provider.name,
-      iconNode: <CloudLogo provider="zeabur" size={16} />,
-      enabled: true,
-    })),
     ...accounts.tencent.map((account) => ({
       key: `integration:tencent:${account.id}`,
       label: account.label,

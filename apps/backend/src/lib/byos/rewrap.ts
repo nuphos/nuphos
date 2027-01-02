@@ -38,7 +38,6 @@ export const BINDING_SEALERS: Partial<Record<string, SealerName>> = {
   upstashAccounts: 'upstash',
   uptimeKumaInstances: 'uptimeKuma',
   vantaIntegrations: 'vanta',
-  zeaburProviders: 'zeabur',
 }
 
 const bindingSealer = (field: string) => BINDING_SEALERS[field]
