@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
 import { botPresence, computerWithUsage, isBotRow, pickRuntime } from '../channel-helpers.ts'
-import { joinTeam } from '../dashboard-scenarios.ts'
 import { rest } from '../leave-helpers.ts'
+import { joinTeam } from '../members.ts'
 import { until } from '../processes.ts'
 
 import type { ListedConversation } from '../channel-helpers.ts'

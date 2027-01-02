@@ -22,7 +22,7 @@ class VaultCryptoDeviceTest {
     private val androidWrapped = "ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxSFyQabx7gMxLzRwnawCRvujJ4X/ZWjmqvJUV0xXwHDNFlz94dM8wZlYAX9LQSdq8A="
     private val androidSealed = "RERERERERERERERE9WfVPIdbgu/FyT9F6vHkNfvijZL1NVK5EnMG"
 
-    @Test fun `opens what the CLI wrapped and sealed`() {
+    @Test fun opensWhatTheCLIWrappedAndSealed() {
         val publicKey = VaultCrypto.publicKeyFromPrivate(device)
         assertEquals(cliPublic, VaultCrypto.b64(publicKey))
         assertEquals("D19B-F3F0-8278-2C87-B783", VaultCrypto.fingerprint(publicKey))
@@ -31,7 +31,7 @@ class VaultCryptoDeviceTest {
         assertEquals("ghp_example", String(VaultCrypto.open(key, "github-token", cliSealed)))
     }
 
-    @Test fun `wraps and seals the bytes Desktop opens`() {
+    @Test fun wrapsAndSealsTheBytesDesktopOpens() {
         val ephemeralPrivate = ByteArray(32) { 0x33 }
         val ephemeral = VaultCrypto.DeviceKey(ephemeralPrivate, VaultCrypto.publicKeyFromPrivate(ephemeralPrivate))
         val to = fromB64(cliPublic)
@@ -39,7 +39,7 @@ class VaultCryptoDeviceTest {
         assertEquals(androidSealed, VaultCrypto.seal(itemKey, "github-token", "ghp_example".toByteArray(), ByteArray(12) { 0x44 }))
     }
 
-    @Test fun `an item round trips through a wrapped key`() {
+    @Test fun anItemRoundTripsThroughAWrappedKey() {
         val key = VaultCrypto.generateDeviceKey()
         val (sealed, wrapped) = VaultCrypto.sealFor("a", "v".toByteArray(), mapOf("d" to key.publicKey))
         assertEquals("v", String(VaultCrypto.openWith("a", sealed, wrapped.getValue("d"), key.privateKey)))

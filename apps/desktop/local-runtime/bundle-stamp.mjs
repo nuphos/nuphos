@@ -107,6 +107,8 @@ export const RUNTIME_SOURCES = [
     'ultrafast.mjs',
     'turn-usage.mjs',
     'stderr-tail.mjs',
+    'project-folder.mjs',
+    'app-server.mjs',
   ].map((file) => `codex-acp/${file}`),
 ]
 

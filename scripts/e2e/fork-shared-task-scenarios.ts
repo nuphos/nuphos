@@ -1,7 +1,7 @@
 // Forking a teammate's Task: the fork is yours, so it runs on your agent and not on theirs,
 // in the mode your own new Tasks start in.
-import { joinTeam } from './dashboard-scenarios.ts'
 import { listed, rest, rowOf } from './leave-helpers.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 import {
   inDatabase,

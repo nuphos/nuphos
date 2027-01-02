@@ -16,6 +16,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -62,8 +63,15 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
     private var playbackThread: Thread? = null
     private var focus: AudioFocusRequest? = null
     private val route = LiveVoiceRoute(
-        available = { manager.availableCommunicationDevices.map { LiveVoiceDevice(it.id, it.type) } },
-        select = { id -> manager.availableCommunicationDevices.firstOrNull { it.id == id }?.let(manager::setCommunicationDevice) ?: false },
+        // Before Android 12 there is nothing to choose from; [speakerUnlessWired] routes the call instead.
+        available = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) manager.availableCommunicationDevices.map { LiveVoiceDevice(it.id, it.type) }
+            else emptyList()
+        },
+        select = { id ->
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                manager.availableCommunicationDevices.firstOrNull { it.id == id }?.let(manager::setCommunicationDevice) ?: false
+        },
         later = { retry -> main.postDelayed(retry, LiveVoiceRoute.RETRY_MS) },
         onGiveUp = { Log.w(TAG, "a connected headset did not become usable; the call stays on its device") },
     )
@@ -78,10 +86,12 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
             // A headset's microphone is reported as a device of its own, which a call cannot be moved to.
+            speakerUnlessWired()
             route.afterConnection(added.filter { it.isSink }.mapTo(HashSet()) { LiveVoiceDevice(it.id, it.type) })
         }
 
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            speakerUnlessWired()
             if (!route.afterRemoval(removed.mapTo(HashSet()) { it.id })) interrupted()
         }
     }
@@ -102,6 +112,7 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
             focus = request
             manager.mode = AudioManager.MODE_IN_COMMUNICATION
             route.choose()
+            speakerUnlessWired()
 
             val input = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(LiveVoiceProtocol.INPUT_SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
@@ -194,6 +205,16 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
 
     private fun interrupted() { if (running) onInterrupted() }
 
+    /** Android 10 and 11: the speaker unless a wired headset is plugged in. Bluetooth headsets are not used there. */
+    @Suppress("DEPRECATION")
+    private fun speakerUnlessWired() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        manager.isSpeakerphoneOn = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).none {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+    }
+
     override fun stop() {
         running = false
         queue.clear()
@@ -208,7 +229,12 @@ class LiveVoiceAudioEngine(context: Context) : LiveVoiceAudioController {
         record?.release(); record = null
         track?.release(); track = null
         runCatching { manager.unregisterAudioDeviceCallback(devices) }
-        if (route.release()) runCatching { manager.clearCommunicationDevice() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (route.release()) runCatching { manager.clearCommunicationDevice() }
+        } else if (focus != null) {
+            @Suppress("DEPRECATION")
+            manager.isSpeakerphoneOn = false
+        }
         focus?.let {
             manager.abandonAudioFocusRequest(it)
             // Withdraws this call's mode only, so another app's call keeps its own. `manager.mode` cannot say whether

@@ -20,7 +20,7 @@ const CLIENT_LIMIT = 5
 const GLOBAL_LIMIT = 60
 const WINDOW_SECONDS = 60 * 60
 
-// Same shape as the download-handoff quota: both counters are checked and
+// Same shape as `consumePairQuota`: both counters are checked and
 // consumed atomically, and a rejected request increments neither. The global
 // cap bounds the triage queue even if client addresses are spoofed or collapse
 // onto one proxy address.

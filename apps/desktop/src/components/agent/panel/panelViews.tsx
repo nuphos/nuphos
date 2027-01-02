@@ -154,7 +154,7 @@ export function PanelConversationPage({ c }: { c: PanelViewCtx }) {
 
   return (
     <div className="flex min-h-0 flex-1">
-      {!shown && (
+      {!shown && c.showingConversationPage && (
         <ConversationPlaceholder
           unavailable={c.openingConversation?.unavailable === true}
           onNewChat={c.startNewChat}

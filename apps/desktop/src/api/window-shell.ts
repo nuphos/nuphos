@@ -29,6 +29,7 @@ export type AppShortcutAction =
   | 'toggle-dock'
   | 'toggle-dock-expanded'
   | 'shortcuts-help'
+  | 'show-history'
   | 'reopen-closed-tab'
   | `select-tab-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
   | `select-sidebar-tab-${1 | 2 | 3}`

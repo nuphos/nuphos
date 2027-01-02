@@ -21,7 +21,7 @@ import type { LucideIcon } from 'lucide-react'
 export const GRID_COLUMNS = 12
 
 /** The group a card is filed under in the card gallery. */
-export type HomeCardCategory = 'activity' | 'metrics' | 'github' | 'dashboards'
+export type HomeCardCategory = 'activity' | 'metrics' | 'github' | 'boards'
 
 /** Every kind of home card. */
 export type HomeCardKind = 'team' | 'pulls' | 'ci' | HomeMetricKind | 'panel'
@@ -29,7 +29,7 @@ export type HomeCardKind = 'team' | 'pulls' | 'ci' | HomeMetricKind | 'panel'
 /**
  * How a kind is added: `once` is on or off, `many` adds another card each
  * time, `configure` asks for its settings first and can be added any number
- * of times, and `pick` chooses which dashboard panels to pin.
+ * of times, and `pick` chooses which Board panels to pin.
  */
 export type HomeCardAdd = 'once' | 'many' | 'configure' | 'pick'
 
@@ -52,7 +52,7 @@ export const HOME_CARD_CATEGORIES: { value: HomeCardCategory; label: string }[] 
   { value: 'activity', label: t('Activity') },
   { value: 'metrics', label: t('Metrics') },
   { value: 'github', label: 'GitHub' },
-  { value: 'dashboards', label: t('Dashboards') },
+  { value: 'boards', label: t('Boards') },
 ]
 
 /** A category, or all of them: what the gallery's tabs filter by. */
@@ -168,11 +168,11 @@ export const HOME_CARD_CATALOG: HomeCardEntry[] = [
   ]),
   {
     kind: 'panel',
-    category: 'dashboards',
+    category: 'boards',
     title: t('Pinned panel'),
     icon: LayoutDashboard,
-    description: t('Pin a panel from your boards or dashboards.'),
-    keywords: ['chart', 'graph', 'boards', 'dashboards', 'pin'],
+    description: t('Pin a panel from your boards.'),
+    keywords: ['chart', 'graph', 'boards', 'pin'],
     size: { w: HALF, h: 6 },
     add: 'pick',
   },
@@ -207,7 +207,7 @@ export function catalogEntry(kind: HomeCardKind): HomeCardEntry {
  */
 export function cardKind(key: string, layout?: HomeLayout): HomeCardKind | null {
   if (key === 'team') return 'team'
-  if (key.startsWith('panel:') || key.startsWith('runner:')) return 'panel'
+  if (key.startsWith('runner:')) return 'panel'
   if (key.startsWith('metric:')) {
     const kind = key.split(':')[1] ?? ''
 
@@ -225,7 +225,7 @@ export function cardKind(key: string, layout?: HomeLayout): HomeCardKind | null 
 /** How many cards of `kind` the home page shows. */
 export function cardsOnHome(layout: HomeLayout, kind: HomeCardKind): number {
   if (kind === 'team') return layout.team ? 1 : 0
-  if (kind === 'panel') return layout.panels.length + (layout.runners?.length ?? 0)
+  if (kind === 'panel') return layout.runners?.length ?? 0
   if (kind === 'pulls' || kind === 'ci') return layout.github.filter((c) => c.kind === kind).length
 
   return (layout.metrics ?? []).filter((c) => c.kind === kind).length

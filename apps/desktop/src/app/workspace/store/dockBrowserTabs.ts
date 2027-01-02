@@ -1,5 +1,6 @@
 import { emptyNavigation } from '../../../lib/app-routes/parseShared.ts'
 import { navigationFromAppPath } from '../../../lib/appRoutes.ts'
+import { renamedTeamNavKey } from '../../../lib/teamOverviewNav.ts'
 import {
   dockHistoryKey,
   parseDockHistory,
@@ -118,7 +119,8 @@ function openDockTab(
       ? target.href.startsWith(`/teams/${encodeURIComponent(teamId)}/`)
         ? navigationFromAppPath(target.href)
         : null
-      : emptyNavigation({ kind: 'team', teamId }, target.page)
+      : // An older phone still asks for pages by the name they had.
+        emptyNavigation({ kind: 'team', teamId }, renamedTeamNavKey(target.page))
 
   if (!store || navigation?.scope.teamId !== teamId) return null
   const tab = createWorkspaceTabFromNavigation(navigation)

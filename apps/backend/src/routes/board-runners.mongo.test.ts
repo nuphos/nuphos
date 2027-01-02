@@ -174,6 +174,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect(jobs).toHaveLength(0)
   })
 
+  test('a script that embeds a password is refused', async () => {
+    const board = await createBoard()
+    const refused = await request('POST', `${board}/runners`, {
+      code: "emit('postgres://admin:hunter2secret@db.example.test/app')",
+    })
+
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toContain('panel_code_has_key')
+  })
+
   test('a run writes what the script emits into its item, as the runner author', async () => {
     const board = await createBoard()
     const runner = await createRunner(board)

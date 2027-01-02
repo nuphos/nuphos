@@ -11,19 +11,12 @@ import type {
   HomeGridItem,
   HomeLayout,
   HomeLayouts,
-  HomePanel,
   HomePullStatus,
   HomeRepo,
   HomeRunStatus,
 } from '../../../types/team.ts'
 
-export type {
-  HomeGithubCard,
-  HomeLayout,
-  HomeMetricCard,
-  HomePanel,
-  HomeRepo,
-} from '../../../types/team.ts'
+export type { HomeGithubCard, HomeLayout, HomeMetricCard, HomeRepo } from '../../../types/team.ts'
 
 export { GRID_COLUMNS } from './homeCardCatalog.ts'
 
@@ -32,19 +25,16 @@ export const DEFAULT_HOME_LAYOUT: HomeLayout = { team: true, github: [], panels:
 
 /**
  * The default plus what a team already has to show: pull request and CI cards
- * for `repo` when it has open pull requests or runs, and `panels` from the
- * first dashboard.
+ * for `repo` when it has open pull requests or runs.
  */
 export function starterLayout({
   repo,
   hasPulls,
   hasRuns,
-  panels,
 }: {
   repo: HomeRepo | null
   hasPulls: boolean
   hasRuns: boolean
-  panels: HomePanel[]
 }): HomeLayout {
   const github: HomeLayout['github'] = []
 
@@ -55,11 +45,10 @@ export function starterLayout({
     github.push({ id: 'starter-ci', kind: 'ci', repos: [repo], statuses: ['latest'] })
   }
 
-  return { ...DEFAULT_HOME_LAYOUT, github, panels }
+  return { ...DEFAULT_HOME_LAYOUT, github }
 }
 
 export const repoKey = (repo: HomeRepo) => repo.fullName
-export const panelKey = (panel: HomePanel) => `${panel.dashboardId}/${panel.panelId}`
 /** A metric card's grid key; the kind is in it so its size and name are known before it loads. */
 export const metricKey = (card: HomeMetricCard) => `metric:${card.kind}:${card.id}`
 const metricKind = (key: string) => key.split(':')[1] as HomeMetricKind

@@ -52,6 +52,16 @@ export function orderedPanels(dashboard: NuphosDashboard, panels: DashboardPanel
   return [...panels].sort((a, b) => at(a) - at(b))
 }
 
+/** Which runner of its converted Board each panel became. */
+export function runnersByPanel(dashboard: NuphosDashboard, panels: DashboardPanel[], board: Board) {
+  return new Map(
+    orderedPanels(dashboard, panels).map((panel, index) => [
+      panel._id.toHexString(),
+      board.runners![index]!.id,
+    ]),
+  )
+}
+
 // The most runner cards a home layout can hold.
 const MAX_RUNNER_PINS = 50
 

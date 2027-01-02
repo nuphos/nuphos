@@ -4,11 +4,10 @@ import { api } from '../../../api'
 import { isNotFound } from '../../../api/errors'
 import { t } from '../../../i18n'
 
-import { DashboardPanelCard, PinCard } from './homePanelCard'
+import { PinCard } from './homePanelCard'
 import { runnerCardBody, runnerOutput } from './homeRunnerState'
 
 import type { HomeRunner } from '../../../types/team.ts'
-import type { HomePin } from './homePins'
 import type { RunnerRead } from './homeRunnerState'
 
 const REFRESH_MS = 60_000
@@ -92,23 +91,5 @@ export function RunnerPinCard({
       onUnpin={onUnpin}
       onGone={onGone}
     />
-  )
-}
-
-/** The card for one pin, from a Board or a dashboard. */
-export function PinnedCard({
-  pin,
-  ...card
-}: {
-  teamId: string
-  pin: HomePin
-  onOpenNuphosLink?: (href: string) => boolean
-  onUnpin: () => void
-  onGone: () => void
-}) {
-  return 'boardId' in pin ? (
-    <RunnerPinCard pin={pin} {...card} />
-  ) : (
-    <DashboardPanelCard pin={pin} {...card} />
   )
 }

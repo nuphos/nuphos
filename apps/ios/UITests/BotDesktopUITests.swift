@@ -19,9 +19,13 @@ final class BotDesktopUITests: XCTestCase {
 
         app.staticTexts["Release notes"].firstMatch.tap()
         XCTAssertTrue(transcript.waitForExistence(timeout: 10), "The Bot's chat did not load")
-        // This Bot has neither a Task nor a desktop, so its header has nothing to put in More.
-        XCTAssertFalse(more.exists, "A Bot without a desktop or Task shows More")
+        // This Bot has neither a Task nor a desktop, so its More has only Search.
+        more.tap()
+        let search = app.buttons["Search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "The Bot's chat has no Search")
         XCTAssertFalse(button.exists, "A Bot without a desktop shows the desktop button")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 10), "More did not close")
 
         app.navigationBars.buttons["BackButton"].tap()
         app.staticTexts["Sign-in helper"].firstMatch.tap()

@@ -121,13 +121,13 @@ const STAR_LOOK = {
 } as const
 
 /**
- * The agent's mark as a glossy holographic star: a glassy core over a slowly
- * shifting violet–cyan–rose sheen, two soft highlights and a violet glow.
- * The sheen holds still when the system asks for reduced motion.
+ * The agent's mark as a glossy holographic star: a glassy core over a
+ * violet–cyan–rose sheen, two soft highlights and a violet glow. It holds
+ * still: the home stays mounted behind a conversation, and an endless
+ * animation here redraws the window on every display refresh, seen or not.
  */
 export function SparkleIcon({ className = 'size-4' }: { className?: string }) {
   const id = useId().replace(/:/g, '')
-  const still = useReducedMotion()
   const palette = STAR_LOOK
 
   return (
@@ -146,15 +146,6 @@ export function SparkleIcon({ className = 'size-4' }: { className?: string }) {
           {palette.sheen.map((color, index) => (
             <stop key={color} offset={`${String(index * 25)}%`} stopColor={color} />
           ))}
-          {!still && (
-            <animateTransform
-              attributeName="gradientTransform"
-              type="rotate"
-              values="0 0.5 0.5;360 0.5 0.5"
-              dur="9s"
-              repeatCount="indefinite"
-            />
-          )}
         </linearGradient>
         <radialGradient id={`${id}-core`} cx="0.42" cy="0.38" r="0.62">
           {palette.core.map(([color, opacity], index) => (

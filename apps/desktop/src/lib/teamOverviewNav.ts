@@ -6,7 +6,6 @@ import {
   Archive,
   SquarePen,
   Brain,
-  ChartLine,
   ClipboardList,
   Cloud,
   HeartPulse,
@@ -111,7 +110,8 @@ const TEAM_OVERVIEW_KEY_ALIASES: Record<string, string> = {
  *  mapped to its current key. */
 const RENAMED_TEAM_NAV_KEYS: Record<string, string> = {
   'team.calendar': 'team.schedule',
-  'team.cost-management': 'team.dashboards',
+  'team.cost-management': 'team.boards',
+  'team.dashboards': 'team.boards',
   'team.linear-issue': 'team.linear',
 }
 
@@ -121,7 +121,10 @@ export function renamedTeamNavKey(key: string): string {
 
 /** The same rename for a stored in-app path. */
 export function renamedTeamPagePath(path: string): string {
-  return path.replace(/^(\/teams\/[^/?#]+)\/cost-management(?=[/?#]|$)/u, '$1/dashboards')
+  return path.replace(
+    /^(\/teams\/[^/?#]+)\/(?:cost-management|dashboards)(?=[/?#]|$)/u,
+    '$1/boards',
+  )
 }
 
 export function canonicalTeamOverviewKey(active: string): string {
@@ -139,8 +142,6 @@ function navItemIn(
 
 export function teamOverviewNavItemFor(active: string): TeamOverviewNavItem | undefined {
   if (active === 'team.home') return HOME_NAV_ITEM
-  if (active === 'team.dashboards')
-    return { key: active, label: t('Custom boards'), icon: ChartLine }
   if (canonicalTeamOverviewKey(active) === 'team.inbox') return LEGACY_INBOX_NAV_ITEM
   if (active === 'team.desktop') return { key: active, label: t('Desktop'), icon: Monitor }
 
@@ -157,11 +158,7 @@ export function isTeamManagementKey(active: string): boolean {
 }
 
 export function isTeamWorkspaceKey(active: string): boolean {
-  return (
-    active === 'team.desktop' ||
-    active === 'team.dashboards' ||
-    Boolean(navItemIn(TEAM_WORKSPACE_NAV_ITEMS, active))
-  )
+  return active === 'team.desktop' || Boolean(navItemIn(TEAM_WORKSPACE_NAV_ITEMS, active))
 }
 
 export function isTeamOverviewKey(active: string): boolean {

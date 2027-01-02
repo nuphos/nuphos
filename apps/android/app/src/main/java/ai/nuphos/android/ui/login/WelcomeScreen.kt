@@ -191,7 +191,7 @@ internal fun OnboardingWelcome(onSignIn: () -> Unit, onUseOwnServer: () -> Unit,
             verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back))
             Spacer(Modifier.weight(1f))
-            LanguageMenu()
+            if (AppLanguage.canPick) LanguageMenu()
         }
     }
 }

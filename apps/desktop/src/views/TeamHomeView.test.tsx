@@ -41,8 +41,6 @@ test("a card's title is not passed on as the place to open the conversation at",
         isTeamAdmin={false}
         onOpenConversation={(...args: unknown[]) => void opened.push(args)}
         onOpenLink={() => {}}
-        customBoards={null}
-        customBoardOpen={false}
       />,
     ),
   )

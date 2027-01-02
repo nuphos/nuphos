@@ -3,11 +3,6 @@ import { redisEnabled, withRedis } from '@/lib/redis'
 
 export type DownloadHandoffRateLimitResult = 'allowed' | 'limited' | 'unavailable'
 
-const IP_LIMIT = 5
-const IP_WINDOW_SECONDS = 60 * 60
-const RECIPIENT_LIMIT = 3
-const RECIPIENT_WINDOW_SECONDS = 24 * 60 * 60
-
 // Both quotas are checked and consumed in one Redis operation. A rejected
 // request increments neither counter, so retries cannot exhaust the other
 // dimension accidentally. Redis is shared by every backend replica.
@@ -125,25 +120,4 @@ export async function consumePairQuota(
   if (result === 0) return 'limited'
 
   return 'unavailable'
-}
-
-export async function consumeDownloadHandoffRateLimit(input: {
-  ipHash: string
-  recipientHash: string
-}): Promise<DownloadHandoffRateLimitResult> {
-  // Sending mail without a quota would recreate the public bulk-mail
-  // primitive this guard exists to close, so callers treat 'unavailable'
-  // (Redis configured but unreachable) as fail-closed.
-  return consumePairQuota(
-    {
-      key: `download-handoff:ip:${input.ipHash}`,
-      limit: IP_LIMIT,
-      windowSeconds: IP_WINDOW_SECONDS,
-    },
-    {
-      key: `download-handoff:recipient:${input.recipientHash}`,
-      limit: RECIPIENT_LIMIT,
-      windowSeconds: RECIPIENT_WINDOW_SECONDS,
-    },
-  )
 }

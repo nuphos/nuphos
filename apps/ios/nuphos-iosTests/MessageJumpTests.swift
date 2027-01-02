@@ -10,12 +10,23 @@ struct MessageJumpTests {
     /// A conversation of 1,200 messages, `m0` the oldest, read by its `tail`.
     private final class Backend: URLProtocol, @unchecked Sendable {
         nonisolated(unsafe) static var tails: [Int] = []
+        nonisolated(unsafe) static var failsOnce = false
         override class func canInit(with request: URLRequest) -> Bool { request.url?.path.contains("jump-test") == true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func startLoading() {
             guard let url = request.url else { return }
             var body: [String: Any] = ["agents": [Any]()]
-            if url.lastPathComponent.hasPrefix("jump-test") {
+            if url.lastPathComponent == "messages" {
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                let before = min(1_200, query?.first { $0.name == "before" }?.value.flatMap { Int($0) } ?? 0)
+                guard query?.contains(URLQueryItem(name: "teamId", value: "team")) == true, before > 0, !Self.failsOnce else {
+                    Self.failsOnce = false
+                    client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                    return
+                }
+                let first = max(0, before - 1_000)
+                body = ["firstIndex": first, "messages": (first..<before).map(Self.message)]
+            } else if url.lastPathComponent.hasPrefix("jump-test") {
                 let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
                 let tail = query?.first { $0.name == "tail" }?.value.flatMap { Int($0) } ?? 1_200
                 Self.tails.append(tail)
@@ -82,6 +93,46 @@ struct MessageJumpTests {
             #expect(!chat.posts.contains { $0.id == "m100" })
             #expect(chat.posts.last?.id == "m1199")
             #expect((Backend.tails.max() ?? 0) <= 1_000)
+        }
+    }
+
+    @Test func aSearchFindsAPostAnywhereInTheChat() async {
+        await withBackend {
+            let chat = ChannelSession(token: "test", teamId: "team", channelId: "jump-test-d-chat", title: "Launch")
+            await chat.refresh(force: true)
+            let search = ChannelSearch(token: "test", teamId: "team", channelId: "jump-test-d-chat")
+            await search.match("message 11")
+            #expect(!search.complete)
+            await search.read()
+            await search.match("message 11")
+            #expect(search.complete)
+            // Newest first, in any case.
+            #expect(search.hits.map(\.id) == (1_100..<1_200).reversed().map { "m\($0)" } + (110..<120).reversed().map { "m\($0)" } + ["m11"])
+            #expect(!search.unreadable)
+
+            // The chat goes to an older one, with some before it and none missing after it.
+            chat.showOlder(search.posts(around: "m110"))
+            #expect(chat.posts.map(\.id) == (60..<1_200).map { "m\($0)" })
+            // The next read keeps it.
+            await chat.refresh(force: true)
+            #expect(chat.posts.map(\.id) == (60..<1_200).map { "m\($0)" })
+            // One already there changes nothing.
+            chat.showOlder(search.posts(around: "m1150"))
+            #expect(chat.posts.count == 1_140)
+        }
+    }
+
+    @Test func aSearchThatFailsGoesOnFromThere() async {
+        await withBackend {
+            let search = ChannelSearch(token: "test", teamId: "team", channelId: "jump-test-e-chat")
+            Backend.failsOnce = true
+            await search.read()
+            #expect(search.failed)
+            await search.read()
+            await search.match("Message 0")
+            #expect(!search.failed)
+            #expect(search.complete)
+            #expect(search.hits.map(\.id) == ["m0"])
         }
     }
 

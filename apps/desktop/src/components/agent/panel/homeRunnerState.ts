@@ -1,5 +1,5 @@
 import type { TeamBoardItem, TeamBoardRunner } from '../../../api/team-board-types'
-import type { DashboardPanelOutput } from '../../../dashboards/schema'
+import type { PanelOutput } from './panelOutput'
 import type { PanelCardBody } from './homePanelState'
 
 /** What the latest read of a pinned runner's Board returned. */
@@ -40,7 +40,7 @@ const every = (value: unknown, check: (entry: unknown) => boolean) =>
  * any JSON, for a Board page of its own, and nothing on the server checks it, so
  * everything the card reads is checked here.
  */
-export function runnerOutput(data: Fields | undefined): DashboardPanelOutput | null {
+export function runnerOutput(data: Fields | undefined): PanelOutput | null {
   const output = data?.output
 
   if (!isFields(output) || typeof output.title !== 'string') return null
@@ -55,7 +55,7 @@ export function runnerOutput(data: Fields | undefined): DashboardPanelOutput | n
       every(output.series, isKeyed) &&
       every(output.data, isRow))
 
-  return drawable ? (output as DashboardPanelOutput) : null
+  return drawable ? (output as PanelOutput) : null
 }
 
 export function runnerCardBody(read: RunnerRead | null): PanelCardBody {

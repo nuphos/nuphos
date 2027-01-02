@@ -1,8 +1,8 @@
 // nuphos_archive_session (#4008): an MCP client archives its Task as Archive in the app does,
 // with the Task nested below it, and restores both; nobody else reaches the Task over MCP.
 import { client, must } from './binding-access-scenarios.ts'
-import { joinTeam } from './dashboard-scenarios.ts'
 import { askOverMcp, mcp } from './mcp-scenarios.ts'
+import { joinTeam } from './members.ts'
 import { until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'

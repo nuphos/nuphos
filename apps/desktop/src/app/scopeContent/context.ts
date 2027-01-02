@@ -5,7 +5,6 @@ import type {
   AwsS3Detail,
   CloudflareResourceDetailRef,
   LinearNavState,
-  NuphosDashboardRef,
   RepoProvider,
 } from '../../lib/appRoutes'
 import type { JournalChatTarget } from '../../lib/journalEvent'
@@ -59,13 +58,8 @@ export type ScopeContentProps = {
   setArchitectureDetail: (d: { diagramId: string; diagramName: string } | null) => void
   designDetail: { designId: string; designName: string } | null
   setDesignDetail: (d: { designId: string; designName: string } | null) => void
-  nuphosDashboard: NuphosDashboardRef | null
-  setNuphosDashboard: (d: NuphosDashboardRef | null) => void
-  nuphosDashboards: { id: string; name: string }[] | undefined
-  setNuphosDashboards: (dashboards: { id: string; name: string }[]) => void
   linearNav: LinearNavState | null
   setLinearNav: (nav: LinearNavState) => void
-  restoredTitle: string | undefined
   awsDetail: AwsResourceDetailRef | null
   setAwsDetail: (d: AwsResourceDetailRef | null) => void
   cloudflareDetail: CloudflareResourceDetailRef | null

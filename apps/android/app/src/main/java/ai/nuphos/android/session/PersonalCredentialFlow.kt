@@ -11,7 +11,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.net.URI
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -35,7 +34,7 @@ object PersonalCredentialCallback {
             !uri.path.isNullOrEmpty() || uri.fragment != null) return null
         val pairs = uri.rawQuery.orEmpty().split('&').filter(String::isNotEmpty).map { part ->
             val pair = part.split('=', limit = 2)
-            URLDecoder.decode(pair[0], StandardCharsets.UTF_8) to URLDecoder.decode(pair.getOrElse(1) { "" }, StandardCharsets.UTF_8)
+            URLDecoder.decode(pair[0], "UTF-8") to URLDecoder.decode(pair.getOrElse(1) { "" }, "UTF-8")
         }
         if (pairs.map { it.first }.toSet().size != pairs.size) return null
         pairs.toMap()

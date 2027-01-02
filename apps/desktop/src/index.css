@@ -1583,6 +1583,10 @@
 .t-collapse[data-open='false'] {
   grid-template-rows: 0fr;
 }
+/* A closed row stays mounted, and an animation nobody sees still redraws the window. */
+.t-collapse[data-open='false'] .codex-shimmer-text {
+  animation: none;
+}
 .t-collapse > .t-collapse-inner {
   overflow: hidden;
   min-height: 0;

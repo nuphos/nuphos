@@ -4,33 +4,30 @@ import { t } from '../../i18n'
 import { SidebarSearchButton } from '../session-search/SidebarSearchButton'
 import { Tooltip } from '../ui/tooltip'
 
-import { SidebarStatsButton } from './SidebarStatsButton'
-
-import type { SidebarStatsButtonProps } from './SidebarStatsButton'
+export type SidebarBoards = { active: string; onSelect: (key: string) => void }
 
 /**
- * Search, Stats and Boards: the tools beside the collapse toggle. The sidebar
- * header shows them, and so does the titlebar once the sidebar is collapsed.
+ * Search and Boards. The sidebar header shows them, and so does the titlebar
+ * once the sidebar is collapsed.
  */
 export function SidebarHeaderTools({
   onSearch,
-  stats,
+  boards,
 }: {
   onSearch?: () => void
-  stats?: SidebarStatsButtonProps
+  boards?: SidebarBoards
 }) {
   return (
     <>
       {onSearch && <SidebarSearchButton onSearch={onSearch} />}
-      {stats && <SidebarStatsButton {...stats} />}
-      {stats && (
+      {boards && (
         <Tooltip content={t('Boards')}>
           <button
             type="button"
             aria-label={t('Boards')}
-            aria-pressed={stats.active === 'team.boards'}
+            aria-pressed={boards.active === 'team.boards'}
             className="titlebar-no-drag flex size-7 items-center justify-center rounded-md text-tertiary hover:bg-[var(--sidebar-overlay-hover)] aria-pressed:bg-[var(--sidebar-overlay-active)]"
-            onClick={() => stats.onSelect('team.boards')}
+            onClick={() => boards.onSelect('team.boards')}
           >
             <LayoutDashboard className="size-[15px]" strokeWidth={1.5} />
           </button>
