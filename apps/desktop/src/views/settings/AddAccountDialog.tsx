@@ -1,4 +1,4 @@
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { ChevronDown, Circle, CircleDot, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -18,7 +18,7 @@ import { agentProvider } from '../../types/runtime'
 
 import { AddAgentDialog } from './AddAgentDialog'
 import { Choice, ComputerOption } from './AddAgentChoice'
-import { newAgentAction } from './agentPresentation'
+import { agentDisplayName } from './agentPresentation'
 import { BoxAgentSetup } from './BoxAgentSetup'
 import { hereFirst } from './boxDeskShelfModel'
 import { openBoxPaywall } from './boxPaywallStore'
@@ -63,6 +63,8 @@ export function AddAccountDialog({
   const thisComputer = useThisComputer()
   const [provider, setProvider] = useState<LocalAgentProvider>('claude-code')
   const [more, setMore] = useState(false)
+  // Which signed-out account to sign in, where a computer has several of the chosen CLI.
+  const [account, setAccount] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   // Set by Continue when no new account is made: the signed-out one to sign in, or Custom ACP.
   const [handoff, setHandoff] = useState<RuntimeInstance | 'custom' | null>(null)
@@ -105,8 +107,11 @@ export function AddAccountDialog({
     )
 
   const agents = boxAgents(device.deviceId, catalog.instances)
-  const action = newAgentAction(agents, provider)
-  const idle = 'signIn' in action ? agents.find((agent) => agent.id === action.signIn) : undefined
+  // Signing one of these in comes before adding another account.
+  const signedOut = agents.filter(
+    (agent) => agent.provider === provider && agent.local?.signedIn !== true,
+  )
+  const idle = signedOut.find((agent) => agent.id === account) ?? signedOut[0]
   const here = isHere(device)
   const { label } = agentProvider(provider)
   // A computer runs one custom program, set by its owner alone. From another it is only added.
@@ -150,7 +155,7 @@ export function AddAccountDialog({
 
   if (provider !== 'custom' && idle)
     note = t('{name} on {computer} is signed out. Continue to sign it in.', {
-      name: label,
+      name: signedOut.length > 1 ? agentDisplayName(idle) : label,
       computer: device.label,
     })
   else if (agents.some((agent) => agent.provider === provider))
@@ -229,6 +234,24 @@ export function AddAccountDialog({
               />
             ))}
           </fieldset>
+          {provider !== 'custom' && signedOut.length > 1 && (
+            <div className="space-y-2">
+              {signedOut.map((agent) => {
+                const Mark = agent === idle ? CircleDot : Circle
+
+                return (
+                  <Choice
+                    key={agent.id}
+                    icon={<Mark aria-hidden className="h-4 w-4" />}
+                    title={agentDisplayName(agent)}
+                    description={null}
+                    selected={agent === idle}
+                    onClick={() => setAccount(agent.id)}
+                  />
+                )
+              })}
+            </div>
+          )}
           {note && <p className="text-[12.5px] text-secondary">{note}</p>}
           {!isOwner(device) && (
             <p className="text-[12.5px] text-secondary">

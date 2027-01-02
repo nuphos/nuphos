@@ -188,6 +188,20 @@ test('a signed-out account is signed in rather than added again; a signed-in one
   await view.close()
 })
 
+test('of two signed-out accounts of one CLI, the chosen one is signed in', async () => {
+  devices = [computer('here')]
+  instances = [
+    agent('first', 'here', 'claude-code', false),
+    agent('second', 'here', 'claude-code', false),
+  ].map((next) => ({ ...next, label: next.id, local: { ...next.local, agentLabel: next.id } }))
+  const view = await open('here')
+
+  await view.press('second')
+  await view.press('Continue')
+  assert.equal(view.text(), 'sign in second')
+  await view.close()
+})
+
 test('what was chosen at Continue holds while the lists change under it', async () => {
   devices = [computer('here'), computer('other')]
   instances = [agent('out', 'other', 'claude-code', false)]
