@@ -225,6 +225,16 @@ export const channelAwayScenarios: Scenario[] = [
             channelId,
           ),
         ) as (string | null)[]
+
+      // A Task report chain from the scenarios before runs on for seconds, and the restart below
+      // must not cut it (#9753).
+      await until('the earlier turns to end', async () => {
+        const seen = agentLog(stack).length
+
+        await new Promise((settle) => setTimeout(settle, 5_000))
+
+        return agentLog(stack).length === seen
+      })
       const since = new Date().toISOString()
 
       await post('Summarize everything E2E_TOO_LONG')
