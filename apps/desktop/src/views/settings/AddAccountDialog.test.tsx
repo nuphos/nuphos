@@ -164,6 +164,14 @@ test('an out-of-date computer says so and still takes an account', async () => {
   assert.equal(view.step().blocked, 'false')
   assert.match(view.text(), /Nuphos on this computer is out of date/)
   await view.close()
+
+  // Offline is what stops it, so that is what it says.
+  devices = [computer('old', { outdated: 'cli', online: false })]
+  const off = await open('old')
+
+  assert.match(off.text(), /Offline · open Nuphos on it/)
+  assert.doesNotMatch(off.text(), /out of date/)
+  await off.close()
 })
 
 test('a signed-out account is signed in rather than added again; a signed-in one gets another', async () => {

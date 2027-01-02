@@ -125,8 +125,8 @@ export function ComputerOption({
     .filter(Boolean)
     .join(' · ')
 
-  if (outdated) status = `${outdated.text} · ${outdated.hint}`
-  else if (!device.box && !ready) status = t('Offline · open Nuphos on it')
+  if (!device.box && !ready) status = t('Offline · open Nuphos on it')
+  else if (outdated && ready) status = `${outdated.text} · ${outdated.hint}`
   const Mark = selected ? CircleDot : Circle
 
   return (
