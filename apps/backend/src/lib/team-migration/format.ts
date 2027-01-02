@@ -24,12 +24,20 @@ export const MIGRATION_PARTS = [
   'work/plans.ndjson',
   'work/dashboards.ndjson',
   'work/panels.ndjson',
+  'work/boards.ndjson',
+  'work/board-rows.ndjson',
   'work/diagrams.ndjson',
   'work/designs.ndjson',
   'work/triggers.ndjson',
   'work/schedules.ndjson',
   'not-migrated.json',
 ] as const
+
+/** Absent from archives exported before they were added, which stay importable. */
+export const OPTIONAL_PARTS: ReadonlySet<string> = new Set([
+  'work/boards.ndjson',
+  'work/board-rows.ndjson',
+])
 
 export type MigrationPart = (typeof MIGRATION_PARTS)[number]
 export type PartDigest = { records: number; bytes: number; sha256: string }
@@ -210,6 +218,27 @@ export const portableSchemas = {
         createdAt: date,
       }),
     ),
+  }),
+  board: z.object({
+    _id: mongoId,
+    createdAt: date,
+    updatedAt: date,
+    title: text,
+    html: text,
+    botId: id.nullable(),
+    pinnedAt: date.optional(),
+  }),
+  // A Board's items and runners are records of their own: together they can
+  // outgrow the size limit of one record.
+  boardItem: z.object({ boardId: mongoId, id, version: z.number(), dataJson: text }),
+  // Schedule and credential access stay behind.
+  boardRunner: z.object({
+    boardId: mongoId,
+    id,
+    code: text,
+    authoredBy: id,
+    createdAt: date,
+    updatedAt: date,
   }),
   diagram: z.object({
     ...base,

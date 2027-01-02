@@ -17,9 +17,10 @@ import {
 } from '@/models'
 import { portableDashboard } from '@/routes/dashboards/serialize'
 
+import { exportedBoards, writeBoards } from './boards'
 import { portableSchemas } from './format'
-import { personalDashboardIds } from './personal-dashboards'
 import { accountEventTriggerExclusion, writeReconnectReport } from './report'
+import { unexportedDashboardIds } from './unexported-dashboards'
 
 import type { createMigrationArchive } from './archive'
 import type { MigrationPart } from './format'
@@ -46,7 +47,8 @@ async function writeIdentity(
   archive: ReturnType<typeof createMigrationArchive>,
   teamId: string,
   session: ClientSession,
-  personal: ReadonlySet<string>,
+  unexported: ReadonlySet<string>,
+  pinnableRunners: ReadonlySet<string>,
 ) {
   const team = await teams().findOne({ _id: new ObjectId(teamId) }, { session })
 
@@ -65,13 +67,16 @@ async function writeIdentity(
     homeLayout: home
       ? {
           team: home.layout.team,
-          // A pin from a personal dashboard leaves with the dashboard: neither is exported.
+          // A pin leaves with its dashboard or Board: neither is exported.
           panels: home.layout.panels
-            .filter((panel) => !personal.has(panel.dashboardId))
+            .filter((panel) => !unexported.has(panel.dashboardId))
             .map((panel) => ({
               dashboardId: panel.dashboardId,
               panelId: panel.panelId,
             })),
+          runners: home.layout.runners
+            ?.filter((runner) => pinnableRunners.has(`${runner.boardId}/${runner.itemId}`))
+            .map((runner) => ({ boardId: runner.boardId, itemId: runner.itemId })),
           metrics: home.layout.metrics?.map((metric) => ({
             id: metric.id,
             kind: metric.kind,
@@ -156,9 +161,11 @@ export async function writeDatabase(
   exclusions: Exclusion[],
 ) {
   const teamObjectId = new ObjectId(teamId)
-  const personal = await personalDashboardIds(teamObjectId, session)
+  const exported = await exportedBoards(teamId, session, exclusions)
+  const unexported = await unexportedDashboardIds(teamObjectId, session, exported.ids, exclusions)
+  const skipped = [...unexported].map((id) => new ObjectId(id))
 
-  await writeIdentity(archive, teamId, session, personal)
+  await writeIdentity(archive, teamId, session, unexported, exported.runners)
   await writeRows(
     archive,
     'knowledge/instructions.ndjson',
@@ -252,17 +259,13 @@ export async function writeDatabase(
   await writeRows(
     archive,
     'work/dashboards.ndjson',
-    // Personal dashboards are their creator's, not the team's: they stay behind.
-    nuphosDashboards().find({ teamId: teamObjectId, visibility: { $ne: 'personal' } }, { session }),
+    nuphosDashboards().find({ teamId: teamObjectId, _id: { $nin: skipped } }, { session }),
     portableDashboard,
   )
   await writeRows(
     archive,
     'work/panels.ndjson',
-    dashboardPanels().find(
-      { teamId: teamObjectId, dashboardId: { $nin: [...personal].map((id) => new ObjectId(id)) } },
-      { session },
-    ),
+    dashboardPanels().find({ teamId: teamObjectId, dashboardId: { $nin: skipped } }, { session }),
     (row) => {
       if (row.staticParams)
         exclusions.push({
@@ -275,6 +278,7 @@ export async function writeDatabase(
       return portableSchemas.panel.parse(row)
     },
   )
+  await writeBoards(archive, teamId, session, exported.ids, exclusions)
   await writeRows(
     archive,
     'work/diagrams.ndjson',
