@@ -1,7 +1,7 @@
 const STEPPED = new Set(['spin', 'codex-shimmer'])
 
-// The spinner and the turn shimmer both step 30 times a second, but each starts when its element
-// mounts, so they tick on different refreshes and the window draws more than 30 frames a second.
+// The spinner and the turn shimmer both step 15 times a second, but each starts when its element
+// mounts, so they tick on different refreshes and the window draws more than 15 frames a second.
 // One shared start time puts their steps on the same frames.
 export function syncStepAnimations(doc: Document = document): void {
   let queued = false
