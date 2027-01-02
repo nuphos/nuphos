@@ -255,6 +255,7 @@ export const importSchemas: Record<string, z.ZodTypeAny> = {
       boardId: objectId,
       id: objectId,
       code: id.max(200_000),
+      authoredBy: id.max(128),
     }),
   ]),
   'work/diagrams.ndjson': portableSchemas.diagram.extend({ _id: objectId }),

@@ -88,9 +88,9 @@ async function archiveWith(
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
   const actor = new ObjectId()
   const teamIds: string[] = []
-  const imported = async (archive: Awaited<ReturnType<typeof archiveWith>>) => {
+  const imported = async (archive: Awaited<ReturnType<typeof archiveWith>>, selfId?: string) => {
     try {
-      const { id } = (await importTeam(archive, actor.toHexString())).team
+      const { id } = (await importTeam(archive, actor.toHexString(), selfId)).team
 
       teamIds.push(id)
 
@@ -142,8 +142,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
     const sourceTeamId = new ObjectId().toHexString()
     const boardId = new ObjectId().toHexString()
     const runnerId = new ObjectId().toHexString()
+    const selfId = new ObjectId().toHexString()
     const teamId = await imported(
       await archiveWith(['hi'], {
+        'members.json': [
+          {
+            sourceUserId: selfId,
+            name: 'Importer',
+            email: 'importer@example.test',
+            role: 'ADMINISTRATOR',
+            joinedAt: now,
+            removedAt: null,
+          },
+        ],
         'team.json': {
           sourceTeamId,
           name: 'Team',
@@ -170,12 +181,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
             boardId,
             id: runnerId,
             code: 'emit()',
-            authoredBy: new ObjectId().toHexString(),
+            authoredBy: selfId,
             createdAt: now,
             updatedAt: now,
           },
         ],
       }),
+      selfId,
     )
     const board = (await boards().findOne({ teamId }))!
     const home = await teamHomeLayouts().findOne({ teamId: new ObjectId(teamId), userId: null })
@@ -208,6 +220,15 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
       botId: null,
     }
     const item = { kind: 'item', boardId, id: 'i', version: 1, dataJson: '{}' }
+    const runner = {
+      kind: 'runner',
+      boardId,
+      id: new ObjectId().toHexString(),
+      code: 'emit()',
+      authoredBy: new ObjectId().toHexString(),
+      createdAt: now,
+      updatedAt: now,
+    }
     const sourceTeamId = new ObjectId().toHexString()
     const home = {
       sourceTeamId,
@@ -221,6 +242,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
       { 'work/board-rows.ndjson': [{ ...item, dataJson: '[]' }] },
       { 'work/board-rows.ndjson': [{ ...item, version: 0 }] },
       { 'work/board-rows.ndjson': [item], 'team.json': home },
+      { 'work/board-rows.ndjson': [{ ...runner, id: 'not-an-id' }] },
+      { 'work/board-rows.ndjson': [{ ...runner, code: '' }] },
+      { 'work/board-rows.ndjson': [{ ...runner, authoredBy: '' }] },
+      { 'work/board-rows.ndjson': [runner, runner] },
     ])
       await expect(archiveWith(['hi'], { 'work/boards.ndjson': board, ...extra })).rejects.toThrow(
         'Cannot import team ZIP',

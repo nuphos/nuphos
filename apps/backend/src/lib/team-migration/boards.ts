@@ -96,7 +96,8 @@ export function boardRow(row: Record<string, unknown>, ids: MigrationIds) {
       id: row.id as string,
       code: row.code as string,
       cadence: null,
-      authoredBy: ids.user(row.authoredBy as string),
+      // Never a real member, the importer included: saving it again is what lets it run.
+      authoredBy: ids.user(`runner:${row.authoredBy as string}`),
       createdAt: new Date(row.createdAt as string),
       updatedAt: new Date(row.updatedAt as string),
     },
