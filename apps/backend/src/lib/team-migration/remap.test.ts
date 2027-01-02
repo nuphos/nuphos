@@ -149,6 +149,29 @@ test('self mapping must name a source member and cannot map any other member to 
   }
 })
 
+test('imported panel versions are attributed to a historical identity', async () => {
+  const archive = await fixture()
+
+  try {
+    const ids = await migrationIds(archive, actor, source)
+    const panel = remapRecord(
+      'work/panels.ndjson',
+      { _id: source, dashboardId: source, versions: [{ authoredBy: source, createdAt: now }] },
+      // The fixture carries no dashboard, and only the author mapping is under test.
+      { ...ids, object: () => new ObjectId() },
+      target,
+      actor,
+    )
+    const [version] = panel.versions as { authoredBy: string }[]
+
+    expect(ObjectId.isValid(version!.authoredBy)).toBe(true)
+    expect(version!.authoredBy).not.toBe(actor)
+    expect(panel.createdBy).toBe(actor)
+  } finally {
+    archive.dispose()
+  }
+})
+
 test('archive metadata cannot become a trusted server-authored message', async () => {
   const archive = await fixture()
 

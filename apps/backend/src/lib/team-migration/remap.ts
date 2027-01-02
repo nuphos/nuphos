@@ -196,7 +196,8 @@ export function remapRecord(
       row.dashboardId = ids.object('work/dashboards.ndjson', row.dashboardId)
       row.versions = (row.versions as Record<string, unknown>[]).map((version) => ({
         ...version,
-        authoredBy: ids.user(String(version.authoredBy)),
+        // An imported panel waits for someone in this team to save it before it runs.
+        authoredBy: ids.user(`panel:${String(version.authoredBy)}`),
         createdAt: new Date(String(version.createdAt)),
       }))
       break
