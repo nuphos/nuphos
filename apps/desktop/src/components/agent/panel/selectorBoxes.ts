@@ -30,9 +30,10 @@ export type SelectorBox = {
 export function selectorBoxes(
   agents: RuntimeInstance[],
   devices: AgentDevice[] = [],
+  selectedId?: string,
 ): SelectorBox[] {
   const groups = new Map<string, SelectorBox>()
-  const listed = listedAgents(agents)
+  const listed = listedAgents(agents, selectedId)
 
   for (const agent of listed) {
     const deviceId = agent.local?.deviceId

@@ -20,13 +20,18 @@ import ai.nuphos.android.data.RuntimeQuota
 import ai.nuphos.android.session.runtimeGroups
 import ai.nuphos.android.ui.components.RuntimeMark
 
+/** The selected runtime once it is signed out: the picker keeps it, and its row signs it in again. */
+internal fun AgentRuntime.signsInFromPicker(selectedId: String?, quotas: Map<String, RuntimeQuota>) =
+    id == selectedId && status == "active" && !deleting && local?.online != false && (signedIn == false || quotas[id]?.needsSignIn == true)
+
 /** Browsing a computer never changes the runtime. Both composers use this selector. */
 @Composable
 internal fun RuntimeChoiceList(
     runtimes: List<AgentRuntime>, selectedId: String?, quotas: Map<String, RuntimeQuota>,
-    enabled: Boolean, devices: List<RuntimeDevice> = emptyList(), onDetail: ((AgentRuntime) -> Unit)? = null, onSelect: (AgentRuntime) -> Unit,
+    enabled: Boolean, devices: List<RuntimeDevice> = emptyList(), onDetail: ((AgentRuntime) -> Unit)? = null,
+    onSignIn: (AgentRuntime) -> Unit, onSelect: (AgentRuntime) -> Unit,
 ) {
-    val groups = runtimeGroups(runtimes, devices)
+    val groups = runtimeGroups(runtimes, devices, selectedId = selectedId)
     var expanded by remember(selectedId) { mutableStateOf<String?>(null) }
     var initialized by remember(selectedId) { mutableStateOf(false) }
     LaunchedEffect(groups.map { it.key }, selectedId) {
@@ -72,8 +77,9 @@ internal fun RuntimeChoiceList(
                         HorizontalDivider(Modifier.padding(start = 20.dp))
                         val choice = if (runtime.id == selectedId) stringResource(R.string.agent_selected_runtime_named, runtime.label)
                             else stringResource(R.string.agent_use_runtime_named, runtime.label)
-                        Surface(onClick = { onSelect(runtime) },
-                            enabled = enabled && runtime.selectable && runtime.local?.online != false && group.device?.online != false && quotas[runtime.id]?.needsSignIn != true,
+                        val signsIn = runtime.signsInFromPicker(selectedId, quotas) && group.device?.online != false
+                        Surface(onClick = { if (signsIn) onSignIn(runtime) else onSelect(runtime) },
+                            enabled = signsIn || enabled && runtime.selectable && runtime.local?.online != false && group.device?.online != false && quotas[runtime.id]?.needsSignIn != true,
                             color = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.fillMaxWidth().semantics { selected = runtime.id == selectedId; role = Role.RadioButton; contentDescription = choice }) {
                             Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp),
@@ -83,8 +89,10 @@ internal fun RuntimeChoiceList(
                                     Text(displayName, style = MaterialTheme.typography.titleMedium)
                                     if (displayName != runtimeProviderName(runtime.provider)) Text(runtimeProviderName(runtime.provider),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    RuntimeUsage(quotas[runtime.id], compact = true)
+                                    if (signsIn) Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else RuntimeUsage(quotas[runtime.id], compact = true)
                                 }
+                                if (signsIn) Text(stringResource(R.string.agent_sign_in), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                 if (onDetail != null) NuphosTapIcon(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
                                 if (runtime.id == selectedId) Icon(Icons.Outlined.Check, stringResource(R.string.agent_selected_runtime))
                             }

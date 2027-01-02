@@ -336,7 +336,7 @@ enum LocalAgentTests {
         // Desktop's selectorBoxes: a computer whose agents are all offline is one row, after the rest.
         let studio = agent(#"{"id":"local_u1_studio_claude-code","provider":"claude-code","label":"Studio Mac · Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false}}"#)
         let studioCodex = agent(#"{"id":"local_u1_studio_codex","provider":"codex","label":"Studio Mac · Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","online":false}}"#)
-        let boxes = SelectorBox.picker([studio, macbook, studioCodex, cloud], devices: [])
+        let boxes = SelectorBox.picker([studio, macbook, studioCodex, cloud], devices: [], selectedId: nil)
         #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
@@ -346,13 +346,15 @@ enum LocalAgentTests {
         func codex(_ signedIn: String) -> RuntimeInstance {
             agent(#"{"id":"codex","provider":"codex","label":"Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"mac","deviceLabel":"MacBook"\#(signedIn)}}"#)
         }
-        func listed(_ signedIn: String) -> [String] {
-            SelectorBox.picker([macbook, codex(signedIn)], devices: []).flatMap(\.agents).map(\.id)
+        func listed(_ signedIn: String, selectedId: String? = nil) -> [String] {
+            SelectorBox.picker([macbook, codex(signedIn), signedOut], devices: [], selectedId: selectedId).flatMap(\.agents).map(\.id)
         }
         #expect(listed(#","signedIn":false"#) == [macbook.id])
         // Unknown is not signed out, and signed in again is back.
         #expect(listed("") == [macbook.id, "codex"] && listed(#","signedIn":null"#) == [macbook.id, "codex"])
         #expect(listed(#","signedIn":true"#) == [macbook.id, "codex"])
+        // The selected one stays, to be signed in again, and only that one.
+        #expect(listed(#","signedIn":false"#, selectedId: "codex") == [macbook.id, "codex"])
     }
 
     /// #8830: the computer is connected, so neither the chat, the picker nor removal calls it offline.
@@ -360,7 +362,7 @@ enum LocalAgentTests {
         let gone = agent(#"{"id":"local_u1_studio_grok","provider":"grok","label":"Studio Mac · Grok","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Grok Build is not installed on this computer."}}"#)
         let presence = ComputerPresence.of(gone.local, devices: [])
         #expect(presence != .offline && presence != .online)
-        #expect(SelectorBox.picker([gone], devices: []).map(\.offline) == [false])
+        #expect(SelectorBox.picker([gone], devices: [], selectedId: nil).map(\.offline) == [false])
         #expect(!RuntimeRemoval.description(for: gone).contains("is offline"))
     }
 

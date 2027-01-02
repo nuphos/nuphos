@@ -102,16 +102,16 @@ struct SelectorBox: Identifiable {
     var offline: Bool { !agents.isEmpty && agents.allSatisfy { $0.local?.online == false && $0.local?.unavailableReason == nil } }
 
     /// Desktop's `selectorBoxes`: the picker's boxes, with offline computers last.
-    static func picker(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
-        let boxes = grouped(agents, devices: devices)
+    static func picker(_ agents: [RuntimeInstance], devices: [AgentDevice], selectedId: String?) -> [SelectorBox] {
+        let boxes = grouped(agents, devices: devices, selectedId: selectedId)
         return boxes.filter { !$0.offline } + boxes.filter(\.offline)
     }
 
-    static func grouped(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
+    static func grouped(_ agents: [RuntimeInstance], devices: [AgentDevice], selectedId: String? = nil) -> [SelectorBox] {
         var groups: [SelectorBox] = []
         // No list shows a runtime its computer reports signed out: it is back once signed in again.
-        // Unknown (nil) is not signed out.
-        for agent in agents where agent.local?.signedIn != false {
+        // Unknown (nil) is not signed out. A picker's selected one stays, to be signed in again.
+        for agent in agents where agent.local?.signedIn != false || agent.id == selectedId {
             let id = agent.local.map { "device:\($0.deviceId)" } ?? "runtime:\(agent.id)"
             if let index = groups.firstIndex(where: { $0.id == id }) { groups[index].agents.append(agent) }
             else {

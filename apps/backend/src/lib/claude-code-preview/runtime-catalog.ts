@@ -63,10 +63,16 @@ export async function listRuntimeInstances(
 
 /**
  * The runtimes a list shows: not one its computer reports signed out, which is back once it is
- * signed in again. A sign-in the computer cannot tell (null) is not signed out.
+ * signed in again. A sign-in the computer cannot tell (null) is not signed out. The one a
+ * conversation runs on now stays though signed out.
  */
-export function listedRuntimes(instances: RuntimeInstance[]): RuntimeInstance[] {
-  return instances.filter((instance) => instance.local?.signedIn !== false)
+export function listedRuntimes(
+  instances: RuntimeInstance[],
+  currentRuntimeId?: string,
+): RuntimeInstance[] {
+  return instances.filter(
+    (instance) => instance.local?.signedIn !== false || instance.id === currentRuntimeId,
+  )
 }
 
 export async function requireRuntimeInstance(

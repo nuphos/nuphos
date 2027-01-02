@@ -23,6 +23,7 @@ import ai.nuphos.android.data.AgentRuntimeApi
 import ai.nuphos.android.data.RuntimeQuota
 import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.agent.RuntimeUsage
+import ai.nuphos.android.ui.agent.signsInFromPicker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,7 @@ internal fun ConversationAgentSheet(
     var refreshing by remember(session) { mutableStateOf(false) }
     var refresh by remember(session) { mutableIntStateOf(0) }
     var pendingLocal by remember(session) { mutableStateOf<AgentRuntime?>(null) }
+    var signingIn by remember(session) { mutableStateOf<AgentRuntime?>(null) }
     var committing by remember(session) { mutableStateOf(false) }
     LaunchedEffect(session, token, refresh) {
         refreshing = true
@@ -93,14 +95,14 @@ Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).nuphosSheetTopI
                 if (!session.canManage) Text(stringResource(R.string.composer_runtime_view_only))
                 else if (!session.canMoveAgent && !session.movingAgent) Text(stringResource(R.string.composer_runtime_wait))
                 if (refreshing) { NuphosLoading(Modifier.fillMaxWidth()); Text(stringResource(R.string.composer_loading_runtimes)) }
-                val choices = catalog?.filter { session.isOwner && it.selectable &&
-                    it.local?.online != false && quotas[it.id]?.needsSignIn != true }
+                val choices = catalog?.filter { session.isOwner && (it.signsInFromPicker(session.runtimeId, quotas) ||
+                    it.selectable && it.local?.online != false && quotas[it.id]?.needsSignIn != true) }
                 if (choices != null && choices.isEmpty()) {
                     Text(stringResource(R.string.composer_no_runtimes), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.composer_no_runtimes_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (choices != null) ai.nuphos.android.ui.agent.RuntimeChoiceList(choices, session.runtimeId, quotas,
-                    enabled = !refreshing && !committing && session.canMoveAgent, devices = devices, onSelect = { target ->
+                    enabled = !refreshing && !committing && session.canMoveAgent, devices = devices, onSignIn = { signingIn = it }, onSelect = { target ->
                         if (!isCurrent() || committing || session.movingAgent) return@RuntimeChoiceList
                         if (target.id == session.runtimeId) onDismiss()
                         else if (target.kind == "local") pendingLocal = target
@@ -117,6 +119,7 @@ Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).nuphosSheetTopI
         }
         }
     }
+    signingIn?.let { runtime -> ai.nuphos.android.ui.agent.RuntimeSignInSheet(runtime, devices) { signingIn = null; refresh++ } }
     pendingLocal?.let { target ->
         NuphosAlertDialog(onDismissRequest = { pendingLocal = null }, title = { Text(stringResource(R.string.composer_move_to, target.label)) },
             text = { Text(stringResource(R.string.composer_move_local_body)) },

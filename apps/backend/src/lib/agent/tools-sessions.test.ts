@@ -11,6 +11,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
+import { threadRuntimes } from './thread-runtime'
 import { createSessionTools } from './tools-sessions'
 import { fenceUntrusted } from './untrusted-content'
 
@@ -543,6 +544,19 @@ test('create_bot says when the computer it was asked for is offline', async () =
     offline: expect.stringContaining('offline now'),
   })
   expect(shells.at(-1)).toMatchObject({ title: 'Renderer', runtimeId: 'rt_asleep' })
+})
+
+test('a signed-out agent is listed only for the conversation that runs on it', async () => {
+  const listed = async (current?: string) =>
+    (await threadRuntimes({ teamId: 'team', userId: 'u' }, current)).runtimes
+      .filter(({ runtimeId }) => ['rt_mac', 'rt_out'].includes(runtimeId))
+      .map(({ runtimeId, ready }) => [runtimeId, ready])
+
+  expect(await listed()).toEqual([['rt_mac', true]])
+  expect(await listed('rt_out')).toEqual([
+    ['rt_mac', true],
+    ['rt_out', false],
+  ])
 })
 
 test('create_bot makes no Bot on an agent a thread could not run on', async () => {

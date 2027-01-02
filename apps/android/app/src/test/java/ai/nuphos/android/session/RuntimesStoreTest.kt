@@ -58,6 +58,8 @@ class RuntimesStoreTest {
         fun listed(vararg runtimes: AgentRuntime) = runtimeGroups(runtimes.toList(), listOf(device), includeEmptyDevices = true).flatMap { it.runtimes }.map { it.id }
         assertEquals(listOf("in", "unknown"), listed(local("in", true), local("out", false), local("unknown", null)))
         assertEquals(listOf("out"), listed(local("out", true)))
+        // A picker keeps its selected one, and only that one.
+        assertEquals(listOf("out"), runtimeGroups(listOf(local("out", false), local("other", false)), listOf(device), selectedId = "out").single().runtimes.map { it.id })
         // Its computer stays, for New runtime to sign it in, and so does the software read through it.
         assertEquals("device:host", runtimeGroups(listOf(local("out", false)), listOf(device), includeEmptyDevices = true).single().key)
         assertEquals(listOf(SoftwareTarget("host", "out")), softwareTargets(listOf(local("out", false)), listOf(device)))

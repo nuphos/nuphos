@@ -415,7 +415,7 @@ struct RuntimesPage: View {
 
 /// Where a runtime row leads: its own page, its sign-in, or how to sign it in elsewhere.
 /// A view of its own, so it reads the store where it is shown.
-private struct RuntimeDestination: View {
+struct RuntimeDestination: View {
     @Environment(AgentStore.self) private var store
     let runtime: RuntimeInstance
 

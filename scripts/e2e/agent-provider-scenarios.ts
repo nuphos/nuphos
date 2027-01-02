@@ -116,7 +116,7 @@ export const agentProviderScenarios: Scenario[] = [
           { teamId: stack.teamId, instanceId },
         )
 
-      // A computer's signed-out agent is signed in before another is added (newAgentAction); a
+      // A computer's signed-out agent is signed in before another is added (agentsToSignIn); a
       // provider of its own stands in for this one's sign-in.
       const signIn = (on: boolean) =>
         page.evaluate(

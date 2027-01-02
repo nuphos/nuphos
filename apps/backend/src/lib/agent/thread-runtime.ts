@@ -72,7 +72,10 @@ export async function threadRuntimes(
   actor: { teamId: string; userId: string },
   currentRuntimeId: string | undefined,
 ) {
-  const instances = listedRuntimes(await listRuntimeInstances(actor.teamId, actor.userId))
+  const instances = listedRuntimes(
+    await listRuntimeInstances(actor.teamId, actor.userId),
+    currentRuntimeId,
+  )
   const [quotas, models, refused] = await Promise.all([
     listRuntimeQuotas(instances),
     Promise.all(instances.map((instance) => offeredModels(actor, instance.id))),

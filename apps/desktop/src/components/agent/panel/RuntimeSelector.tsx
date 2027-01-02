@@ -149,7 +149,7 @@ export function RuntimeSelector({
   const [pointerOn, setPointerOn] = useState(false)
 
   if (!open && pointerOn) setPointerOn(false)
-  const groups = selectorBoxes(options, devices.list?.devices)
+  const groups = selectorBoxes(options, devices.list?.devices, value?.id)
   const label = value
     ? agentName(selected ?? { ...(value.id ? { id: value.id } : {}), label: value.label }, owner)
     : loading

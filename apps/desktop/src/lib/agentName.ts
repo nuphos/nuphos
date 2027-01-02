@@ -88,8 +88,8 @@ export function signedOutHere(agent: NamedAgent): boolean {
   return agent.local?.signedIn === false && !agent.local.signInRefused
 }
 
-function listable(agent: SelectableAgent): boolean {
-  return agent.status === 'active' && !agent.notReady && !signedOutHere(agent)
+function listable(agent: SelectableAgent, selected = false): boolean {
+  return agent.status === 'active' && !agent.notReady && (selected || !signedOutHere(agent))
 }
 
 /** The one rule for an agent a conversation can run on: listed, and not unavailable. */
@@ -97,9 +97,15 @@ export function usable(agent: SelectableAgent): boolean {
   return listable(agent) && !unavailable(agent)
 }
 
-/** The picker lists these; the unavailable ones it shows but does not offer. */
-export function listedAgents<T extends SelectableAgent>(agents: readonly T[]): T[] {
-  return agents.filter(listable)
+/**
+ * The picker lists these; the unavailable ones it shows but does not offer. The selected one stays
+ * though signed out, so its check and its way to sign in again stay.
+ */
+export function listedAgents<T extends SelectableAgent>(
+  agents: readonly T[],
+  selectedId?: string,
+): T[] {
+  return agents.filter((agent) => listable(agent, agent.id === selectedId))
 }
 
 // This computer's Claude Code, then its other agents, then any other: the one

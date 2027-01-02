@@ -7,6 +7,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
     private let cloudRuntime = "11111111-1111-4111-8111-111111111111"
     private let laptop = "local:preview:preview-mac:claude-code"
+    private let otherSignedOut = "local:preview:preview-mac:codex"
     private let offline: [String: Any] = ["state": "offline", "reason": "computer_offline"]
     private var live: URL!
     private var responses: [String: Any] = [:]
@@ -40,6 +41,28 @@ final class BotRuntimeSwitchUITests: XCTestCase {
         shot("bot-runtime-switch-cleared")
     }
 
+    /// The Bot's own runtime stays in its picker though its computer reports it signed out, checked and
+    /// offering its sign-in; another signed out there stays hidden.
+    func testTheBotsSignedOutRuntimeStaysInThePickerAndSignsIn() throws {
+        let app = try launch(signedOut: true)
+        let switchRuntime = app.buttons["Switch runtime"].firstMatch
+        XCTAssertTrue(switchRuntime.waitForExistence(timeout: 20), "The owner was not offered another runtime")
+        switchRuntime.tap()
+        XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10), "Switch runtime did not open the runtimes")
+
+        let row = app.descendants(matching: .any)["agent-\(laptop)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The Bot's signed-out runtime is not in its picker")
+        XCTAssertTrue(row.label.contains("Signed out") && row.label.contains("Sign in"), "Its row does not offer its sign-in: \(row.label)")
+        XCTAssertFalse(app.descendants(matching: .any)["agent-\(otherSignedOut)"].firstMatch.exists, "Another signed-out runtime is listed")
+        for appearance in [XCUIDevice.Appearance.dark, .light] {
+            XCUIDevice.shared.appearance = appearance
+            shot("picker-current-signed-out-\(appearance == .dark ? "dark" : "light")")
+        }
+        row.tap()
+        XCTAssertTrue(app.buttons["Sign In"].waitForExistence(timeout: 15), "Choosing it does not open its sign-in")
+        shot("picker-current-signed-out-sign-in")
+    }
+
     // MARK: - Helpers
 
     private func offlineStrip(in app: XCUIApplication) -> XCUIElement {
@@ -47,7 +70,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "The computer running this runtime is offline")).firstMatch
     }
 
-    private func launch() throws -> XCUIApplication {
+    private func launch(signedOut: Bool = false) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -71,13 +94,23 @@ final class BotRuntimeSwitchUITests: XCTestCase {
                              "actions": ["send": true, "cancel": false, "reply": false, "steer": false]],
         ]]
         // Its computer is off; the cloud runtime is the one to move to.
-        responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
+        var runtimes: [[String: Any]] = [
             ["id": cloudRuntime, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
             ["id": laptop, "provider": "claude-code", "label": "Claude Code in Preview Mac", "status": "active",
              "kind": "local",
              "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac",
-                       "online": false, "signedIn": true]],
-        ]]]
+                       "online": signedOut, "signedIn": !signedOut]],
+        ]
+        if signedOut {
+            runtimes.append(["id": otherSignedOut, "provider": "codex", "label": "Codex in Preview Mac", "status": "active",
+                             "kind": "local",
+                             "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac",
+                                       "online": true, "signedIn": false]])
+            responses["GET /agent/devices"] = ["status": 200, "body": ["devices": [
+                ["deviceId": "preview-mac", "label": "Preview Mac", "online": true, "access": "owner"],
+            ]]]
+        }
+        responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": runtimes]]
         responses["POST /agent/conversations/bot-plain/runtime"] = ["status": 200, "body": [
             "runtimeId": cloudRuntime, "runtimeLabel": "Preview Codex", "agentRuntime": "codex",
         ]]

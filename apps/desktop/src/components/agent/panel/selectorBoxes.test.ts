@@ -83,22 +83,20 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     reason: 'Sign in required',
     windows: [],
   } as RuntimeQuota
-  const groups = selectorBoxes(
-    [
-      agent('signed-out', 'box', { local: local('box', false) }),
-      agent('refused', 'box', { local: { ...local('box', false), signInRefused: true } }),
-      agent('ready', 'box'),
-      agent('disabled', 'box', { status: 'disabled' }),
-      agent('not-ready', 'box', { notReady: true }),
-      agent('away', 'mac', { local: local('mac', true, false) }),
-      agent('away-signed-out', 'old', { local: local('old', false, false) }),
-      agent('only-signed-out', 'pc', { local: local('pc', false) }),
-      agent('only-disabled', 'nas', { status: 'disabled' }),
-      agent('cloud-ok'),
-      agent('cloud-out'),
-    ],
-    [],
-  )
+  const agents = [
+    agent('signed-out', 'box', { local: local('box', false) }),
+    agent('refused', 'box', { local: { ...local('box', false), signInRefused: true } }),
+    agent('ready', 'box'),
+    agent('disabled', 'box', { status: 'disabled' }),
+    agent('not-ready', 'box', { notReady: true }),
+    agent('away', 'mac', { local: local('mac', true, false) }),
+    agent('away-signed-out', 'old', { local: local('old', false, false) }),
+    agent('only-signed-out', 'pc', { local: local('pc', false) }),
+    agent('only-disabled', 'nas', { status: 'disabled' }),
+    agent('cloud-ok'),
+    agent('cloud-out'),
+  ]
+  const groups = selectorBoxes(agents)
 
   assert.deepEqual(
     groups.map((group) => [group.id, group.unavailable, group.agents.map((item) => item.id)]),
@@ -109,6 +107,16 @@ test('runtimes group per computer in listed order; an offline computer is one ro
       ['device:mac', 'Offline', ['away']],
     ],
   )
+
+  // The selected agent stays though signed out, to be signed in again; the others stay hidden.
+  const boxAgents = (selectedId: string) =>
+    selectorBoxes(agents, [], selectedId)
+      .filter((group) => ['device:box', 'device:pc'].includes(group.id))
+      .map((group) => group.agents.map((item) => item.id))
+
+  assert.deepEqual(boxAgents('signed-out'), [['signed-out', 'refused', 'ready']])
+  assert.deepEqual(boxAgents('only-signed-out'), [['refused', 'ready'], ['only-signed-out']])
+  assert.deepEqual(boxAgents('disabled'), [['refused', 'ready']])
 
   const quotas = new Map([['cloud-out', signedOutQuota]])
   const ids = ({ listed, signIn }: ReturnType<typeof signInChoices>) => [
