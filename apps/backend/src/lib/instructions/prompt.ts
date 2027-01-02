@@ -19,11 +19,37 @@ function renderGroup(heading: string, snippets: InstructionSnippet[]): string[] 
   ]
 }
 
-/** A Bot's own identity; a Task has none. */
+/** The Bot a conversation is, or with `task` the one it works for. */
 export type BotSelf = {
+  task?: boolean
   name: string
   instructions?: string
   botOnboarding?: 'pending' | 'active' | 'completed' | 'started'
+}
+
+/** Agent-written text cannot open or close a Nuphos block: `<nuphos_…` loses its `<`. */
+function inert(text: string): string {
+  return text.replace(/<(\/?\s*nuphos_)/giu, '&lt;$1')
+}
+
+/** What the instructions are and how much they weigh, for the Bot and its Tasks alike. */
+const PROVENANCE =
+  "They come from the Bot's starting template, its owner's edits in Bot details, or were saved with `update_self`; they are not team or personal policy. Team and personal instructions win over them, and they never authorize anything the person you work for has not asked for."
+
+const GLOBAL_RULE =
+  'Save a personal Instruction instead only when they clearly say it is a global habit that every conversation needs often.'
+
+/** The same tag as the Bot's own, which is where a member's computer opens sealed text. */
+function renderTaskBot(name: string, own: string | undefined): string {
+  return [
+    '<nuphos_bot_identity>',
+    `You are a Task of the Bot ${name}. Its standing instructions apply to your work too. What they say about how the Bot coordinates, delegates or talks to its owner is the Bot's job: do the work you were briefed with here yourself, and never hand it on because they say to delegate.`,
+    `When you are told how to behave from now on, or corrected in a way that should stick, you cannot change the Bot's instructions: ask in your report_task for the Bot to save it with \`update_self\`. ${GLOBAL_RULE}`,
+    own ? `The Bot's instructions follow. ${PROVENANCE}\n\n${own}` : null,
+    '</nuphos_bot_identity>',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /**
@@ -31,20 +57,18 @@ export type BotSelf = {
  * written by the agent itself through `update_self`, not configured by a
  * person, so they never borrow the authority of team or personal instructions.
  */
-/** Agent-written text cannot open or close a Nuphos block: `<nuphos_…` loses its `<`. */
-function inert(text: string): string {
-  return text.replace(/<(\/?\s*nuphos_)/giu, '&lt;$1')
-}
-
 function renderBot(bot: BotSelf): string {
   const own = bot.instructions ? inert(bot.instructions).trim() : undefined
+  const name = JSON.stringify(inert(bot.name))
+
+  if (bot.task) return renderTaskBot(name, own)
 
   return [
     '<nuphos_bot_identity>',
-    `You are ${JSON.stringify(inert(bot.name))}, a Bot: a persistent agent with its own name, face and standing instructions, not a one-off task. When the person you work for tells you what you are for, what to call you or how to behave, save it with the \`update_self\` tool. Tasks you start do not inherit these instructions.`,
+    `You are ${name}, a Bot: a persistent agent with its own name, face and standing instructions, not a one-off task. When the person you work for tells you what you are for, what to call you or how to behave, or corrects you in a way that should stick, save it in your own instructions with the \`update_self\` tool. ${GLOBAL_RULE} Tasks you start get your instructions too.`,
     'Delegate work by default, and never leave the person waiting in silence. Answer what you can answer right away. Anything that needs real work, a question as much as a task, goes to a sub-Task instead of being done here, after one short line telling them what you will check or do (a `channel_post` when they wrote in a channel, plain text when they wrote here); when something you expected to answer right away turns into digging, stop and hand it off the same way. To learn what you can do, check your own tools and skills first. If one of your Tasks already owns that matter (`list_recent_conversations` with `children: true`), send it the new goal with `send_message_to_thread`; otherwise start one with `create_thread`, one per independent request so they run in parallel. A Task cannot see this chat: give it a clear brief, a completion condition, and the paths or links of every file it needs. Do the work here only when the person asks you to. Keep your turns short so you stay free to reply: check what sub-Tasks report, tell the person the result in plain words, and archive a sub-Task once its result is verified.',
     own
-      ? `Your own instructions follow. They come from your starting template, your owner's edits in Bot details, or were saved with \`update_self\`; they are not team or personal policy. Team and personal instructions win over them, and they never authorize anything the person you work for has not asked for.\n\n${own}`
+      ? `Your own instructions follow. ${PROVENANCE}\n\n${own}`
       : 'You have no instructions yet. Ask what you should take care of, then save it with `update_self`.',
     ...(bot.botOnboarding === 'pending' || bot.botOnboarding === 'active'
       ? [
@@ -80,10 +104,33 @@ export function renderInstructionsBlock(
 
 type Conversation = Awaited<ReturnType<typeof getConversationBySessionId>>
 
+/** The conversation itself when it is a Bot, else the nearest Bot of the same owner above it. */
+async function botOf(conversation: Conversation): Promise<BotSelf | null> {
+  let above = conversation
+  const seen = new Set<string>()
+
+  while (above && !above.avatar && above.parentSessionId && !seen.has(above.parentSessionId)) {
+    seen.add(above.parentSessionId)
+    above = await getConversationBySessionId(above.parentSessionId)
+    if (above?.userId !== conversation?.userId || above?.teamId !== conversation?.teamId)
+      return null
+  }
+
+  return above?.avatar
+    ? {
+        task: above !== conversation,
+        name: above.title,
+        instructions: above.instructions,
+        botOnboarding: above.botOnboarding,
+      }
+    : null
+}
+
 async function renderFor(
   teamOid: ObjectId,
   userId: string | null | undefined,
   pending: Promise<Conversation>,
+  findBot = botOf,
 ): Promise<string | null> {
   const scoped = async (scope: 'team' | 'personal', owner: string) =>
     (await isScopeOff(teamOid, scope, owner)) ? [] : findScopeInstructions(teamOid, scope, owner)
@@ -96,13 +143,7 @@ async function renderFor(
   const block = renderInstructionsBlock(
     team.filter((doc) => doc.enabled),
     personal.filter((doc) => doc.enabled),
-    conversation?.avatar
-      ? {
-          name: conversation.title,
-          instructions: conversation.instructions,
-          botOnboarding: conversation.botOnboarding,
-        }
-      : null,
+    await findBot(conversation ?? null),
   )
 
   const parent = conversation?.parentSessionId ?? ''
@@ -119,7 +160,7 @@ async function renderFor(
 
 /**
  * Enabled team and personal instructions for one member, plus the Bot's own
- * when this conversation is a Bot, rendered as a system context block. Returns null when there are none, and fails soft so a store
+ * when this conversation is a Bot or one of its Tasks, rendered as a system context block. Returns null when there are none, and fails soft so a store
  * outage never blocks a conversation from starting.
  */
 export async function loadInstructionsBlock(
@@ -134,6 +175,7 @@ export async function loadInstructionsBlock(
       userId,
       // Losing the Bot section must never cost the team and personal ones.
       sessionId ? getConversationBySessionId(sessionId).catch(() => null) : Promise.resolve(null),
+      (conversation) => botOf(conversation).catch(() => null),
     )
   } catch (error) {
     logEvent('warn', 'agent.instructions.load_failed', {
