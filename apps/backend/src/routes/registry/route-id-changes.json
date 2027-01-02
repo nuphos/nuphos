@@ -1,3 +1,4 @@
 {
-  "teams.signInRegions.list": "GET /teams/:teamId/sign-in-regions"
+  "teams.signInRegions.list": "GET /teams/:teamId/sign-in-regions",
+  "internal.downloadHandoffRateLimit.create": "POST /internal/download-handoff-rate-limit"
 }
