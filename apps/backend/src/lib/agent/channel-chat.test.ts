@@ -569,6 +569,38 @@ describe('waking a channel’s agents', () => {
     expect(runs).toBe(2)
   })
 
+  // No cause was recorded for this wording, so every Bot's post ran one more turn that failed.
+  test('a Bot out of API credit is not woken by each Bot’s post, but is by a person’s', async () => {
+    let runs = 0
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId }) => {
+        if (sessionId !== 'agent-a') return { status: 'completed' }
+        runs++
+        throw new OpenAbRpcError(
+          '**Internal Error** (code: -32603)\nInternal error: Credit balance is too low',
+          -32603,
+          { code: -32603, message: 'Internal error: Credit balance is too low' },
+        )
+      },
+    })
+    const fromBot = async (text: string) => {
+      await say(text, agentSpeaker('agent-b'), 'agent-b')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    await fromBot('one')
+    await fromBot('two')
+    await fromBot('three')
+    expect(runs).toBe(1)
+
+    // A person waits for an answer, and may have added credit.
+    await say('still there?')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(runs).toBe(2)
+  })
+
   test('an agent whose owner left the team is not notified', async () => {
     departed = new Set(['agent-b-owner'])
     await say('hello')

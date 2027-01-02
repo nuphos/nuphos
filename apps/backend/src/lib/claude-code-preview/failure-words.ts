@@ -120,10 +120,11 @@ const CLAUDE_AUTH_FAILED =
  * Anthropic API key's own spend limit, OpenCode's newer `Free usage exceeded`, an OpenRouter
  * balance too low for the request (`This request requires more credits, or fewer max_tokens.` or
  * `Prompt tokens limit exceeded`) and DeepSeek's 402 as DeepSeek Harness fails the turn
- * (`turn failed: Insufficient Balance`), and Codex's API account out of quota (`Quota exceeded.`).
+ * (`turn failed: Insufficient Balance`), and an API account out of credit or quota (Claude Code's
+ * `Credit balance is too low`, Codex's `Quota exceeded.`).
  */
 const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|Quota exceeded\. Check your plan and billing details|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
+  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|Quota exceeded\. Check your plan and billing details|Credit balance is too low|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
 
 /**
  * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past

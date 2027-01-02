@@ -141,6 +141,14 @@ describe('outOfUsageUntilReset', () => {
     }
   })
 
+  test('an Anthropic API account out of credit is out of usage with no reset', () => {
+    const error = wrapped('Credit balance is too low')
+
+    expect(turnFailureCause(error)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(error)).toBe('Credit balance is too low')
+    expect(outOfUsageUntilReset(error)).toBe(false)
+  })
+
   test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {
     const error = new OpenAbRpcError(
       `**Internal Error** (code: -32603)\nInternal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit · resets Nov 25, 3am (UTC)\n> {"errorKind":"invalid_request"}`,
