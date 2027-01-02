@@ -9,13 +9,29 @@ import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-messages'
 
 // A computer's tunnel redials for about 20s after it drops, so a turn that finds it
-// offline waits in the queue, as one does whose account lookup failed. One still failing
-// after this will not pass soon; its senders are told.
+// offline waits in the queue. One still failing after this will not pass soon; its
+// senders are told. A failed account lookup waits in the queue too, for longer.
 const OFFLINE_GRACE_MS = config.agent.turnOfflineGraceMs
+const LOOKUP_QUICK_MS = 30_000
+const LOOKUP_MAX_WAIT_MS = 2 * 60_000
+
+const waitedMs = (since?: string) => (since ? Date.now() - Date.parse(since) : 0)
 
 /** Whether `message` has waited on its computer or account lookup for less than the grace. */
-export const withinOfflineGrace = (message: PendingUserMessage) =>
-  Date.now() - Date.parse(message.offlineSince ?? new Date().toISOString()) < OFFLINE_GRACE_MS
+export const withinOfflineGrace = (message: PendingUserMessage, graceMs = OFFLINE_GRACE_MS) =>
+  waitedMs(message.offlineSince) < graceMs
+
+/**
+ * When to try a failed account lookup again: at once while the failure is new, then after as
+ * long as it has lasted, up to two minutes. Each try reads the whole history.
+ */
+export function lookupRetryAfter(error: unknown, since?: string): string | undefined {
+  const waited = waitedMs(since)
+
+  if (!accountUnchecked(error) || waited < LOOKUP_QUICK_MS) return undefined
+
+  return new Date(Date.now() + Math.min(waited, LOOKUP_MAX_WAIT_MS)).toISOString()
+}
 
 /**
  * Since when a send has waited for its computer, when the connection closed before its prompt
@@ -30,8 +46,14 @@ export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
     ? (message.offlineSince ?? new Date().toISOString())
     : undefined
 
-export const reconnecting = (error: unknown, message: PendingUserMessage) =>
-  (agentHostAway(error) || accountUnchecked(error)) && withinOfflineGrace(message)
+/** Since when a turn has waited on its computer or account lookup, if it should wait more. */
+export function reconnectingSince(error: unknown, message: PendingUserMessage) {
+  const waits = accountUnchecked(error)
+    ? withinOfflineGrace(message, config.agent.accountLookupGraceMs)
+    : agentHostAway(error) && withinOfflineGrace(message)
+
+  return waits ? (message.offlineSince ?? new Date().toISOString()) : undefined
+}
 
 // Timed out, too early, rate limited: each passes with time, however long it takes.
 const RETRYABLE_STATUS = new Set([408, 425, 429])

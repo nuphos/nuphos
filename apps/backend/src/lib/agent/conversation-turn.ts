@@ -18,7 +18,7 @@ import { recordFailedFires } from './trigger-failed-runs'
 import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
-import { reconnecting, undeliveredLead } from './turn-offline'
+import { lookupRetryAfter, reconnectingSince, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
 import { keepingUnsaid, keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
@@ -167,18 +167,18 @@ export async function runTurn(
       })
       .catch(async (error: unknown) => {
         // Requeue transient refusals after a delay. Another replica handles draining.
-        const offline = reconnecting(error, head)
+        // Only an unbroken run of offline or unchecked tries counts; out of usage waits for its reset.
+        const offlineSince = reconnectingSince(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
         const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
-        // Only an unbroken run of offline or unchecked tries counts; out of usage waits for its reset.
-        const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
 
-        if (!offline && !draining && !limited && !refusedForNow(error)) throw error
+        if (!offlineSince && !draining && !limited && !refusedForNow(error)) throw error
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           offlineSince,
+          retryAfter: lookupRetryAfter(error, offlineSince),
         }).catch(keepingUnsaid(data, fresh))
         taken = []
         // A channel it is asked again in says why, once per post, however often it retries.

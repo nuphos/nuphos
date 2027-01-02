@@ -121,10 +121,12 @@ export async function requeueTurnQueue(
     usage,
     waiting = false,
     offlineSince,
+    retryAfter: later,
   }: {
     usage?: NonNullable<PendingUserMessage['usageHold']> | false
     waiting?: boolean
     offlineSince?: string
+    retryAfter?: string
   } = {},
 ): Promise<void> {
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
@@ -150,7 +152,7 @@ export async function requeueTurnQueue(
   const wait = Math.min(REFUSED_WAIT_MS * 2 ** doublings, USAGE_WAIT_MS)
   const retryAfter = resetAhead
     ? new Date(reset).toISOString()
-    : (waited && new Date(now + wait).toISOString()) || undefined
+    : (waited && new Date(now + wait).toISOString()) || later
 
   // A refused turn already closed its stream with `queued` + `atlas-stream-done`,
   // and clients ignore any activeRun whose streamId already ended. Rotate the

@@ -416,11 +416,25 @@ test('a wake whose account lookup fails waits in the queue, then runs', async ()
   expect(notices()).toHaveLength(0)
 })
 
+test('a lookup failing for minutes keeps the wake queued, with a longer gap', async () => {
+  uncheckedUntil(() => false)
+  await enqueuePendingUserMessage('owner', 'target', {
+    ...threadMessage(),
+    offlineSince: new Date(Date.now() - 10 * 60_000).toISOString(),
+  })
+
+  await startQueuedTurn('owner', 'target')
+  const [waiting] = await listPendingUserMessages('owner', 'target')
+
+  expect(Date.parse(waiting?.retryAfter ?? '') - Date.now()).toBeGreaterThan(60_000)
+  expect(notices()).toHaveLength(0)
+})
+
 test('an account lookup still failing past the grace tells the sender', async () => {
   uncheckedUntil(() => false)
   await enqueuePendingUserMessage('owner', 'target', {
     ...threadMessage(),
-    offlineSince: new Date(Date.now() - 61_000).toISOString(),
+    offlineSince: new Date(Date.now() - 61 * 60_000).toISOString(),
   })
 
   await expect(startQueuedTurn('owner', 'target')).rejects.toThrow('workspace routing')
