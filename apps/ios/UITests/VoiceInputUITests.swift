@@ -29,8 +29,9 @@ final class VoiceInputUITests: XCTestCase {
         XCTAssertFalse(input.exists, "Send left the transcription in the input")
     }
 
-    /// Account → Voice input picks the Chinese characters, and the next take is written in them.
-    func testPickingTraditionalChineseWritesTheTakeInIt() throws {
+    /// Account → Voice input shows the Chinese characters choice, and a take is written in the chosen ones.
+    /// The choice arrives as a launch argument, so no other test inherits it.
+    func testTraditionalChineseChoiceWritesTheTakeInIt() throws {
         let app = try launch([
             "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": ["status": 204],
             "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": ["status": 200, "body": ["text": "我们用 GitHub 发布软件", "language": "chinese"]],
