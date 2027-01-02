@@ -1,8 +1,3 @@
 {
-  "admin.agent.stats.list": "GET /admin/agent/stats",
-  "admin.finops.summary.list": "GET /admin/finops/summary",
-  "admin.finops.teams.users.list": "GET /admin/finops/teams/:teamId/users",
-  "admin.finops.teams.users.sessions.list": "GET /admin/finops/teams/:teamId/users/:userId/sessions",
-  "admin.overview.list": "GET /admin/overview",
   "teams.signInRegions.list": "GET /teams/:teamId/sign-in-regions"
 }
