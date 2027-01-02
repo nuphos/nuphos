@@ -1,13 +1,13 @@
 import { memo, useMemo } from 'react'
 
-import { tryParseChartPayload } from '../components/agent/chartPayload'
-import { Table } from '../components/Table'
-import { t } from '../i18n'
+import { tryParseChartPayload } from '../chartPayload'
+import { Table } from '../../Table'
+import { t } from '../../../i18n'
 
-import { DashboardPanelChart } from './DashboardPanelChart'
+import { PanelOutputChart } from './PanelOutputChart'
 
-import type { DashboardPanelOutput } from './schema'
-import type { Column } from '../components/Table'
+import type { PanelOutput } from './panelOutput'
+import type { Column } from '../../Table'
 
 function formatValue(value: number, unit: 'usd' | 'count' | 'percent'): string {
   if (unit === 'usd')
@@ -21,7 +21,7 @@ function formatValue(value: number, unit: 'usd' | 'count' | 'percent'): string {
   return value.toLocaleString()
 }
 
-function ScalarView({ output }: { output: Extract<DashboardPanelOutput, { kind: 'scalar' }> }) {
+function ScalarView({ output }: { output: Extract<PanelOutput, { kind: 'scalar' }> }) {
   const up = (output.deltaPct ?? 0) > 0
   const down = (output.deltaPct ?? 0) < 0
 
@@ -43,7 +43,7 @@ function ScalarView({ output }: { output: Extract<DashboardPanelOutput, { kind: 
   )
 }
 
-type TableOutput = Extract<DashboardPanelOutput, { kind: 'table' }>
+type TableOutput = Extract<PanelOutput, { kind: 'table' }>
 // The output contract is positional — rows carry no id of their own — so the
 // emitted order is the identity the resize/sort state keys off.
 type TableRow = { index: number; cells: TableOutput['rows'][number] }
@@ -107,7 +107,7 @@ export const PanelOutputView = memo(
     storageKey,
     fill = false,
   }: {
-    output: DashboardPanelOutput
+    output: PanelOutput
     storageKey?: string
     /** Fill the parent's height, as a resizable home card does. */
     fill?: boolean
@@ -125,7 +125,7 @@ export const PanelOutputView = memo(
         </div>
       )
 
-    return <DashboardPanelChart payload={payload} fill={fill} />
+    return <PanelOutputChart payload={payload} fill={fill} />
   },
 )
 

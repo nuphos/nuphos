@@ -17,8 +17,6 @@ export function tabFields(tab: WorkspaceTabState | null) {
     s3Detail: tab?.s3Detail ?? null,
     architectureDetail: tab?.architectureDetail ?? null,
     designDetail: tab?.designDetail ?? null,
-    nuphosDashboard: tab?.nuphosDashboard ?? null,
-    nuphosDashboards: tab?.nuphosDashboards,
     linearNav: tab?.linearNav ?? null,
     connectorDetail: tab?.connectorDetail ?? null,
     awsDetail: tab?.awsDetail ?? null,

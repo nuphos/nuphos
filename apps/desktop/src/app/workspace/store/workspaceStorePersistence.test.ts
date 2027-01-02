@@ -4,6 +4,7 @@ import { beforeEach, test } from 'node:test'
 import { emptyNavigation } from '../../../lib/app-routes/parseShared.ts'
 import { serializeWorkspace } from '../../workspacePersistence.ts'
 import { createWorkspaceTab, createWorkspaceTabFromNavigation } from '../../workspaceTabFactory.ts'
+import { MAIN_PAGE_BUCKET_KEY } from './workspaceState.ts'
 import {
   LEGACY_WORKSPACE_TABS_STORAGE_KEY,
   NO_SESSION_TAB_BUCKET_KEY,
@@ -103,31 +104,38 @@ test('restores a tab saved on Connectors on the agent home, its history included
   assert.equal(legacy.active, 'team.agent')
 })
 
-test('restores a Cost Management tab as Dashboards with its open dashboard', () => {
+test('restores a tab saved on a retired dashboard as the Board with the same id', () => {
   const tab = createWorkspaceTab(TEAM)
-  const legacySnapshot = {
-    ...tab.navHistory[0],
-    active: 'team.cost-management',
-    costDashboard: { dashboardId: 'dash-1', dashboardName: 'AWS spend' },
-  }
+  const snapshot = tab.navHistory[0]
+  const ref = { dashboardId: 'dash-1', dashboardName: 'AWS spend' }
+  const saved = [
+    { ...snapshot, active: 'team.cost-management', costDashboard: ref },
+    { ...snapshot, active: 'team.dashboards', nuphosDashboard: ref },
+    // Stats could hold a dashboard open on itself.
+    { ...snapshot, active: 'team.home', nuphosDashboard: ref },
+    { ...snapshot, active: 'team.dashboards', filter: 'x', nuphosDashboard: null },
+  ]
   const state = hydrateWorkspaceState({
-    s: {
-      tabs: [
-        { navHistory: [legacySnapshot], navHistoryIndex: 0, title: 'AWS spend' },
-        { navHistory: [{ ...legacySnapshot, costDashboard: null }], title: 'Cost Management' },
-      ] as PersistedWorkspaceBySession[string]['tabs'],
+    [MAIN_PAGE_BUCKET_KEY]: {
+      tabs: saved.map((entry) => ({
+        navHistory: [entry],
+        navHistoryIndex: 0,
+        title: 'Cost Management',
+      })) as PersistedWorkspaceBySession[string]['tabs'],
       activeIndex: 0,
     },
   })
-  const [open, list] = state.buckets.s.tabs
 
-  assert.equal(open.active, 'team.dashboards')
-  assert.deepEqual(open.nuphosDashboard, { dashboardId: 'dash-1', dashboardName: 'AWS spend' })
-  assert.equal(open.navHistory[0].active, 'team.dashboards')
-  assert.equal(open.restoredTitle, 'AWS spend')
-  assert.equal(list.active, 'team.dashboards')
-  assert.equal(list.nuphosDashboard, null)
-  assert.equal(list.restoredTitle, 'Dashboards')
+  assert.deepEqual(
+    state.buckets[MAIN_PAGE_BUCKET_KEY].tabs.map((restored) => [restored.active, restored.filter]),
+    [
+      ['team.boards', 'dash-1'],
+      ['team.boards', 'dash-1'],
+      ['team.boards', 'dash-1'],
+      ['team.boards', ''],
+    ],
+  )
+  assert.equal(state.buckets[MAIN_PAGE_BUCKET_KEY].tabs[0].restoredTitle, 'Boards')
 })
 
 test('writes every resident session and skips churn that does not change navigation', () => {

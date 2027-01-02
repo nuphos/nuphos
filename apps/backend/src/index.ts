@@ -9,12 +9,15 @@ import { config } from '@/config'
 import { app, websocket } from '@/index-app'
 import { seedBotFaces } from '@/lib/agent/bot-faces'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
-import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
+import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
+import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
+import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
+import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
+import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -23,13 +26,10 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
-import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
-import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
-import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
+import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
-import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
 import { initTriggerScheduler } from '@/lib/agent/trigger-scheduler'
 import { quiesceAgentWorkers, closeAgentWorkerQueues } from '@/lib/agent/worker-shutdown'
 import { validateAwsOidcConfig } from '@/lib/byos/aws-oidc'
@@ -39,7 +39,6 @@ import {
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
 import { startCrashReportCleanup } from '@/lib/crash-reports'
-import { startDashboardPanelRecovery } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
 import { watchDevLauncher } from '@/lib/dev-launcher-watchdog'
@@ -103,7 +102,7 @@ await startupStep('personal_token_expiry', backfillPersonalTokenExpiry)
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
 installQueuedTurnStarter(startQueuedTurn)
 installRuntimeWake((teamId, endpoint) => void wakeOnRuntime(teamId, endpoint))
-await startupStep('dashboard_refresh', () => dashboardRefreshScheduler.init())
+await startupStep('dashboard_refresh', () => Promise.resolve(dashboardRefreshScheduler.init()))
 if (await startupStep('trigger_scheduler', initTriggerScheduler)) {
   logEvent('info', 'backend.trigger_scheduler.ready')
 }
@@ -174,7 +173,6 @@ logEvent('info', 'backend.server.listening', {
 
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
-startDashboardPanelRecovery()
 void unwatchExternalRecords().catch((error: unknown) => {
   logError('backend.migration.external_watchers_failed', error)
 })

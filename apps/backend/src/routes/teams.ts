@@ -25,7 +25,7 @@ import { boardsRoutes } from '@/routes/boards'
 import { cloudflareAccountsRoutes } from '@/routes/cloudflare-accounts'
 import { teamClusters } from '@/routes/clusters'
 import { connectorOAuthRoutes } from '@/routes/connector-oauth'
-import { costDashboardsRoutes, nuphosDashboardsRoutes } from '@/routes/dashboards'
+import { registerRetiredDashboardRoutes } from '@/routes/dashboards-retired'
 import { databaseConnectionsRoutes } from '@/routes/database-connections'
 import { designsRoutes } from '@/routes/designs'
 import { discordAgentRoutes } from '@/routes/discord-agent'
@@ -69,6 +69,7 @@ import { teamConnectorsRoutes } from '@/routes/team-connectors'
 import { teamMeetingsRoutes } from '@/routes/team-meetings'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
+import { registerAgentMemoryRoute } from '@/routes/teams/agent-memory'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import {
@@ -77,7 +78,6 @@ import {
 } from '@/routes/teams/conversation-auth'
 import { registerTeamEncryptionRoutes } from '@/routes/teams/encryption'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
-import { registerAgentMemoryRoute } from '@/routes/teams/agent-memory'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
@@ -252,9 +252,7 @@ teamScoped.route('/architecture-diagrams', architectureDiagramsRoutes)
 teamScoped.route('/designs', designsRoutes)
 teamScoped.route('/board-folders', boardFoldersRoutes)
 teamScoped.route('/boards', boardsRoutes)
-teamScoped.route('/dashboards', nuphosDashboardsRoutes)
-// Alias for desktop builds that predate the Dashboards rename.
-teamScoped.route('/cost-dashboards', costDashboardsRoutes)
+registerRetiredDashboardRoutes(teamScoped)
 teamScoped.route('/agent-triggers', teamAgentTriggersRoutes)
 teamScoped.route('/agent-reminders', teamAgentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)

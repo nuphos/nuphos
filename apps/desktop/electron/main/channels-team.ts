@@ -2,7 +2,6 @@ import * as atlas from '../atlas'
 import * as discordInstall from '../discord-install'
 import * as slackInstall from '../slack-install'
 
-import { dashboardChannels } from './channels-dashboards'
 import { designChannels } from './channels-designs'
 import { skillChannels } from './channels-skills'
 import { teamBoardChannels } from './channels-team-boards'
@@ -125,7 +124,6 @@ export const teamChannels = {
   ) => atlas.archSaveDiagram(teamId, diagramId, patch),
   'arch:deleteDiagram': (_e: unknown, teamId: string, diagramId: string) =>
     atlas.archDeleteDiagram(teamId, diagramId),
-  ...dashboardChannels,
   ...skillChannels,
   ...designChannels,
   ...teamBoardChannels,

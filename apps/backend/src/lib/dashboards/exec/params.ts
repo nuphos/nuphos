@@ -50,55 +50,6 @@ export function presetWindow(
   }
 }
 
-/** Advance a saved rolling default before refresh. Compare-and-set prevents
- * concurrent preset, custom-range or granularity edits from being overwritten;
- * reload and retry when another writer wins. */
-export async function advanceRelativeWindow(dashboard: NuphosDashboard): Promise<NuphosDashboard> {
-  let current = dashboard
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (!current.rangePreset) return current
-    const { periodStart, periodEnd } = presetWindow(current.rangePreset)
-    const cur = current.timeRange
-
-    if (
-      cur.periodStart.getTime() === periodStart.getTime() &&
-      cur.periodEnd.getTime() === periodEnd.getTime()
-    ) {
-      return current
-    }
-    const timeRange: DashboardTimeRange = {
-      periodStart,
-      periodEnd,
-      ...(cur.granularity ? { granularity: cur.granularity } : {}),
-    }
-    const updated = await nuphosDashboards().findOneAndUpdate(
-      {
-        _id: current._id,
-        teamId: current.teamId,
-        rangePreset: current.rangePreset,
-        'timeRange.periodStart': cur.periodStart,
-        'timeRange.periodEnd': cur.periodEnd,
-        // Match granularity exactly, including its absence, so a granularity
-        // change also fails the CAS.
-        'timeRange.granularity': cur.granularity ?? { $exists: false },
-      },
-      { $set: { timeRange, updatedAt: new Date() } },
-      { returnDocument: 'after' },
-    )
-
-    if (updated) return updated
-    // Lost the race to a concurrent edit — reload the authoritative doc and retry
-    // against it rather than executing panels with stale parameters.
-    const latest = await nuphosDashboards().findOne({ _id: current._id, teamId: current.teamId })
-
-    if (!latest) return current
-    current = latest
-  }
-
-  return (await nuphosDashboards().findOne({ _id: current._id, teamId: current.teamId })) ?? current
-}
-
 /** Merge the dashboard's authoritative timeRange with the panel's staticParams
  *  into a canonical, JSON-safe object plus a stable hash. The time window ALWAYS
  *  comes from the dashboard — panels never carry their own. Same script + same
@@ -178,42 +129,6 @@ export function panelSnapshotKey(
   const { paramsHash } = resolveParams(dashboard, panel)
 
   return { codeHash, paramsHash }
-}
-
-/** Resolve the snapshot each panel currently displays: the newest run (any
- *  status) matching the panel's CURRENT (script version, params) under the
- *  dashboard's time range. This binds the displayed snapshot to the current time
- *  window rather than "whatever ran most recently", so switching to an
- *  already-computed range shows that range's immutable snapshot. Batch-loaded to avoid N+1 reads. */
-export async function resolvePanelSnapshots(
-  teamId: ObjectId,
-  dashboard: NuphosDashboard,
-  panels: DashboardPanel[],
-): Promise<Map<string, DashboardPanelSnapshot>> {
-  const out = new Map<string, DashboardPanelSnapshot>()
-  // Each lookup follows the compound panel/script/params index and stops after
-  // one document. A single `$or` + global sort must materialize every matching
-  // historical snapshot (including large chart outputs) before choosing one,
-  // which is especially slow against the remote Mongo used by local dev.
-
-  await Promise.all(
-    panels.map(async (panel) => {
-      try {
-        const { codeHash, paramsHash } = panelSnapshotKey(dashboard, panel)
-        const row = await dashboardPanelSnapshots()
-          .find({ teamId, panelId: panel._id, codeHash, paramsHash })
-          .sort({ requestedAt: -1 })
-          .limit(1)
-          .next()
-
-        if (row) out.set(panel._id.toHexString(), row)
-      } catch {
-        // Panel with no script version yet — nothing to display.
-      }
-    }),
-  )
-
-  return out
 }
 
 /** Older windows of the selected rolling preset that still overlap the view.
