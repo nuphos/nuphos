@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useLayoutEffect, useRef } from 'react'
 
 import { findThumbnail, flyImage } from './imageFlight'
@@ -87,7 +88,11 @@ export function ZoomableImage({
       ref={attachViewport}
       // Keeps Chromium from making the scroller a tab stop of its own once its content overflows.
       tabIndex={-1}
-      className="h-full w-full overflow-auto overscroll-contain outline-none"
+      // Fit has nothing to scroll, and a scrollbar there would shrink the size Fit is measured from.
+      className={clsx(
+        'h-full w-full overscroll-contain outline-none',
+        enlarged ? 'overflow-auto' : 'overflow-hidden',
+      )}
       style={{ touchAction: 'none', cursor: enlarged ? 'zoom-out' : 'zoom-in' }}
       onPointerDown={(event) => {
         if (event.button !== 0) return
