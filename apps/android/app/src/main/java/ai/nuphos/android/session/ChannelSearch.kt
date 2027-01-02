@@ -49,7 +49,7 @@ class ChannelSearch(private val readBefore: suspend (Int) -> AgentConversationDe
         failed = false
         while (next > 0) try {
             val page = readBefore(next)
-            val read = page.messages.mapNotNull(ChannelPost::from)
+            val read = withContext(Dispatchers.Default) { page.messages.mapNotNull(ChannelPost::from) }
             val (sealed, open) = read.partition { TeamText.UNREADABLE in it.text }
             val more = withContext(Dispatchers.Default) {
                 open.asReversed().filter { !it.isRecord && it.text.isNotEmpty() }
