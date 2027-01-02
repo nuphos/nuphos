@@ -115,7 +115,7 @@ and every 6 hours). Updates are downloaded silently and installed on next quit.
 
    ```json
    "entitlements": "build/entitlements.mac.plist",
-   "entitlementsInherit": "build/entitlements.mac.plist"
+   "entitlementsInherit": "build/entitlements.mac.inherit.plist"
    ```
 
    `entitlements.mac.plist` already exists.

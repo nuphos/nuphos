@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import electron from 'vite-plugin-electron/simple'
 
-import { buildSidebarGestures } from './scripts/build-sidebar-gestures.ts'
+import { buildNativeModules } from './scripts/build-native.ts'
 
 import type { Plugin } from 'vite'
 
@@ -40,7 +40,7 @@ export default defineConfig({
   optimizeDeps: { include: ['fflate'] },
   plugins: [
     react(),
-    { name: 'sidebar-native-gestures', buildStart: buildSidebarGestures },
+    { name: 'native-modules', buildStart: buildNativeModules },
     keepModulesCached,
     electron({
       main: {

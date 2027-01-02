@@ -25,6 +25,7 @@
     "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "posthog-node": "^5.35.2",
+    "tldts": "^7.6.9",
     "undici": "^7.30.5"
   },
   "devDependencies": {
@@ -70,7 +71,6 @@
     "eslint-plugin-sonarjs": "4.2.3",
     "eslint-plugin-unicorn": "80.0.0",
     "fflate": "0.8.3",
-    "motion": "^12.40.0",
     "frimousse": "0.4.0",
     "globals": "^17.5.0",
     "happy-dom": "^21.0.4",
@@ -78,6 +78,7 @@
     "katex": "^0.19.1",
     "lucide-react": "^1.11.0",
     "monaco-editor": "^0.58.0",
+    "motion": "^12.40.0",
     "node-api-headers": "^1.9.0",
     "opencc-js": "1.4.2",
     "postcss": "^8.5.23",
@@ -155,7 +156,7 @@
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Nuphos uses automation to notify Computer Use when an agent turn ends.",
         "NSMicrophoneUsageDescription": "Nuphos uses the microphone for voice input."

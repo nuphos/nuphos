@@ -6,6 +6,7 @@ import { logError } from './browser-extensions/log.ts'
 import { browserSession } from './browser-extensions/manage.ts'
 import { watchBrowserPasskeys } from './browser-passkeys.ts'
 import { grantsMicrophone } from './media-permission.ts'
+import { serveNativePasskeys } from './native-passkeys.ts'
 import { initWebviewGuard } from './webview-guard.ts'
 
 /**
@@ -16,6 +17,7 @@ import { initWebviewGuard } from './webview-guard.ts'
 export function initBrowserSessions() {
   initWebviewGuard()
   watchBrowserPasskeys(browserSession())
+  serveNativePasskeys(browserSession())
   // The app's own session: the composer's voice input may use the microphone. Every other
   // permission is still granted, as Electron does when a session has no handler.
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
