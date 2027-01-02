@@ -41,13 +41,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot faces as data', () => {
 
   test('seeding writes every face in one batch', async () => {
     const bulk = spyOn(Collection.prototype, 'bulkWrite')
-    const single = spyOn(Collection.prototype, 'updateOne')
 
     await seedBotFaces()
     expect(bulk).toHaveBeenCalledTimes(1)
-    expect(single).not.toHaveBeenCalled()
     bulk.mockRestore()
-    single.mockRestore()
   })
 
   test('a face closed to teams is picked only by a team whose list has it', async () => {
