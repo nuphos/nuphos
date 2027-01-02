@@ -82,7 +82,8 @@ export function SecretCard({
           () => false,
         )
 
-        // Nothing is sent yet, so the value stays to try again or to send without the Vault.
+        // The runtime has the file, but the agent is not told yet: the value stays to try
+        // again or to go on without the Vault.
         if (!kept) return setPhase('vault')
       }
       setValues((current) => current.map(() => ''))
@@ -248,7 +249,7 @@ export function SecretCard({
         {phase === 'vault' && vault.on && (
           <div className="mt-1.5 text-[12px] text-status-danger">
             {t(
-              'Could not save it to your Vault, so nothing was sent. Try again, or untick the box to send it without saving.',
+              'The value is on the computer that asked for it, but it could not be saved to your Vault. Try again, or untick the box to continue without saving.',
             )}
           </div>
         )}

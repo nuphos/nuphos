@@ -515,7 +515,10 @@ test('a name the Vault already has must be changed before sending, so no item is
     await card.tick()
     assert.match(card.text(), /already has an item with this name/)
     assert.equal(card.submit()?.disabled, true)
-    await card.type('input[aria-label="Vault item name"]', 'cloudflare-2')
+    await card.type('label input[maxlength]', 'my key')
+    assert.match(card.text(), /Use letters, numbers, dots, underscores or hyphens/)
+    assert.equal(card.submit()?.disabled, true)
+    await card.type('label input[maxlength]', 'cloudflare-2')
     assert.equal(card.submit()?.disabled, false)
     await card.send()
     assert.ok(card.calls.some(([call, name]) => call === 'set' && name === 'cloudflare-2'))
@@ -524,17 +527,20 @@ test('a name the Vault already has must be changed before sending, so no item is
   }
 })
 
-test('when the Vault refuses, nothing is sent and unticking sends the same value', async () => {
+test('when the Vault refuses, the card says where the value is, and unticking sends it', async () => {
   const card = await vaultCard({ refuse: () => true })
 
   try {
     await card.type('input[type="password"]', 'fictional-value')
     await card.tick()
     await card.send()
-    assert.match(card.text(), /Could not save it to your Vault, so nothing was sent\./)
+    assert.match(
+      card.text(),
+      /The value is on the computer that asked for it, but it could not be saved to your Vault\./,
+    )
     assert.ok(!card.calls.some(([call]) => call === 'send'))
     await card.tick()
-    assert.doesNotMatch(card.text(), /Could not save it to your Vault/)
+    assert.doesNotMatch(card.text(), /could not be saved to your Vault/)
     await card.send()
     assert.ok(card.calls.some(([call]) => call === 'send'))
   } finally {

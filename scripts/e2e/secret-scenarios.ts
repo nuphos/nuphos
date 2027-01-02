@@ -5,13 +5,19 @@ import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 type VaultApi = {
   vaultStatus: () => Promise<{ thisDeviceId: string | null }>
   vaultEnroll: () => Promise<unknown>
   vaultItems: () => Promise<{ name: string; deviceIds: string[] }[]>
   vaultGet: (name: string) => Promise<string>
+  vaultSet: (
+    name: string,
+    value: string,
+    deviceIds: string[],
+    updatedAt: string | null,
+  ) => Promise<void>
   vaultDelete: (name: string) => Promise<void>
   vaultRemoveDevice: (deviceId: string) => Promise<void>
 }
@@ -27,6 +33,8 @@ async function secretCard(page: Page, marker: string, value: string) {
 
   return card
 }
+
+const sendButton = (card: Locator) => card.getByRole('button', { name: 'Send securely' })
 
 export const secretScenarios: Scenario[] = [
   {
@@ -70,6 +78,8 @@ export const secretScenarios: Scenario[] = [
   {
     // #9665: a secret typed into the card had to be typed again to keep it in the Vault.
     name: 'a secret typed into its card is also saved to the Vault, only when ticked',
+    // The name taken on purpose below.
+    expected: /"path":"\/vault\/items\/E2E_API_KEY","status":409,"error_code":"vault_item_changed"/,
     run: async (page) => {
       const value = 'fictional-e2e-value'
       const keep = 'Also save to my Vault'
@@ -81,7 +91,7 @@ export const secretScenarios: Scenario[] = [
           document.documentElement.classList.add(next)
         }, name)
       const card = await secretCard(page, 'secret-vault', value)
-      const submit = card.getByRole('button', { name: 'Send securely' })
+      const submit = sendButton(card)
 
       // This computer is not in the vault: the card says so, and sending still works unticked.
       await theme('light')
@@ -100,9 +110,30 @@ export const secretScenarios: Scenario[] = [
       await added.getByLabel('Vault item name').waitFor()
       for (const name of ['dark', 'light'] as const) {
         await theme(name)
-        await added.screenshot({ path: `${artifacts}/secret-vault-${name}.png` })
+        await added.screenshot({
+          path: `${artifacts}/secret-vault-${name}.png`,
+          animations: 'disabled',
+        })
       }
-      await added.getByRole('button', { name: 'Send securely' }).click()
+
+      // Another app takes the name first, so the save fails: the card says where the value is.
+      await until('the ticked card can be sent', () => sendButton(added).isEnabled())
+      await page.evaluate(async () => {
+        const { api } = window as unknown as { api: VaultApi }
+        const { thisDeviceId } = await api.vaultStatus()
+
+        await api.vaultSet('E2E_API_KEY', 'fictional-e2e-earlier', [thisDeviceId ?? ''], null)
+      })
+      await sendButton(added).click()
+      await added.getByText(/could not be saved to your Vault/).waitFor()
+      await added.getByText(/already has an item with this name/).waitFor()
+      await added.screenshot({ path: `${artifacts}/secret-vault-failed.png` })
+      must(
+        (await page.getByText('Saved on the runtime').count()) === 0,
+        'the card to stay open when the Vault refuses',
+      )
+      await added.getByLabel('Vault item name').fill('E2E_API_KEY_CARD')
+      await sendButton(added).click()
       await page.getByText('Saved on the runtime and in your Vault.').last().waitFor()
       await page.screenshot({ path: `${artifacts}/secret-vault-saved.png` })
       const saved = await page.evaluate(async () => {
@@ -110,15 +141,17 @@ export const secretScenarios: Scenario[] = [
 
         return {
           items: await api.vaultItems(),
-          value: await api.vaultGet('E2E_API_KEY'),
+          value: await api.vaultGet('E2E_API_KEY_CARD'),
+          earlier: await api.vaultGet('E2E_API_KEY'),
           device: (await api.vaultStatus()).thisDeviceId,
         }
       })
 
       must(saved.value === value, 'the Vault to hold the value typed into the card')
+      must(saved.earlier === 'fictional-e2e-earlier', 'the item already there to be kept')
       must(
-        JSON.stringify(saved.items.map(({ name, deviceIds }) => [name, deviceIds])) ===
-          JSON.stringify([['E2E_API_KEY', [saved.device]]]),
+        JSON.stringify(saved.items.find(({ name }) => name === 'E2E_API_KEY_CARD')?.deviceIds) ===
+          JSON.stringify([saved.device]),
         'one new item only this computer can read',
       )
       must(
@@ -131,15 +164,12 @@ export const secretScenarios: Scenario[] = [
 
       await again.getByText(keep).click()
       await again.getByText(/already has an item with this name/).waitFor()
-      must(
-        await again.getByRole('button', { name: 'Send securely' }).isDisabled(),
-        'a taken name to be changed first',
-      )
+      must(await sendButton(again).isDisabled(), 'a taken name to be changed first')
       await again.screenshot({ path: `${artifacts}/secret-vault-taken.png` })
       await again.getByText(keep).click()
-      await again.getByRole('button', { name: 'Send securely' }).click()
+      await sendButton(again).click()
       await page.getByText('Saved on the runtime.').last().waitFor()
-      must((await items()).length === 1, 'an unticked secret to stay out of the Vault')
+      must((await items()).length === 2, 'an unticked secret to stay out of the Vault')
 
       // Leaves the account without a vault, as the scenarios after this one expect.
       await page.evaluate(async () => {
@@ -147,6 +177,7 @@ export const secretScenarios: Scenario[] = [
         const { thisDeviceId } = await api.vaultStatus()
 
         await api.vaultDelete('E2E_API_KEY')
+        await api.vaultDelete('E2E_API_KEY_CARD')
         if (thisDeviceId) await api.vaultRemoveDevice(thisDeviceId)
       })
     },

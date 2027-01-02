@@ -27,6 +27,7 @@ export function SecretVaultSave({
 /** The item's name and the computers that can read it, or why this computer cannot save one. */
 function VaultTarget({ vault, disabled }: Parameters<typeof SecretVaultSave>[0]) {
   const note = 'text-[11.5px] text-tertiary'
+  const caption = 'mb-1 block text-[12px] text-tertiary'
 
   if (vault.failed) return <p className={note}>{t('Couldn’t load your vault.')}</p>
   if (vault.loading) return <p className={note}>{t('Checking Nuphos Vault…')}</p>
@@ -40,35 +41,46 @@ function VaultTarget({ vault, disabled }: Parameters<typeof SecretVaultSave>[0])
     )
 
   return (
-    <>
-      <input
-        aria-label={t('Vault item name')}
-        aria-invalid={vault.taken || undefined}
-        className={`${inputClasses} font-mono`}
-        value={vault.name}
-        maxLength={128}
-        disabled={disabled}
-        onChange={(event) => vault.setName(event.target.value)}
-      />
+    <fieldset className="contents" disabled={disabled}>
+      <label>
+        <span className={caption}>{t('Vault item name')}</span>
+        <input
+          aria-invalid={vault.taken || vault.invalid || undefined}
+          className={`${inputClasses} font-mono`}
+          value={vault.name}
+          maxLength={128}
+          onChange={(event) => vault.setName(event.target.value)}
+        />
+      </label>
       {vault.taken && (
         <p className="text-[11.5px] text-status-danger">
           {t('Your vault already has an item with this name. Choose another name.')}
         </p>
       )}
-      <VaultSharePicker
-        variant="field"
-        devices={vault.devices}
-        thisDeviceId={vault.thisDevice.id}
-        chosen={vault.deviceIds}
-        shared={[]}
-        onChange={vault.setPicked}
-        onReplaceValue={() => {
-          // A new item: its value is the one typed into the card.
-        }}
-      />
+      {vault.invalid && (
+        <p className="text-[11.5px] text-status-danger">
+          {t(
+            'Use letters, numbers, dots, underscores or hyphens, starting with a letter or number.',
+          )}
+        </p>
+      )}
+      <div>
+        <p className={caption}>{t('Shared with')}</p>
+        <VaultSharePicker
+          variant="field"
+          devices={vault.devices}
+          thisDeviceId={vault.thisDevice.id}
+          chosen={vault.deviceIds}
+          shared={[]}
+          onChange={vault.setPicked}
+          onReplaceValue={() => {
+            // A new item: its value is the one typed into the card.
+          }}
+        />
+      </div>
       <p className={note}>
         {t('Anyone who can use a computer you share with can read this item.')}
       </p>
-    </>
+    </fieldset>
   )
 }

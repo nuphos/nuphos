@@ -24,6 +24,7 @@ export function useSecretVault(secretName: string) {
   const enrolled = thisDevice?.state === 'enrolled'
   const items = useQuery({ ...vaultItemsQuery(userId), enabled: on && enrolled })
   const taken = Boolean(items.data?.some((item) => item.name === name.trim()))
+  const invalid = !VAULT_NAME.test(name.trim())
   const deviceIds = picked ?? (thisDevice ? [thisDevice.id] : [])
 
   return {
@@ -33,6 +34,7 @@ export function useSecretVault(secretName: string) {
     name,
     setName,
     taken,
+    invalid,
     deviceIds,
     setPicked,
     devices: status.data?.devices ?? [],
@@ -41,7 +43,7 @@ export function useSecretVault(secretName: string) {
     failed: status.isError || items.isError,
     loading: status.isPending,
     /** Whether the secret can be sent: nothing to save, or everything needed to save it. */
-    ready: !on || (enrolled && items.isSuccess && !taken && VAULT_NAME.test(name.trim())),
+    ready: !on || (enrolled && items.isSuccess && !taken && !invalid),
     async save(value: string) {
       try {
         // As a new item: a name taken since the list was read is refused, never replaced.
