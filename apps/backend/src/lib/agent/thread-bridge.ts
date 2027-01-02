@@ -262,7 +262,8 @@ export async function setAgentThreadParent(
   parentThreadId: string | null,
 ) {
   await authorizeThreadActor(actor)
-  const result = await setConversationParent(threadId, actor.userId, actor.teamId, parentThreadId)
+  const { userId, teamId } = actor
+  const result = await setConversationParent(threadId, userId, teamId, parentThreadId, actor)
 
   if (result === 'not_found') throw new Error('Thread must be a conversation you own in this team.')
   if (result === 'invalid_parent') {

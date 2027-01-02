@@ -48,7 +48,11 @@ remain the discovery path.
 the sidebar, such as a manager session collecting the threads it coordinates;
 a null parent unlinks it. It is the same operation as
 `PUT /agent/conversations/:sessionId/parent`, with the same ownership and team
-checks, and refuses a parent nested below the thread.
+checks, and refuses a parent nested below the thread. An agent's move, by the
+tool or an agent token, is also refused when it would change whose credentials
+and mode the thread uses, except to those of the conversation that calls the
+tool. The owner makes such a move in the app. For the same reason an agent token
+cannot take the avatar away from a Bot that is nested.
 
 `archive_thread` archives a conversation the actor owns in the current team,
 or restores it with `archived=false`. The current conversation is supported.

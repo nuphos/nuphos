@@ -21,6 +21,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { pruneAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { avatarBodyLimit } from '@/routes/auth'
 
 import { agent } from './router'
@@ -55,7 +56,9 @@ agent.patch('/conversations/:sessionId/avatar', async (c) => {
   if (avatar && avatar !== conversation.avatar && (await faceUnavailable(teamId, avatar)))
     throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
-  if (!(await setConversationAvatar(sessionId, avatar, userId, background))) {
+  const byAgent = isAgentCredential(c.get('cliToken'))
+
+  if (!(await setConversationAvatar(sessionId, avatar, userId, background, byAgent))) {
     if (body.data.avatar !== null && !conversation.avatar)
       throw new AppError(400, 'invalid_request', 'Only a Bot has a face to change')
     throw new AppError(404, 'not_found', 'Conversation not found')
