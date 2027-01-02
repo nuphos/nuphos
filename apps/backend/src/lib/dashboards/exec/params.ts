@@ -117,20 +117,6 @@ export function panelExecutionPrincipal(panel: DashboardPanel, authoredBy: strin
   return ObjectId.isValid(authoredBy) ? authoredBy : panel.createdBy
 }
 
-/** The (codeHash, paramsHash) identifying the immutable snapshot a panel
- *  currently displays under the dashboard's time range — its head script version
- *  plus resolved params. Used to resolve which stored snapshot is "current" so
- *  switching to an already-computed range shows that range's snapshot. */
-export function panelSnapshotKey(
-  dashboard: NuphosDashboard,
-  panel: DashboardPanel,
-): { codeHash: string; paramsHash: string } {
-  const { codeHash } = headCode(panel)
-  const { paramsHash } = resolveParams(dashboard, panel)
-
-  return { codeHash, paramsHash }
-}
-
 /** Older windows of the selected rolling preset that still overlap the view.
  * Hash the complete params so changes to static params or granularity never
  * inherit unrelated output. Month views never fall back across a month boundary.

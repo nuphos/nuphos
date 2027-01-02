@@ -13,7 +13,7 @@ your source identity explicitly, or leave every author historical. Confirm
 Import always creates a new team. It cannot target, merge into or overwrite an
 existing team. The importer is its sole administrator. Invite teammates after
 completion; historical roles do not grant membership. Email-domain auto-join
-and local computer sharing are reset. Triggers and dashboard schedules remain
+and local computer sharing are reset. Triggers remain
 disabled, and Board runners arrive unscheduled. Runtime sessions, credentials and computers must be reconnected.
 
 ## Included data
@@ -21,7 +21,7 @@ disabled, and Board runners arrive unscheduled. Runtime sessions, credentials an
 One team's portable settings and default layout, current and former membership
 attribution, team instructions, team memories/playbooks, UTF-8 skill source,
 conversation text and sender attribution, Bot/group-chat relationships, Plans,
-team dashboards and their panel source, team Boards, diagrams, designs, and
+team Boards, Dashboards not yet converted into Boards, diagrams, designs, and
 conversation-owned triggers.
 Triggers retain only their owning conversation reference (`targetSessionId`),
 without source user ownership, creator, or execution-principal fields, and remain disabled.
@@ -48,10 +48,11 @@ workspace archives, file binaries, tool payloads, traces, journal chains,
 personal knowledge, billing or telemetry. `not-migrated.json` lists reconnect
 categories, connector references and unavailable items. It creates no bindings.
 
-Personal dashboards belong to their creator and are not exported, along with
-their panels and any home pins of those panels. They are not listed in
-`not-migrated.json`. To bring one into the new team, its creator moves it to
-Team before the export.
+Boards replaced Dashboards. An archive can still carry team Dashboards that were
+never converted, and their panel source, and import turns each one into a team
+Board with unscheduled runners and moves its home pins. An empty Dashboard, or
+one with more than 25 panels, is stored but no page shows it. Personal
+Dashboards are not exported.
 
 ### Boards
 
@@ -65,7 +66,7 @@ Runners arrive without a schedule or credential access, attributed to a
 historical identity, so none can run until someone saves it again and sets its
 schedule. Boards with runners are listed in `not-migrated.json`.
 
-A dashboard that was converted into a Board is not exported: its Board is. If
+A Dashboard that was converted into a Board is not exported: its Board is. If
 that Board was deleted or is no longer shared with the team, neither leaves, and
 `not-migrated.json` lists the dashboard.
 
