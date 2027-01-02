@@ -146,7 +146,6 @@ export function BoxRow({
       <span className="mr-4 flex items-center gap-1.5 text-[12px] text-secondary">{stateLine}</span>
     ),
     busy,
-    here: thisComputer,
     onAdd: setup.add,
     onSelect,
     ...(own && { onSignIn: setup.signIn }),
@@ -157,14 +156,12 @@ export function BoxRow({
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
-          teamId={teamId}
           device={device}
           agents={agents}
           starting={settingUp || restart !== undefined}
           away={away}
           dim={dim}
           busy={busy}
-          here={thisComputer}
           onSelect={onSelect}
           onAdd={setup.add}
           canAdd={state === 'running'}

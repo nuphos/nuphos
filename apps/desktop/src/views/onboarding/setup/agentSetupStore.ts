@@ -30,7 +30,7 @@ export function openAgentSetup(teamId?: string): void {
   set({ kind: 'local', teamId })
 }
 
-/** Settings › Runtimes' own "Add new runtime" dialog, e.g. for a cloud runtime. */
+/** Settings › Computers' own Add computer dialog, e.g. for a cloud runtime. */
 export function openAddRuntime(teamId: string): void {
   set({ kind: 'runtime', teamId })
 }

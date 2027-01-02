@@ -7,6 +7,7 @@ import { useThisComputer } from '../../../hooks/useThisComputer'
 import { t } from '../../../i18n'
 import { agentName } from '../../../lib/agentName'
 import { agentProvider } from '../../../types/runtime'
+import { AddAccountDialog } from '../../../views/settings/AddAccountDialog'
 import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
 import { fieldClass } from '../../ui/input-group'
@@ -64,8 +65,6 @@ export type RuntimeControl = {
   loading?: boolean
   error?: string | null
   onSettings?: () => void
-  /** New conversation: add a team agent in place, without leaving the conversation. */
-  onAddAgent?: () => void
   /** New conversation, and the team has no agent to run: sending sets one up, the draft waits. */
   onConnectAgent?: () => void
   /** A pick that needs the user's go-ahead before it takes effect. */
@@ -101,7 +100,6 @@ export function RuntimeSelector({
   error,
   onSettings,
   sessionId,
-  onAddAgent,
   confirm,
   hero = false,
   emptyLabel,
@@ -131,6 +129,10 @@ export function RuntimeSelector({
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
   const [internalOpen, setInternalOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const addable = teamId && onSelect && !selectDisabled
+  // An open conversation stays where it is: picking is what moves it.
+  const added = sessionId ? undefined : onSelect
   const open = menuOpen ?? internalOpen
   const setOpen = (next: boolean) => {
     setInternalOpen(next)
@@ -203,6 +205,9 @@ export function RuntimeSelector({
   return (
     <>
       {dialogs}
+      {adding && teamId && (
+        <AddAccountDialog teamId={teamId} onClose={() => setAdding(false)} onAdded={added} />
+      )}
       <RuntimeMoveConfirm confirm={confirm} />
       <Menu open={open} onOpenChange={setOpen}>
         {trigger ? (
@@ -273,14 +278,15 @@ export function RuntimeSelector({
               />
             ))}
           </div>
-          {(onAddAgent ?? onSettings) && (
+          {(addable || onSettings) && (
             <>
               {groups.length > 0 && <MenuSeparator />}
-              {onAddAgent ? (
-                <MenuItem icon={<Plus className="h-3.5 w-3.5" />} onClick={onAddAgent}>
-                  {t('Add new runtime')}
+              {addable && (
+                <MenuItem icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAdding(true)}>
+                  {t('Add account…')}
                 </MenuItem>
-              ) : (
+              )}
+              {onSettings && (
                 <MenuItem icon={<Settings2 className="h-3.5 w-3.5" />} onClick={onSettings}>
                   {t('Manage computers and runtimes')}
                 </MenuItem>

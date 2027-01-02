@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 
 import { shots } from './custom-provider-scenarios.ts'
 import { home } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { addAccount, openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -24,8 +24,7 @@ export const codexDeviceCodeScenarios: Scenario[] = [
       try {
         ;({ deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh()))
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-        await page.getByRole('menuitem', { name: 'Codex', exact: true }).click()
+        await addAccount(page, hostname(), 'Codex')
         await page.getByLabel('Runtime name').fill(label)
         await page.getByRole('button', { name: 'Continue' }).click()
         const copy = page.getByRole('button', { name: 'Copy sign-in code' })

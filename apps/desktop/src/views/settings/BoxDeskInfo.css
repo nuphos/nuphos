@@ -172,15 +172,12 @@
 
 /* A touch smaller than elsewhere, so a row of agents stays light on the machine. */
 .desk-agents button {
-  width: 28px;
   height: 28px;
-  padding: 0;
 }
 
 /* Every runtime behind one button: the CLIs' marks, how many there are, and a chevron. */
 .desk-agents .desk-runtimes {
   position: relative;
-  width: auto;
   max-width: 100%;
   gap: 5px;
   padding: 0 8px;
@@ -204,7 +201,7 @@
   margin-right: 1px;
 }
 
-/* The box's card has room for the count and + on one line, not for the marks as well. */
+/* The box's card is narrow, so the count goes without the marks. */
 .desk-side .desk-runtimes {
   gap: 2px;
   padding: 0 5px;
@@ -217,10 +214,6 @@
 
 .desk-side .desk-agents button {
   height: 26px;
-}
-
-.desk-side .desk-agents button:not(.desk-runtimes) {
-  width: 26px;
 }
 
 @media (prefers-reduced-motion: reduce) {

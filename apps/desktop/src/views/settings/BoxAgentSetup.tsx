@@ -1,4 +1,4 @@
-import { Check, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { api } from '../../api'
@@ -15,7 +15,7 @@ import { isThisComputer } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
 import { isCustomProviderAgent, ownSignIn, pendingInstance } from './agentPresentation'
-import { Stepper } from './BoxAgentSetupParts'
+import { AccountReady, NameField, Stepper } from './BoxAgentSetupParts'
 import { agentNameTaken, defaultAgentName } from './boxPresentation'
 import { localProviderCalls, remoteProviderCalls } from './customProviderCalls'
 import { draftIncomplete, draftValue, providerDraft } from './customProviderDraft'
@@ -23,44 +23,56 @@ import { CustomProviderFields } from './CustomProviderFields'
 import { AntigravityTerminal } from './AntigravityTerminal'
 import { RuntimeLoginBody } from './RuntimeLoginBody'
 import { RuntimeLoginActions } from './RuntimeLoginDialog'
-import { Field } from './shared'
-import { inputClasses } from './styles'
 import { useRuntimeLogin } from './useRuntimeLogin'
 
 import type { CustomProviderAgent } from '../../api'
 import type { AgentDevice, DeviceAgentInstance, LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
+import type { ReactNode } from 'react'
 
 const FORM = 'box-agent-setup-form'
 
 /**
- * A new agent on a Box, in one dialog: its settings, then its sign-in. It exists only once
- * signed in: made pending when the settings are confirmed, and removed again unless the
- * sign-in succeeds. `onDone` gets its runtime id when it does. An agent may take a provider of
- * its own instead, which saved on its computer stands in for the sign-in. On this
- * computer, the sign-in the provider's own CLI has is one way to sign in: it lists that agent
- * again instead (#6501).
+ * A new account on a computer: `picker` chooses what and where, then it signs in. Made pending
+ * on Continue and removed unless the sign-in succeeds. A provider of its own, or on this
+ * computer the CLI's own sign-in, can stand in for the sign-in (#6501).
  */
 export function BoxAgentSetup({
   teamId,
   device,
   provider,
   agents,
+  picker,
+  blocked: unavailable,
+  onStart,
+  onHandoff,
   onDone,
 }: {
   teamId: string
   device: AgentDevice
   provider: LocalAgentProvider
   agents: RuntimeInstance[]
+  /** The first step's choice of CLI and computer, which set `provider` and `device`. */
+  picker: ReactNode
+  /** The chosen computer cannot take an account now. */
+  blocked: boolean
+  /** Continue was pressed: the choice holds from here. */
+  onStart: () => void
+  /** Continue hands over to this instead of making an account here. */
+  onHandoff?: () => void
   onDone: (runtimeId: string | null) => void
 }) {
   const { label, account } = agentProvider(provider)
-  const [name, setName] = useState(() => defaultAgentName(agents, provider))
+  const [typed, setName] = useState<string | null>(null)
+  const name = typed ?? defaultAgentName(agents, provider)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<DeviceAgentInstance | null>(null)
   const [ready, setReady] = useState(false)
   const [terminal, setTerminal] = useState(false)
-  const [draft, setDraft] = useState(() => providerDraft(undefined, 'none'))
+  // What was typed for one CLI's provider is not carried to another's.
+  const [kept, setKept] = useState({ provider, draft: providerDraft(undefined, 'none') })
+  const draft = kept.provider === provider ? kept.draft : providerDraft(undefined, 'none')
+  const setDraft = (next: typeof draft) => setKept({ provider, draft: next })
   const [providerError, setProviderError] = useState<string | null>(null)
   const left = useRef(false)
   const body = useRef<HTMLDivElement>(null)
@@ -80,7 +92,10 @@ export function BoxAgentSetup({
   const wizard = provider === 'antigravity' && onThisComputer
   const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
-  const blocked = creating || !name.trim() || (custom !== undefined && draftIncomplete(draft))
+  const blocked =
+    creating ||
+    unavailable ||
+    (!onHandoff && (!name.trim() || (custom !== undefined && draftIncomplete(draft))))
   // Idle until the agent exists; then it starts at once, the backend waiting for the agent.
   // Never with a provider of its own: ready already, it has no sign-in to start.
   const login = useRuntimeLogin(
@@ -178,16 +193,22 @@ export function BoxAgentSetup({
       onClose={() => void leave()}
       title={
         ready
-          ? t('{name} runtime added', { name: label })
+          ? t('{name} account added', { name: label })
           : created
             ? t('Sign in with {account}', { account })
-            : t('New {name} runtime', { name: label })
+            : t('Add account')
       }
-      description={t('{name} · {computer}', { name: label, computer: device.label })}
+      description={
+        created || ready
+          ? t('{name} · {computer}', { name: label, computer: device.label })
+          : t('Claude Code, Codex and more. Each runs on a computer.')
+      }
       headerLeading={
-        <span className="mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line-control">
-          <AgentProviderIcon provider={provider} className="h-5 w-5" />
-        </span>
+        (created || ready) && (
+          <span className="mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line-control">
+            <AgentProviderIcon provider={provider} className="h-5 w-5" />
+          </span>
+        )
       }
       headerDivider={ready}
       closeOnBackdrop={false}
@@ -215,15 +236,7 @@ export function BoxAgentSetup({
     >
       {!ready && <Stepper step={created ? 1 : 0} />}
       {ready ? (
-        <div className="flex flex-col items-center gap-2 px-5 py-8 text-center" role="status">
-          <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-success text-white">
-            <Check className="h-6 w-6" strokeWidth={3} />
-          </span>
-          <p className="text-[15px] font-medium text-main">
-            {t('{name} is ready on {computer}', { name: label, computer: device.label })}
-          </p>
-          <p className="text-[13px] text-secondary">{t('Bots and tasks can now run on it.')}</p>
-        </div>
+        <AccountReady name={label} computer={device.label} />
       ) : instance && terminal ? (
         <AntigravityTerminal
           instance={instance}
@@ -257,34 +270,21 @@ export function BoxAgentSetup({
           className="space-y-4 p-5"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!blocked) void create()
+            // The dialog may be opened inside a form, and submit bubbles through its portal.
+            event.stopPropagation()
+            if (blocked) return
+            onStart()
+            if (onHandoff) onHandoff()
+            else void create()
           }}
         >
-          <Field
-            label={t('Name')}
-            hint={
-              taken
-                ? t('Another runtime on this computer already has this name.')
-                : t(
-                    'How this runtime appears on the computer and when choosing a runtime for a Bot or task.',
-                  )
-            }
-          >
-            <input
-              aria-label={t('Runtime name')}
-              className={inputClasses}
-              value={name}
-              maxLength={100}
-              required
-              autoFocus
-              spellCheck={false}
-              autoComplete="off"
-              disabled={creating}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-          {ownProvider && (
+          {picker}
+          {!onHandoff && (
+            <NameField value={name} taken={taken} disabled={creating} onChange={setName} />
+          )}
+          {ownProvider && !onHandoff && (
             <CustomProviderFields
+              key={ownProvider}
               modal
               provider={ownProvider}
               draft={draft}

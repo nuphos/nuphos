@@ -1,11 +1,16 @@
 import clsx from 'clsx'
-import { Box, Laptop } from 'lucide-react'
+import { Box, Circle, CircleDot, Laptop, Play } from 'lucide-react'
 
+import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
 import { RENTED_COMPUTER_DESCRIPTION } from './boxCreatePresentation'
+import { BOX_BADGE, boxActions, boxState } from './boxPresentation'
+import { outdatedNotice } from './computerOutdated'
 import { StepActions } from './StepActions'
+import { useComputerOwner } from './useComputerOwner'
 
+import type { AgentDevice } from '../../api'
 import type { ReactNode } from 'react'
 
 /** One option card in Add agent: an icon, a title and what it does. */
@@ -19,7 +24,7 @@ export function Choice({
 }: {
   icon: ReactNode
   title: string
-  description: string
+  description: ReactNode
   selected?: boolean
   disabled?: boolean
   onClick: () => void
@@ -86,6 +91,60 @@ export function AddAgentChoices({
           {t('Cancel')}
         </button>
       </StepActions>
+    </div>
+  )
+}
+
+/** A computer to add an account on, disabled while it cannot take one, with why. */
+export function ComputerOption({
+  teamId,
+  device,
+  here,
+  selected,
+  onSelect,
+  onResume,
+}: {
+  teamId: string
+  device: AgentDevice
+  here: boolean
+  selected: boolean
+  onSelect: () => void
+  onResume: () => void
+}) {
+  const owner = useComputerOwner(teamId, device)
+  const state = boxState(device)
+  const outdated = outdatedNotice(device, here)
+  // Out of date is only a warning: the backend refuses the few runtimes such a Nuphos cannot take.
+  const ready = state === 'running'
+  const resumable = device.box !== undefined && boxActions(state).resume
+  let status = [
+    BOX_BADGE[state].label,
+    here && t('This computer'),
+    owner?.name && t('Shared by {name}', { name: owner.name }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  if (!device.box && !ready) status = t('Offline · open Nuphos on it')
+  else if (outdated && ready) status = `${outdated.text} · ${outdated.hint}`
+  const Mark = selected ? CircleDot : Circle
+
+  return (
+    <div className="flex items-center gap-2">
+      <Choice
+        icon={<Mark aria-hidden className="h-4 w-4" />}
+        title={device.label}
+        description={status}
+        selected={selected}
+        disabled={!ready}
+        onClick={onSelect}
+      />
+      {resumable && (
+        <Button size="sm" type="button" variant="secondary" onClick={onResume}>
+          <Play className="h-3 w-3" />
+          {t('Resume')}
+        </Button>
+      )}
     </div>
   )
 }

@@ -16,7 +16,7 @@ Antigravity 是 Google 的编程 Agent CLI（`agy`）。在 Nuphos 中连接为[
 ## 系统要求与安装
 
 - **Antigravity CLI：** `agy` **1.5.26 或更高版本**（已有安装可运行 `agy update` 升级）。
-- **Nuphos 宿主机版本（使用 `+` 添加额外运行环境时）：** Nuphos 桌面版 **0.157.1 或更高版本**，或 Nuphos CLI **0.37.3 或更高版本**。
+- **Nuphos 宿主机版本（添加额外账号时）：** Nuphos 桌面版 **0.157.1 或更高版本**，或 Nuphos CLI **0.37.3 或更高版本**。
 
 要在电脑或服务器上手动安装 `agy`，请运行：
 
@@ -63,7 +63,7 @@ Nuphos 会先检查 `PATH` 中的每个目录，再依次检查以下备用目�
 
 <Steps>
   <Step title="打开 Antigravity 登录">
-    在 Nuphos 桌面版 App 中打开**设置** → **电脑**，找到电脑卡片后，点击 **+** → **登录 Antigravity**（如果尚未添加则选择 **Antigravity**），或选中变暗的 Antigravity 图块并点击**登录**。
+    在 Nuphos 桌面版 App 中打开**设置** → **电脑**，找到电脑卡片后，点击**添加账号**，在**更多运行环境**里选择 **Antigravity** 并点击**继续**，或选中变暗的 Antigravity 图块并点击**登录**。
   </Step>
   <Step title="在浏览器中打开 Google">
     选择 **Google account**，然后点击**打开 Google**。在点击此按钮前，Nuphos 不会自动打开浏览器。
@@ -193,7 +193,7 @@ gcloud auth application-default login --project <PROJECT_ID>
 
 ### 沿用终端登录与独立存储
 
-- **macOS 和 Windows：** 本机默认的 Antigravity 运行环境会与终端中的 `agy` 共用操作系统钥匙串，已有的终端登录会自动沿用，切换账号时两边会同步更新。通过 **+** 额外添加的 Antigravity 运行环境使用独立文件存储，并以未登录状态开始。
+- **macOS 和 Windows：** 本机默认的 Antigravity 运行环境会与终端中的 `agy` 共用操作系统钥匙串，已有的终端登录会自动沿用，切换账号时两边会同步更新。通过**添加账号**额外添加的 Antigravity 运行环境使用独立文件存储，并以未登录状态开始。
 - **Linux：** Nuphos 不会将 `DBUS_SESSION_BUS_ADDRESS` 传给运行环境，因此**任何** Linux 电脑都不会与终端中的 `agy` 共用登录——Linux 上的每个 Antigravity 运行环境均使用独立文件存储，并以未登录状态开始。不过，在 Linux 上使用桌面版**自定义提供商**保存 API 密钥时，**确实需要**已解锁的操作系统钥匙串（GNOME Keyring 或 KWallet）。
 
 ### 从 iPhone、iPad 或 Android 登录

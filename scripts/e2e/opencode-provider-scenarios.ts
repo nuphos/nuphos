@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 
 import { artifacts, home, scratch, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
-import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
+import { addAccount, escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Server } from 'node:http'
@@ -99,8 +99,7 @@ async function shot(page: Page, name: string) {
 /** Adds an OpenCode named `label` on this computer, its provider chosen in the same dialog. */
 async function addOpenCode(page: Page, label: string, baseUrl: string, model: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-  await page.getByRole('menuitem', { name: 'OpenCode', exact: true }).click()
+  await addAccount(page, hostname(), 'OpenCode')
   await page.getByLabel('Runtime name').fill(label)
   await page.getByRole('combobox', { name: 'Provider' }).click()
   if (model === 'model-a') await shot(page, '1-provider-select')
@@ -176,9 +175,9 @@ export const opencodeProviderScenarios: Scenario[] = [
         await openComputers(page)
         const computer = (
           (await page
-            .getByRole('button', { name: `New runtime on ${hostname()}` })
+            .getByRole('button', { name: `Add account on ${hostname()}` })
             .getAttribute('aria-label')) ?? ''
-        ).replace('New runtime on ', '')
+        ).replace('Add account on ', '')
 
         await page.keyboard.press('Escape')
         await addOpenCode(page, 'Acme gateway A', a.url, 'model-a')

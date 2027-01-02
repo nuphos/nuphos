@@ -42,7 +42,7 @@ Hermes Agent supports multiple model providers — including Nous Portal, OpenAI
     Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
   </Step>
   <Step title="Start the sign-in">
-    Choose **+** → **Hermes Agent** (or **Sign in to Hermes Agent**), or open the card's runtimes list, select Hermes Agent and choose **Sign in**.
+    Choose **Add account** on the card, pick **Hermes Agent** (under **More runtimes** if it isn't shown) and choose **Continue**. For an account that is signed out, you can also open the card's runtimes list, select Hermes Agent and choose **Sign in**.
   </Step>
   <Step title="Choose a provider and authorize">
     Pick your model provider from the list and follow the API key, device-code, or browser authorization step. Pick the default model when asked.
@@ -53,7 +53,7 @@ You'll know it worked when Hermes Agent shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-On your own computer, if `hermes` was already signed in in your terminal (`~/.hermes/auth.json`) the first time Nuphos set up the agents on this computer, Nuphos links that login file automatically and keeps the rest of its configuration separate. It also copies the `model` section of your terminal's `~/.hermes/config.yaml`, which names your provider and model, unless that section holds a key, other extra settings, or an endpoint address with sign-in details or parameters in it. Hermes Agent starts signed in only when that section names a provider or your login holds an OpenRouter credential. Otherwise sign in inside Nuphos, adding Hermes Agent with **+** if it is not on the computer's card. A runtime you add later with **+** starts signed out. Signing out in Nuphos removes only the link and never touches your terminal login. To use the terminal sign-in in either case, remove the runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**.
+On your own computer, if `hermes` was already signed in in your terminal (`~/.hermes/auth.json`) the first time Nuphos set up the agents on this computer, Nuphos links that login file automatically and keeps the rest of its configuration separate. It also copies the `model` section of your terminal's `~/.hermes/config.yaml`, which names your provider and model, unless that section holds a key, other extra settings, or an endpoint address with sign-in details or parameters in it. Hermes Agent starts signed in only when that section names a provider or your login holds an OpenRouter credential. Otherwise sign in inside Nuphos, adding Hermes Agent with **Add account** if it is not on the computer's card. A runtime you add later with **Add account** starts signed out. Signing out in Nuphos removes only the link and never touches your terminal login. To use the terminal sign-in in either case, remove the runtime if it is still on the card, add it with **Add account** and choose **Use this computer's sign-in**.
 
 ## Models, usage, and limits
 

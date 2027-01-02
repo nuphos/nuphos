@@ -10,7 +10,7 @@ import { must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
 import { findRuntime } from './runtime-list.ts'
 import { signIn } from './step-up-scenarios.ts'
-import { newTask, openComputers, pickInRow, send, turnFailed } from './ui.ts'
+import { addAccount, newTask, openComputers, pickInRow, send, turnFailed } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -69,8 +69,8 @@ const customListed = (page: Page, stack: Stack, listed: boolean) =>
   )
 
 const openCustomAcp = async (page: Page) => {
-  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-  await page.getByRole('menuitem', { name: 'Custom ACP' }).click()
+  await addAccount(page, hostname(), 'Custom ACP')
+  await page.getByRole('button', { name: 'Continue' }).click()
 }
 
 /** Runs `add` with a new task's composer open, and returns once it has read the models of the
@@ -92,16 +92,15 @@ async function addAndAwaitModelRead(page: Page, add: () => Promise<void>) {
 
 export const customRuntimeScenarios: Scenario[] = [
   {
-    name: 'a program set from the New runtime menu is saved and listed as the custom runtime',
+    name: 'a program set from Add account is saved and listed as the custom runtime',
     run: async (page, stack) => {
       mkdirSync(dir, { recursive: true })
       writeFileSync(program, PROGRAM, { mode: 0o755 })
       await openComputers(page)
-      await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-      await page.getByRole('menuitem', { name: 'Custom ACP' }).waitFor()
+      await addAccount(page, hostname(), 'Custom ACP')
       await page.waitForTimeout(500)
-      await page.screenshot({ path: join(artifacts, 'custom-runtime-0-menu.png') })
-      await page.getByRole('menuitem', { name: 'Custom ACP' }).click()
+      await page.screenshot({ path: join(artifacts, 'custom-runtime-0-dialog.png') })
+      await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByRole('button', { name: 'What to enter in each field' }).waitFor()
       await page.getByLabel('Command (absolute path)').fill(program)
       await page.waitForTimeout(500)

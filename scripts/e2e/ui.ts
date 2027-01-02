@@ -233,3 +233,13 @@ export async function turnFailed(page: Page, sentence: string) {
       (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
   )
 }
+
+/** Opens Add account on `computer` and picks the runtime; Continue is left to the caller. */
+export async function addAccount(page: Page, computer: string, runtime: string) {
+  await page.getByRole('button', { name: `Add account on ${computer}`, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add account' })
+
+  if (runtime !== 'Claude Code' && runtime !== 'Codex')
+    await dialog.getByRole('button', { name: 'More runtimes' }).click()
+  await dialog.getByRole('button', { name: new RegExp(`^${runtime}`) }).click()
+}

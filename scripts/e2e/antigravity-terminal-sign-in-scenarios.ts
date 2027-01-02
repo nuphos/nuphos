@@ -4,7 +4,7 @@ import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { artifacts, home } from './processes.ts'
-import { openComputers } from './ui.ts'
+import { addAccount, openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -26,8 +26,7 @@ export const antigravityTerminalSignInScenarios: Scenario[] = [
         })
         ;({ deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh()))
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-        await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await addAccount(page, hostname(), 'Antigravity')
         await page.getByLabel('Runtime name').fill(label)
         await page.getByRole('button', { name: 'Continue' }).click()
         await page.getByRole('button', { name: 'Sign in in a terminal' }).click()
