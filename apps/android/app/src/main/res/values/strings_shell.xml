@@ -208,4 +208,8 @@
     <string name="shell_step_up_email_body">This needs a recent sign-in. Enter the 6-digit code sent to %1$s.</string>
     <string name="shell_step_up_no_new_code">No new code was sent. Enter the last one if you just got it, or try again later.</string>
     <string name="shell_step_up_continue">Continue</string>
+    <string name="shell_voice_chinese_characters">Chinese characters</string>
+    <string name="shell_voice_chinese_auto">Auto</string>
+    <string name="shell_voice_chinese_simplified">Simplified</string>
+    <string name="shell_voice_chinese_traditional">Traditional</string>
 </resources>

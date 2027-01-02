@@ -183,4 +183,8 @@
     <string name="shell_step_up_email_body">Esto requiere un inicio de sesión reciente. Introduce el código de 6 dígitos enviado a %1$s.</string>
     <string name="shell_step_up_no_new_code">No se envió ningún código nuevo. Introduce el último si lo acabas de recibir o vuelve a intentarlo más tarde.</string>
     <string name="shell_step_up_continue">Continuar</string>
+    <string name="shell_voice_chinese_characters">Caracteres chinos</string>
+    <string name="shell_voice_chinese_auto">Automático</string>
+    <string name="shell_voice_chinese_simplified">Simplificado</string>
+    <string name="shell_voice_chinese_traditional">Tradicional</string>
 </resources>

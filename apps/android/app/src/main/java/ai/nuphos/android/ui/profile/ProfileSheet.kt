@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import ai.nuphos.android.voice.ChineseScript
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -217,7 +218,7 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
             LanguageContent(AppLanguage.picked(context), onPick = { AppLanguage.pick(context, it) })
         }
         if (voicePage) PushedPage(stringResource(R.string.shell_voice_input), { voicePage = false }, titleTag = "voice-title") {
-            VoiceInputContent { ai.nuphos.android.voice.VoiceSettingsField(voiceServices) }
+            VoiceInputContent(voiceServices.settings) { ai.nuphos.android.voice.VoiceSettingsField(voiceServices) }
         }
         if (dataSharingPage) PushedPage(stringResource(R.string.account_data_sharing), { dataSharingPage = false }, titleTag = "data-sharing-title") {
             DataSharingContent(
@@ -410,13 +411,25 @@ private fun <T> ProfileChoices(options: List<Pair<T, String>>, selected: T, tag:
 }
 
 @Composable
-internal fun VoiceInputContent(voiceSettings: @Composable () -> Unit) {
+internal fun VoiceInputContent(settings: ai.nuphos.android.voice.VoiceSettings, voiceSettings: @Composable () -> Unit) {
+    var script by remember { mutableStateOf(runCatching { settings.chineseScript }.getOrDefault(ChineseScript.Auto)) }
     ProfilePageColumn {
         ProfileGroup(
             tag = "voice",
             footer = "${stringResource(R.string.shell_voice_subscription)} ${stringResource(R.string.shell_voice_prompt_help)}",
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { voiceSettings() }
+        }
+        ProfileGroup(title = stringResource(R.string.shell_voice_chinese_characters), tag = "voice-chinese") {
+            ProfileChoices(
+                listOf(
+                    ChineseScript.Auto to stringResource(R.string.shell_voice_chinese_auto),
+                    ChineseScript.Simplified to stringResource(R.string.shell_voice_chinese_simplified),
+                    ChineseScript.Traditional to stringResource(R.string.shell_voice_chinese_traditional),
+                ),
+                selected = script,
+                tag = { "voice-chinese-${it.name.lowercase()}" },
+            ) { picked -> runCatching { settings.chineseScript = picked }.onSuccess { script = picked } }
         }
     }
 }

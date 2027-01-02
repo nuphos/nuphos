@@ -127,6 +127,30 @@ test('keeps the transcript when the first Chinese language listed is Simplified'
   assert.equal(await dictationText(chinese, 'zh-TW', ['zh-Hans-CN']), traditional)
 })
 
+test('a Simplified or Traditional choice overrides the languages and region', async () => {
+  const simplified = '我们用 GitHub 发布软件'
+  const traditional = '我們用 GitHub 發佈軟件'
+
+  assert.equal(
+    await dictationText({ text: simplified, language: 'chinese' }, 'zh-CN', [], '', 'traditional'),
+    traditional,
+  )
+  assert.equal(
+    await dictationText(
+      { text: traditional, language: 'chinese' },
+      'zh-TW',
+      ['zh-Hant-TW'],
+      'TW',
+      'simplified',
+    ),
+    simplified,
+  )
+  assert.equal(
+    await dictationText({ text: '這裡', language: null }, 'en', [], '', 'simplified'),
+    '這裡',
+  )
+})
+
 test('silence reads as level 0 and a full-scale signal as nearly 1', () => {
   assert.equal(levelFromSamples(new Uint8Array(64).fill(128)), 0)
   assert.equal(levelFromSamples([]), 0)

@@ -13,8 +13,14 @@ import java.util.Locale
 
 const val DEFAULT_WHISPER_PROMPT = "Nuphos, Claude Code, Codex, GitHub, Linear, Slack, Discord."
 
+/** Which Chinese characters a transcript is written in, picked in Account. */
+enum class ChineseScript { Auto, Simplified, Traditional }
+
 interface VoiceSettings {
     var prompt: String
+    var chineseScript: ChineseScript
+        get() = ChineseScript.Auto
+        set(_) {}
 }
 
 /** Provider keys are retired without reading or copying their value. Prompt storage stays separate. */
@@ -35,6 +41,9 @@ class DeviceVoiceSettings(context: Context) : VoiceSettings {
     override var prompt: String
         get() = promptPrefs.getString("prompt", DEFAULT_WHISPER_PROMPT) ?: DEFAULT_WHISPER_PROMPT
         set(value) { check(promptPrefs.edit().putString("prompt", value).commit()) { "Could not save the prompt." } }
+    override var chineseScript: ChineseScript
+        get() = ChineseScript.entries.firstOrNull { it.name == promptPrefs.getString("chinese-script", null) } ?: ChineseScript.Auto
+        set(value) { check(promptPrefs.edit().putString("chinese-script", value.name).commit()) { "Could not save the choice." } }
 }
 
 /** Captures a single account/workspace permission context; never prints its bearer. */
@@ -54,8 +63,13 @@ class VoiceServices(
     val chineseScript: (String) -> String = { text ->
         val locales = LocaleList.getDefault()
         val region = Resources.getSystem().configuration.locales[0].country
-        if (wantsTraditional(List(locales.size()) { locales[it] }, region)) Transliterator.getInstance("Hans-Hant").transliterate(text)
-        else text
+        val script = settings.chineseScript
+        when {
+            script == ChineseScript.Simplified -> Transliterator.getInstance("Hant-Hans").transliterate(text)
+            script == ChineseScript.Traditional || wantsTraditional(List(locales.size()) { locales[it] }, region) ->
+                Transliterator.getInstance("Hans-Hant").transliterate(text)
+            else -> text
+        }
     },
     val microphonePermissionGranted: () -> Boolean = { false },
 )

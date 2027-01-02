@@ -305,6 +305,7 @@ private struct AppearanceSettingsView: View {
 #if os(iOS)
 private struct VoiceInputSettingsView: View {
     @AppStorage(Whisper.promptKey) private var whisperPrompt = Whisper.defaultPrompt
+    @AppStorage(Whisper.chineseScriptKey) private var chineseScript = Whisper.ChineseScript.auto
 
     var body: some View {
         List {
@@ -317,6 +318,15 @@ private struct VoiceInputSettingsView: View {
                 }
             } footer: {
                 Text("The prompt sets the writing style and spells names Whisper doesn't know, such as products and services. Voice input is included with a Nuphos subscription; recordings are transcribed by OpenAI Whisper.", comment: "Legal text")
+            }
+            .listRowBackground(Theme.surface)
+            Section {
+                Picker("Chinese characters", selection: $chineseScript) {
+                    Text("Auto").tag(Whisper.ChineseScript.auto)
+                    Text("Simplified").tag(Whisper.ChineseScript.simplified)
+                    Text("Traditional").tag(Whisper.ChineseScript.traditional)
+                }
+                .accessibilityIdentifier("voice.chineseScript")
             }
             .listRowBackground(Theme.surface)
         }

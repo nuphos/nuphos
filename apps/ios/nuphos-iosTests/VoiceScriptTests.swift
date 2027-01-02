@@ -25,4 +25,9 @@ struct VoiceScriptTests {
     func keepsTranscriptElsewhereWithoutChinese(region: String?) {
         #expect(Whisper.chineseScript(spoken, preferred: ["en-US"], region: region) == spoken)
     }
+
+    @Test func aChoiceOverridesLanguagesAndRegion() {
+        #expect(Whisper.chineseScript(spoken, preferred: ["zh-Hans"], region: "CN", choice: .traditional) == traditional)
+        #expect(Whisper.chineseScript(traditional, preferred: ["zh-Hant-TW"], region: "TW", choice: .simplified) == spoken)
+    }
 }
