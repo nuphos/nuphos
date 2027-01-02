@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { canReadBoard } from '@/lib/boards/visibility'
@@ -153,10 +153,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
 
   test('a dry run writes nothing', async () => {
     expect(await run(false)).toMatchObject({
-      converted: 2,
-      private: 1,
+      converted: 3,
+      private: 2,
       empty: 1,
-      'owner left': 1,
       failed: 0,
     })
     expect(await saved()).toEqual([])
@@ -166,11 +165,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
   })
 
   test('converts a Dashboard once, with its last result, keeping a personal one private', async () => {
-    expect(await run(true)).toMatchObject({ converted: 2, private: 1, 'owner left': 1, failed: 0 })
+    expect(await run(true)).toMatchObject({ converted: 3, private: 2, failed: 0 })
 
     const all = await saved()
 
-    expect(all).toHaveLength(2)
+    expect(all).toHaveLength(3)
     const own = all.find((b) => b._id.equals(personal._id))!
 
     expect(own.createdBy).toBe(EDITOR.toHexString())
@@ -178,6 +177,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     for (const role of ['ADMINISTRATOR', 'EDITOR'] as const) {
       expect(canReadBoard(own, { userId: new ObjectId().toHexString(), role }, true)).toBe(false)
     }
+    // One whose creator left is the Administrators', as the Dashboard was.
+    const left = all.find((b) => b._id.equals(orphaned._id))!
+    const other = new ObjectId().toHexString()
+
+    expect(canReadBoard(left, { userId: other, role: 'ADMINISTRATOR' }, false)).toBe(true)
+    expect(canReadBoard(left, { userId: other, role: 'EDITOR' }, false)).toBe(false)
     const board = all.find((b) => b._id.equals(shared._id))!
 
     expect(board.visibility).toBeUndefined()
@@ -217,7 +222,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     // A Board deleted since is not brought back.
     await boards().deleteOne({ _id: shared._id })
     expect(await run(true)).toMatchObject({ converted: 0, private: 0, empty: 1 })
-    expect(await saved()).toHaveLength(1)
+    expect(await saved()).toHaveLength(2)
     await boards().deleteOne({ _id: personal._id })
   })
 
@@ -258,6 +263,25 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
 
     expect(await run(true)).toMatchObject({ converted: 1, failed: 0 })
     expect((await saved())[0]!.runners![0]!.code).toContain('emit(2)')
+  })
+
+  test('reports a panel its author cannot run on a private Board', async () => {
+    const mine = dashboard({ visibility: 'personal' })
+    const author = new ObjectId()
+
+    await teams().updateOne(
+      { _id: TEAM },
+      { $push: { members: { userId: author, role: 'EDITOR', joinedAt: now } } },
+    )
+    await nuphosDashboards().insertOne(mine)
+    await dashboardPanels().insertOne({ ...panel(mine), createdBy: author.toHexString() })
+    const log = spyOn(console, 'log')
+
+    await run(false)
+    expect(log.mock.calls.flat().join('\n')).toContain(
+      `dashboard ${mine._id.toHexString()}: 1 panels, no schedule, 1 panels whose member`,
+    )
+    log.mockRestore()
   })
 
   test('arguments that could widen the run are refused', () => {

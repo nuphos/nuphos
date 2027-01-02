@@ -7,11 +7,12 @@
 //
 // A personal Dashboard becomes a private Board that only its creator can read.
 //
-// Left alone, and printed: empty Dashboards, ones with more panels than a Board
-// has runners, and personal ones whose creator left the team (any Administrator
-// would hold their private Board).
+// Left alone, and printed: empty Dashboards, and ones with more panels than a
+// Board has runners. A personal Dashboard whose creator left the team converts
+// too: Administrators hold both it and its private Board.
 //
-// Deploy first: a Board runner that can store a result as large as a panel's
+// Deploy first: Board visibility (#8013), without which a private Board is shown
+// to the whole team; a Board runner that can store a result as large as a panel's
 // (#9039), without which a runner's first failure drops a copied result over
 // 16 KiB; and a backend with home page runner cards (#9150), which the moved
 // pins become. An older backend still reads a moved layout but refuses every
@@ -36,6 +37,8 @@ import { parseArgs } from 'node:util'
 
 import { BSON, ObjectId } from 'mongodb'
 
+import { creatorInTeam } from '../src/lib/boards/holder'
+import { canEditBoard } from '../src/lib/boards/visibility'
 import {
   dashboardBoard,
   orderedPanels,
@@ -60,7 +63,7 @@ import type { Board } from '../src/models/boards'
 
 const MAX_BOARD_BYTES = 16 * 1024 * 1024
 
-export type Skip = 'empty' | 'too many panels' | 'owner left'
+export type Skip = 'empty' | 'too many panels'
 
 /** Runners whose script member can no longer run them: the Board keeps their last result only. */
 async function panelsWithoutRunner(board: Board) {
@@ -68,8 +71,15 @@ async function panelsWithoutRunner(board: Board) {
 
   for (const runner of board.runners ?? []) {
     const role = (await getTeamMembership(runner.authoredBy, board.teamId))?.role
+    const author = role && { userId: runner.authoredBy, role }
 
-    if (role !== 'ADMINISTRATOR' && role !== 'EDITOR') count += 1
+    // The same test a runner applies before it runs.
+    if (
+      !author ||
+      author.role === 'VIEWER' ||
+      !canEditBoard(board, author, await creatorInTeam(board.teamId, board, author))
+    )
+      count += 1
   }
 
   return count
@@ -131,11 +141,6 @@ async function plan(
 
   if (!panels.length) return { skip: 'empty' }
   if (panels.length > MAX_RUNNERS) return { skip: 'too many panels' }
-  if (
-    dashboard.visibility === 'personal' &&
-    !(await getTeamMembership(dashboard.createdBy, dashboard.teamId.toHexString()))
-  )
-    return { skip: 'owner left' }
   const last = await resolveLastSuccessfulPanelSnapshots(
     dashboard.teamId,
     panels,
@@ -188,7 +193,6 @@ export async function convertDashboards(options: { apply: boolean; teamId?: Obje
     private: 0,
     empty: 0,
     'too many panels': 0,
-    'owner left': 0,
     changed: 0,
     failed: 0,
   }
@@ -259,7 +263,6 @@ async function main(): Promise<void> {
     console.log(
       `${options.apply ? 'applied' : 'dry run, nothing written'}: ${String(counts.converted)} converted, ` +
         `${String(counts.private)} of them private, skipped ${String(counts.empty)} empty, ` +
-        `${String(counts['owner left'])} personal whose creator left, ` +
         `${String(counts['too many panels'])} with too many panels, ` +
         `${String(counts.changed)} changed meanwhile, ${String(counts.failed)} failed`,
     )

@@ -90,8 +90,9 @@ export function withRunnerPins(
 
 /**
  * The Board a Dashboard becomes. It takes the Dashboard's id, so an old link
- * can find it. A personal Dashboard becomes its creator's private Board. Each panel becomes a runner that runs as the same member on the
- * same schedule, with an item holding the panel's last successful result.
+ * can find it. A personal Dashboard becomes its creator's private Board. Each
+ * panel becomes a runner that runs as the same member on the same schedule,
+ * with an item holding the panel's last successful result.
  */
 export function dashboardBoard(
   dashboard: NuphosDashboard,
