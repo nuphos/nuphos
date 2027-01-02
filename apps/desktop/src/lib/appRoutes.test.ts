@@ -111,13 +111,6 @@ const CASES: { name: string; nav: NavigationSnapshot }[] = [
       architectureDetail: { diagramId: 'diag-1', diagramName: 'Diagram' },
     }),
   },
-  { name: 'dashboards', nav: emptyNavigation({ kind: 'team', teamId: T }, 'team.dashboards') },
-  {
-    name: 'dashboard',
-    nav: emptyNavigation({ kind: 'team', teamId: T }, 'team.dashboards', {
-      nuphosDashboard: { dashboardId: 'dash-1', dashboardName: 'Dashboard' },
-    }),
-  },
   {
     name: 'linear teams',
     nav: emptyNavigation({ kind: 'team', teamId: T }, 'team.linear', {
@@ -1074,8 +1067,10 @@ test('legacy aliases parse to the same navigation as their canonical form', () =
       `/teams/${T}/infra/tailscale/ts1/devices`,
     ],
     [`/teams/${T}/settings`, `/teams/${T}/connectors`],
-    [`/teams/${T}/cost-management`, `/teams/${T}/dashboards`],
-    [`/teams/${T}/cost-management/dash-1`, `/teams/${T}/dashboards/dash-1`],
+    [`/teams/${T}/cost-management`, `/teams/${T}/boards`],
+    [`/teams/${T}/dashboards`, `/teams/${T}/boards`],
+    [`/teams/${T}/dashboards/dash-1?from=now-1h`, `/teams/${T}/boards/dash-1`],
+    [`/teams/${T}/cost-management/dash-1`, `/teams/${T}/boards/dash-1`],
     [
       `/teams/${T}/settings/integrations/682033483399/roles`,
       `/teams/${T}/connectors/682033483399/roles`,
@@ -1213,7 +1208,7 @@ test('team and detail route ids reject dot segments and encoded slashes', () => 
 
   for (const bad of ['%2E%2E%2F%2E%2E%2Fother', 'a%2Fb', 'a%5Cb', 'x%20y', 'a'.repeat(129)]) {
     assert.equal(
-      navigationFromAppPath(`/teams/${T}/dashboards/${bad}`)?.nuphosDashboard,
+      navigationFromAppPath(`/teams/${T}/dashboards/${bad}`)?.filter,
       undefined,
       `dashboards/${bad}`,
     )
@@ -1234,10 +1229,7 @@ test('team and detail route ids reject dot segments and encoded slashes', () => 
     )
   }
 
-  assert.equal(
-    navigationFromAppPath(`/teams/${T}/dashboards/dash_1-a`)?.nuphosDashboard?.dashboardId,
-    'dash_1-a',
-  )
+  assert.equal(navigationFromAppPath(`/teams/${T}/dashboards/dash_1-a`)?.filter, 'dash_1-a')
   assert.equal(
     navigationFromAppPath(`/teams/${T}/designs/des_1-a`)?.designDetail?.designId,
     'des_1-a',

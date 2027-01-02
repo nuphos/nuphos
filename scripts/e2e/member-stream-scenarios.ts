@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
-import { joinTeam } from './dashboard-scenarios.ts'
+import { joinTeam } from './members.ts'
 import { until } from './processes.ts'
 import { startMemberComputer, startSecondComputer } from './second-computer.ts'
 
@@ -50,7 +50,7 @@ async function runOn(stack: Stack, token: string, deviceId: string, command: str
     }),
   })
     .then(async (response) => response.text())
-    .catch(() => undefined)
+    .catch(() => {})
 
   return async () => {
     let answer = ''

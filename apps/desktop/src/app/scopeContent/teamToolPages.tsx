@@ -1,6 +1,5 @@
 import {
   Archive,
-  ChartLine,
   ClipboardList,
   HeartPulse,
   Inbox,
@@ -11,8 +10,6 @@ import {
   Users,
 } from 'lucide-react'
 
-import { NuphosDashboardsView } from '../../dashboards/NuphosDashboardsView'
-import { dashboardsPageTitle } from '../../dashboards/view/pageTitle'
 import { t } from '../../i18n'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import { toAbsoluteAtlasUrl } from '../../lib/webBaseUrl'
@@ -49,11 +46,6 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
     setArchitectureDetail,
     designDetail,
     setDesignDetail,
-    nuphosDashboard,
-    nuphosDashboards,
-    restoredTitle,
-    setNuphosDashboard,
-    setNuphosDashboards,
     onCount,
     onLoading,
     onOpenAgentChat,
@@ -196,27 +188,6 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
         onCount={onCount}
         onLoading={onLoading}
         onOpenConversation={onOpenAuditConversation}
-      />,
-    )
-  }
-  if (active === 'team.dashboards') {
-    return renderPage(
-      'team.dashboards',
-      dashboardsPageTitle({ nuphosDashboard, nuphosDashboards, restoredTitle }),
-      <ChartLine className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-      <NuphosDashboardsView
-        teamId={scope.teamId}
-        refreshKey={refreshKey}
-        filter={filter}
-        onCount={onCount}
-        onLoading={onLoading}
-        onOpenAgentChat={onOpenAgentChat}
-        onOpenLink={onOpenNodeLink}
-        onOpenConversation={onOpenConversation}
-        openDashboardId={nuphosDashboard?.dashboardId ?? null}
-        viewRange={nuphosDashboard?.viewRange}
-        onDashboardOpened={setNuphosDashboard}
-        onDashboardsChange={setNuphosDashboards}
       />,
     )
   }

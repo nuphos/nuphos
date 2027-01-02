@@ -200,6 +200,76 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
     expect(home!.layout.grid![0]!.i).toBe(`runner:${board._id.toHexString()}/${runnerId}`)
   })
 
+  test('a Dashboard in an archive arrives as a Board that waits for a save', async () => {
+    const now = new Date().toISOString()
+    const sourceTeamId = new ObjectId().toHexString()
+    const dashboardId = new ObjectId().toHexString()
+    const panelId = new ObjectId().toHexString()
+    const selfId = new ObjectId().toHexString()
+    const teamId = await imported(
+      await archiveWith(['hi'], {
+        'members.json': [
+          {
+            sourceUserId: selfId,
+            name: 'Importer',
+            email: 'importer@example.test',
+            role: 'ADMINISTRATOR',
+            joinedAt: now,
+            removedAt: null,
+          },
+        ],
+        'team.json': {
+          sourceTeamId,
+          name: 'Team',
+          allowedEmailDomains: [],
+          homeLayout: {
+            team: true,
+            panels: [{ dashboardId, panelId }],
+            grid: [{ i: `panel:${dashboardId}/${panelId}`, x: 0, y: 0, w: 4, h: 4 }],
+          },
+        },
+        'work/dashboards.ndjson': {
+          id: dashboardId,
+          teamId: sourceTeamId,
+          name: 'Costs',
+          layout: [{ panelId, x: 0, y: 0, w: 6, h: 4 }],
+          timeRange: { periodStart: now, periodEnd: now, granularity: null },
+          rangePreset: 'last7',
+          cadence: 'daily',
+          createdBy: selfId,
+          createdAt: now,
+          updatedAt: now,
+        },
+        'work/panels.ndjson': {
+          _id: panelId,
+          dashboardId,
+          title: 'Spend',
+          kind: 'chart',
+          scriptVersion: 1,
+          versions: [
+            { version: 1, code: 'emit()', codeHash: 'h', authoredBy: selfId, createdAt: now },
+          ],
+          createdBy: selfId,
+          createdAt: now,
+          updatedAt: now,
+        },
+      }),
+      selfId,
+    )
+    const board = (await boards().findOne({ teamId }))!
+    const home = await teamHomeLayouts().findOne({ teamId: new ObjectId(teamId), userId: null })
+    const runner = board.runners![0]!
+    const boardId = board._id.toHexString()
+
+    expect(board.title).toBe('Costs')
+    expect(runner).toMatchObject({ cadence: null })
+    expect(runner.code).toEndWith('emit()')
+    expect(runner.authoredBy).not.toBe(actor.toHexString())
+    expect(home!.layout.panels).toEqual([])
+    expect(home!.layout.runners).toEqual([{ boardId, itemId: runner.id }])
+    expect(home!.layout.grid![0]!.i).toBe(`runner:${boardId}/${runner.id}`)
+  })
+
   test('an archive exported before Boards were carried still imports', async () => {
     const teamId = await imported(
       await archiveWith(['hi'], {}, ['work/boards.ndjson', 'work/board-rows.ndjson']),

@@ -15,10 +15,10 @@ import {
   agentInstructions,
   teamHomeLayouts,
 } from '@/models'
-import { portableDashboard } from '@/routes/dashboards/serialize'
 
 import { exportedBoards, writeBoards } from './boards'
 import { portableSchemas } from './format'
+import { portableDashboard } from './portable-dashboard'
 import { accountEventTriggerExclusion, writeReconnectReport } from './report'
 import { unexportedDashboardIds } from './unexported-dashboards'
 

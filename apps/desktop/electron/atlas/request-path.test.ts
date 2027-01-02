@@ -19,7 +19,7 @@ const { authSession } = await import('../auth-session.ts')
 const { call, callMultipart, callText, fetchWithRetry } = await import('./client.ts')
 const { isSafeRequestRoute, isValidPathId } = await import('./request-path.ts')
 const { teamBoardItemDelete, teamBoardItemUpdate } = await import('./team-boards.ts')
-const { archGetDiagram, dashboardsGet, designsGet } = await import('./team-extras.ts')
+const { archGetDiagram, designsGet } = await import('./team-extras.ts')
 const { callJson } = await import('../agent/http.ts')
 const { getPlan } = await import('../agent/plans.ts')
 
@@ -96,19 +96,17 @@ test('team boards, team extras, and plans reject invalid path ids before fetch',
   for (const bad of ['..', '.', '../other', '../../other', 'a\\b', '%2e%2e', 'a?x=1', 'a#x', '']) {
     await assert.rejects(teamBoardItemDelete('t1', 'b1', bad, 1), `delete(${bad})`)
     await assert.rejects(teamBoardItemUpdate('t1', 'b1', bad, 1, {}), `update(${bad})`)
-    await assert.rejects(dashboardsGet('t1', bad), `dashboardsGet(${bad})`)
     await assert.rejects(designsGet('t1', bad), `designsGet(${bad})`)
     await assert.rejects(archGetDiagram('t1', bad), `archGetDiagram(${bad})`)
     await assert.rejects(getPlan(bad, 't1'), `getPlan(${bad})`)
   }
   assert.equal(fetched.length, 0)
 
-  await dashboardsGet('t1', 'dash_1-a')
   await designsGet('t1', 'des_1-a')
   await archGetDiagram('t1', 'diag_1-a')
   await getPlan('plan_1-a', 't1')
   await teamBoardItemUpdate('t1', 'b1', 'item_1-a', 1, { ok: true })
-  assert.equal(fetched.length, 5)
+  assert.equal(fetched.length, 4)
 })
 
 test('request-path predicates validate ids and routes directly', () => {

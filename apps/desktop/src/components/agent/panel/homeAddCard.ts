@@ -7,7 +7,7 @@ import type { HomeGithubCard, HomeLayout, HomeMetricCard } from '../../../types/
  * `layout` with one more card of `kind`, and the new card's grid key. Team
  * activity is turned on, a GitHub card starts with `github`'s repositories
  * and statuses (none and its first status without one), and a metric card
- * counts the member's own last 7 days. Dashboard panels are pinned with
+ * counts the member's own last 7 days. Board panels are pinned with
  * toggleItem instead.
  */
 export function addCard(

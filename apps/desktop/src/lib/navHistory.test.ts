@@ -19,8 +19,8 @@ import type { NavHistory } from './navHistory.ts'
 //
 // The back/forward stack. History used to be reconstructed by an effect that
 // diffed a hand-listed subset of NavigationSnapshot's fields, so every drill-
-// down stored in a field nobody remembered to list (awsDetail, nuphosDashboard,
-// architectureDetail, the integrations modal) was invisible to Back. These
+// down stored in a field nobody remembered to list (awsDetail, architectureDetail,
+//, the integrations modal) was invisible to Back. These
 // tests pin the two properties that replaced it: an entry is the tab's whole
 // snapshot, and its identity is the URL.
 
@@ -209,13 +209,6 @@ const DRILL_DOWNS: { name: string; from: NavigationSnapshot; to: NavigationSnaps
     from: nav('team.architecture'),
     to: nav('team.architecture', {
       architectureDetail: { diagramId: 'diagram-1', diagramName: 'Prod' },
-    }),
-  },
-  {
-    name: 'cost dashboard',
-    from: nav('team.dashboards'),
-    to: nav('team.dashboards', {
-      nuphosDashboard: { dashboardId: 'dash-1', dashboardName: 'Monthly' },
     }),
   },
   {

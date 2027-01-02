@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-import { api, joinTeam } from './dashboard-scenarios.ts'
+import { api, joinTeam } from './members.ts'
 import { until } from './processes.ts'
 import { teamActivityScenarios } from './team-activity-scenarios.ts'
 import { newTask, openComputers, send } from './ui.ts'

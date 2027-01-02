@@ -729,6 +729,24 @@ are missing and the upgrade fails.
 Before you upgrade, read the notes for each chart version you skip in the
 [chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart).
 
+### Converting Dashboards
+
+Boards replaced Dashboards. No page shows a Dashboard anymore, so one that was
+never converted keeps its data but nobody can open it: its old link says the
+Board was deleted or is no longer shared, its panels are gone from Home, and its
+scheduled refreshes and alerts stop.
+
+Convert them after upgrading, or before on 0.214. If you run a release older than
+0.214, upgrade to 0.214 first. Run the script without `--apply` to see what it
+would do, back up MongoDB, then run it with `--apply`:
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- bun run scripts/convert-dashboards-to-boards.ts
+kubectl -n nuphos exec deploy/nuphos-backend -- bun run scripts/convert-dashboards-to-boards.ts --apply
+```
+
+Empty Dashboards and ones with more than 25 panels are left as they are.
+
 ### Upgrading to 0.6.0
 
 Chart 0.6.0 gives Redis one way in per setup: the bundled Valkey, or

@@ -57,16 +57,6 @@ export type ConnectorDetailRef = {
   name: string
 }
 
-// Open dashboard drill-down on the Dashboards page.
-// The list view is represented by a null value.
-export type NuphosDashboardRef = {
-  dashboardId: string
-  /** Breadcrumb label; a URL-restored ref starts as a placeholder and is
-   *  refined by the view once the dashboard list loads. */
-  dashboardName: string
-  viewRange?: import('../../dashboards/schema').DashboardViewRange
-}
-
 export type LinearTeamRef = { id: string; key: string; name: string; url?: string | null }
 
 // The Linear page (`team.linear`): teams of every bound workspace → one team's
@@ -113,8 +103,6 @@ export type NavigationSnapshot = {
   architectureDetail?: { diagramId: string; diagramName: string } | null
   // Open design drill-down — encoded into the URL so it round-trips.
   designDetail?: { designId: string; designName: string } | null
-  // Selected dashboard — encoded into the URL so it round-trips.
-  nuphosDashboard?: NuphosDashboardRef | null
   // Linear page drill-down — encoded into the URL so it round-trips.
   linearNav?: LinearNavState | null
   // Cloudflare drill-down (Workers/R2/Pages/D1/KV); mirrors awsDetail.

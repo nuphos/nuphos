@@ -107,11 +107,13 @@ test('non-Overview pages are not Overview keys', () => {
   assert.equal(isTeamOverviewKey('aws.s3'), false)
 })
 
-test('a stored Cost Management key or path resolves to Dashboards', () => {
-  assert.equal(renamedTeamNavKey('team.cost-management'), 'team.dashboards')
+test('a stored Dashboards or Cost Management key or path resolves to Boards', () => {
+  assert.equal(renamedTeamNavKey('team.cost-management'), 'team.boards')
+  assert.equal(renamedTeamNavKey('team.dashboards'), 'team.boards')
   assert.equal(renamedTeamNavKey('team.plans'), 'team.plans')
-  assert.equal(renamedTeamPagePath('/teams/t1/cost-management'), '/teams/t1/dashboards')
-  assert.equal(renamedTeamPagePath('/teams/t1/cost-management/d1'), '/teams/t1/dashboards/d1')
+  assert.equal(renamedTeamPagePath('/teams/t1/cost-management'), '/teams/t1/boards')
+  assert.equal(renamedTeamPagePath('/teams/t1/cost-management/d1'), '/teams/t1/boards/d1')
+  assert.equal(renamedTeamPagePath('/teams/t1/dashboards/d1'), '/teams/t1/boards/d1')
   assert.equal(renamedTeamPagePath('/teams/t1/cost-managementx'), '/teams/t1/cost-managementx')
   assert.equal(renamedTeamPagePath('/teams/t1/plans'), '/teams/t1/plans')
 })

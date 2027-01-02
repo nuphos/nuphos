@@ -1,9 +1,9 @@
 // Scenarios about a conversation whose computer is offline, almost out of disk, or out of date.
 import { join } from 'node:path'
 
-import { joinTeam } from './dashboard-scenarios.ts'
 import { diskScenarios } from './disk-scenarios.ts'
 import { LAPTOP, RESTORE_FAILED, laptopOnline } from './laptop-fixture.ts'
+import { joinTeam } from './members.ts'
 import { OUTDATED_LINE, backOnFixture } from './outdated-turn-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'

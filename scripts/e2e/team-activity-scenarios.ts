@@ -5,16 +5,15 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { must } from './binding-access-scenarios.ts'
-import { api } from './dashboard-scenarios.ts'
+import { api } from './members.ts'
 import { artifacts, until } from './processes.ts'
 import { openTeamList } from './team-menu.ts'
-
-import type { Page } from 'playwright-core'
 
 import type { Stack } from './stack.ts'
 import { BACK_KEY, openStats } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Page } from 'playwright-core'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const TEAM_NAME = 'Activity team'
