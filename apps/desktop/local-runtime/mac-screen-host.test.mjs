@@ -480,6 +480,7 @@ test(
         'import os',
         'func leave(_ code: Int32) -> Never { exit(code) }',
         'let parent: pid_t = 1',
+        'func screenIsLocked() -> Bool { false }',
         ...source
           .split('\n')
           .filter((line) =>
@@ -643,6 +644,7 @@ test(
         'func fail(_ message: String) -> Never { fatalError(message) }',
         'func leave(_ code: Int32 = 0) -> Never { print("host exits \\(code)"); exit(0) }',
         'let parent: pid_t = 1',
+        'func screenIsLocked() -> Bool { false }',
         ...source
           .split('\n')
           .filter((line) =>
