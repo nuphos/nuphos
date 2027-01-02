@@ -106,7 +106,7 @@ enum SSEClient {
                     func deliver(_ event: SSEEvent) async throws {
                         frames.touch()
                         var event = event
-                        if event.data.contains(TeamText.mark) {
+                        if event.data.contains(TeamText.mark) || event.data.contains(TeamText.unreadable) {
                             // It may wait for the person to unlock, which is no quiet connection.
                             activity.pause()
                             frames.pause()

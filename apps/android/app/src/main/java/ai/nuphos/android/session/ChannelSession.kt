@@ -48,6 +48,8 @@ class ChannelSession(
 ) {
     interface Transport : OpenQuestions.Source {
         suspend fun detail(tail: Int): AgentConversationDetail
+        /** The messages before the index [before], as many as one read gives, with the index of the first. */
+        suspend fun before(before: Int): AgentConversationDetail = throw UnsupportedOperationException()
         suspend fun agents(): List<ChannelAgent>
         suspend fun attachment(groupId: String): TransferDownloadGroup
         /** Uploads a post's files to the transfer store and returns their group. */
@@ -73,6 +75,7 @@ class ChannelSession(
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
         override suspend fun detail(tail: Int) = NuphosApi.conversationDetail(token, teamId, channelId, tail, runtimeState = false)
+        override suspend fun before(before: Int) = NuphosApi.messagesBefore(token, teamId, channelId, before, MAX_TAIL)
         override suspend fun agents() = NuphosApi.channelAgents(token, teamId, channelId)
         override suspend fun attachment(groupId: String) = NuphosApi.channelAttachment(token, teamId, channelId, groupId)
         private val transfers = AttachmentTransfers()
@@ -467,6 +470,20 @@ class ChannelSession(
         if (!found()) tail = TAIL
     }
 
+    fun search() = ChannelSearch(transport::before)
+
+    /** Posts a search found before the ones read stay above them, until a read no longer reaches them. */
+    private var showsOlder = false
+
+    /** Puts [older], posts up to or into the ones read, above them, so the chat can go to one. */
+    fun showOlder(older: List<ChannelPost>) {
+        val read = stored.mapTo(HashSet()) { it.id }
+        val missing = older.takeWhile { it.id !in read }
+        if (missing.isEmpty()) return
+        stored = missing + stored
+        showsOlder = true
+    }
+
     /**
      * While the chat is open it is read up to its newest activity. A marker that failed is sent
      * again when this next runs; one that succeeded is not repeated.
@@ -613,7 +630,10 @@ class ChannelSession(
     }
 
     private fun apply(detail: AgentConversationDetail, listed: List<ChannelAgent>, fresh: Boolean = true) {
-        stored = detail.messages.mapNotNull(ChannelPost::from)
+        val read = detail.messages.mapNotNull(ChannelPost::from)
+        val older = if (showsOlder) stored.takeWhile { it.id != read.firstOrNull()?.id }.takeIf { it.size < stored.size }.orEmpty() else emptyList()
+        showsOlder = older.isNotEmpty()
+        stored = older + read
         hasEarlier = (detail.messagesFirstIndex ?: 0) > 0
         sending = ChannelPost.stillSending(stored, sending)
         sendingAttachments = sendingAttachments.filterKeys { id -> sending.any { it.id == id } }

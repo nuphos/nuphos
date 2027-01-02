@@ -28,9 +28,6 @@ type ChatRef = Pick<AgentConversation, 'sessionId' | 'avatar' | 'agentRuntime'>
 /** The chat the sidebar lists under this ID, if any. */
 export type ChatLookup = (sessionId: string) => AgentConversation | undefined
 
-/** How many places a right-click on Back or Forward lists, like a browser. */
-export const HISTORY_MENU_LIMIT = 5
-
 function historyRow(
   entry: SurfaceEntry,
   index: number,
@@ -53,25 +50,6 @@ function historyRow(
     label: entry.botTaskSessionId ? `${title} · ${t('Task')}` : title,
     chat: chat ?? { sessionId: entry.botTaskSessionId ?? entry.sessionId },
   }
-}
-
-/** The places Back (`-1`) or Forward (`1`) would visit, nearest first. */
-export function historyMenuRows(
-  timeline: Pick<HistoryTimeline, 'entries' | 'index'>,
-  direction: -1 | 1,
-  chatOf: ChatLookup,
-): HistoryRow[] {
-  const rows: HistoryRow[] = []
-
-  for (
-    let index = timeline.index + direction;
-    index >= 0 && index < timeline.entries.length && rows.length < HISTORY_MENU_LIMIT;
-    index += direction
-  ) {
-    rows.push(historyRow(timeline.entries[index], index, timeline.index, chatOf))
-  }
-
-  return rows
 }
 
 /** The whole timeline, newest first, for "Show full history". */

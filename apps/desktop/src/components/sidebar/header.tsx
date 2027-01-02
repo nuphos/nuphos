@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { LogOut, Settings, Users } from 'lucide-react'
+import { ChartNoAxesColumn, LogOut, PanelLeft, Settings, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -15,78 +15,43 @@ import { SidebarAccountItems } from './account-items'
 import { SidebarAvatarTeamSection } from './avatar-team-section'
 import { usePublishSidebarHeaderControls } from './collapsed-header-store'
 import { SidebarHeaderTools } from './header-tools'
-import { SidebarHistoryButtons } from './history-buttons'
-import { SidebarToggleButton } from './nav-stack'
 
 import type { TeamMenuActions } from './avatar-team-section'
 import type { SidebarHeaderControls } from './collapsed-header-store'
-import type { ChatLookup, HistoryTimeline } from './historyRows'
-import type { SidebarStatsButtonProps } from './SidebarStatsButton'
 import type { AccountSummary, UserInfo } from '../../types'
 import type { BreadcrumbSegment } from '../Toolbar'
+import type { ReactNode } from 'react'
 
 /**
- * The 44px strip at the top of the sidebar: the collapse toggle on the leading
- * edge, history buttons on the trailing one. Doubles as the window titlebar.
- */
-export function SidebarHeaderBar({
-  onToggleCollapse,
-  canGoBack,
-  canGoForward,
-  onBack,
-  onForward,
-  history,
-  chatOf,
-  onSearch,
-  stats,
-}: {
-  stats?: SidebarStatsButtonProps
-  onToggleCollapse?: () => void
-  canGoBack: boolean
-  canGoForward: boolean
-  onBack?: () => void
-  onForward?: () => void
-  history?: HistoryTimeline
-  chatOf?: ChatLookup
-  /** Opens ⌘K. */
-  onSearch?: () => void
-}) {
-  return (
-    <div className="titlebar-drag desk-titlebar-row flex-shrink-0 flex items-center justify-between pl-3.5 pr-2">
-      {/* On macOS the leading padding clears the traffic lights; elsewhere
-        (Windows/Linux) there are none, so the toggle sits flush left. */}
-      <div className="titlebar-no-drag flex items-center titlebar-lead-pad">
-        {onToggleCollapse && (
-          <SidebarToggleButton collapsed={false} compact onClick={onToggleCollapse} />
-        )}
-        <SidebarHeaderTools onSearch={onSearch} stats={stats} />
-      </div>
-      <div className={stats ? '[&_button]:w-6' : undefined}>
-        <SidebarHistoryButtons
-          canGoBack={canGoBack}
-          canGoForward={canGoForward}
-          onBack={onBack}
-          onForward={onForward}
-          history={history}
-          chatOf={chatOf}
-        />
-      </div>
-    </div>
-  )
-}
-
-/**
- * The sidebar's header. Collapsed, it goes with the sidebar and hands its
- * controls to the titlebar instead (see CollapsedSidebarControls).
+ * The 44px strip at the top of the sidebar: Search and Boards on the leading
+ * edge, "+" on the trailing one. Doubles as the window titlebar. Collapsed, it
+ * goes with the sidebar and hands Search and Boards to the titlebar instead
+ * (see CollapsedSidebarControls); only "+" stays, for the peeking card.
  */
 export function SidebarHeader({
   collapsed,
-  onToggleCollapse,
+  add,
   ...controls
-}: SidebarHeaderControls & { collapsed: boolean; onToggleCollapse?: () => void }) {
+}: SidebarHeaderControls & { collapsed: boolean; add?: ReactNode }) {
   usePublishSidebarHeaderControls(collapsed, controls)
 
-  return collapsed ? null : <SidebarHeaderBar {...controls} onToggleCollapse={onToggleCollapse} />
+  return (
+    <div
+      className={clsx(
+        'flex flex-shrink-0 items-center pr-2',
+        collapsed ? 'pt-1.5' : 'titlebar-drag desk-titlebar-row pl-3.5',
+      )}
+    >
+      {/* On macOS the leading padding clears the traffic lights; elsewhere
+        (Windows/Linux) there are none, so Search sits flush left. */}
+      {!collapsed && (
+        <div className="titlebar-no-drag flex items-center titlebar-lead-pad">
+          <SidebarHeaderTools {...controls} />
+        </div>
+      )}
+      {add}
+    </div>
+  )
 }
 
 export function SidebarUserEntry({
@@ -95,8 +60,12 @@ export function SidebarUserEntry({
   onLogout,
   compact = false,
   teamSegment,
+  onHideSidebar,
+  onOpenStats,
   ...teamActions
 }: {
+  onHideSidebar?: () => void
+  onOpenStats?: () => void
   compact?: boolean
   user: UserInfo
   onOpenUserSettings?: () => void
@@ -153,6 +122,20 @@ export function SidebarUserEntry({
         <SidebarAvatarTeamSection teamSegment={teamSegment} {...teamActions} />
         <SidebarAccountItems waiting={waiting} />
         <div aria-hidden className="h-2" />
+        {onHideSidebar && (
+          <MenuItem
+            icon={<PanelLeft className="h-3.5 w-3.5" />}
+            hint={<Kbd combo="mod+b" />}
+            onClick={onHideSidebar}
+          >
+            {t('Hide sidebar')}
+          </MenuItem>
+        )}
+        {onOpenStats && (
+          <MenuItem icon={<ChartNoAxesColumn className="h-3.5 w-3.5" />} onClick={onOpenStats}>
+            {t('Stats')}
+          </MenuItem>
+        )}
         {onOpenUserSettings && (
           <MenuItem
             icon={<Settings className="h-3.5 w-3.5" />}

@@ -4,7 +4,6 @@ import { navigationFromAppPath } from '../../lib/appRoutes'
 import { HREF_FAVORITE_PREFIX } from '../../lib/sidebarFavorites'
 import { teamOverviewNavItemFor } from '../../lib/teamOverviewNav'
 
-import type { HistoryTimeline } from './historyRows'
 import type { AgentConversation } from '../../api'
 import type { RowDot } from '../../lib/subAgentState'
 import type { Scope, TeamInvitation, UserInfo } from '../../types'
@@ -107,8 +106,6 @@ export type Section = {
   nonCollapsible?: boolean
   compact?: boolean
   separator?: boolean
-  /** Beside the title, outside its collapse toggle, e.g. Channels' "+". */
-  action?: ReactNode
 }
 
 export function isTeamIntegrationsActive(active: string): boolean {
@@ -217,12 +214,6 @@ export type SidebarProps = {
     repoName: string
     tab: 'prs' | 'actions'
   }
-  canGoBack?: boolean
-  canGoForward?: boolean
-  /** The main pane's timeline, for the Back/Forward history menu. */
-  history?: HistoryTimeline
-  onBack?: () => void
-  onForward?: () => void
   /** Go up one navigation level (parent scope). Absent at the team root. */
   onSidebarBack?: () => void
   /** Full breadcrumb path (team → … → current); rendered as the back hover tree. */

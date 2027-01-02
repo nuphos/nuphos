@@ -1,12 +1,12 @@
-// #7414 / #6222: sidebar header Back/Forward buttons stay inside the sidebar across
-// zoom levels (90%, 100%, 125%) and navigate into and out of a Bot's Task mode.
-import { openBotTask, setBotDetails } from './ui.ts'
+// #7414 / #6222: the sidebar header's buttons stay inside the sidebar across zoom
+// levels (90%, 100%, 125%), and history navigates into and out of a Bot's Task mode.
+import { BACK_KEY, FORWARD_KEY, openBotTask, setBotDetails } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
 export const sidebarNavScenarios: Scenario[] = [
   {
-    name: 'sidebar Back/Forward buttons stay inside the sidebar and navigate Bot chat to Task',
+    name: 'sidebar header buttons stay inside the sidebar, and history navigates Bot chat to Task',
     run: async (page) => {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
@@ -16,18 +16,18 @@ export const sidebarNavScenarios: Scenario[] = [
         const result = await page.evaluate((factor) => {
           document.documentElement.style.setProperty('--zoom-factor', String(factor))
           const aside = document.querySelector<HTMLElement>('aside[data-focus-region="sidebar"]')
-          const back = document.querySelector<HTMLElement>('button[aria-label="Back"]')
-          const forward = document.querySelector<HTMLElement>('button[aria-label="Forward"]')
+          const search = aside?.querySelector<HTMLElement>('button[aria-label="Search"]')
+          const add = aside?.querySelector<HTMLElement>('button[aria-label="New"]')
 
-          if (!aside || !back || !forward) return { ok: false, reason: 'missing elements' }
+          if (!aside || !search || !add) return { ok: false, reason: 'missing elements' }
           const a = aside.getBoundingClientRect()
-          const b = back.getBoundingClientRect()
-          const f = forward.getBoundingClientRect()
+          const b = search.getBoundingClientRect()
+          const f = add.getBoundingClientRect()
 
           return {
             ok: b.left >= a.left - 0.5 && f.right <= a.right + 0.5 && f.width >= 20,
             asideRight: a.right,
-            forwardRight: f.right,
+            addRight: f.right,
             forwardWidth: f.width,
           }
         }, zoom)
@@ -43,21 +43,13 @@ export const sidebarNavScenarios: Scenario[] = [
       const task = page.locator('.t-bot-task-mode:visible')
 
       await task.getByRole('button', { name: 'Back to chat' }).waitFor()
-      const back = page.getByRole('button', { name: 'Back', exact: true })
-      const forward = page.getByRole('button', { name: 'Forward', exact: true })
-
-      if (await back.isDisabled())
-        throw new Error('Back button stayed disabled after opening Bot Task')
-      await back.click()
+      // Back and forward are the keyboard's.
+      await page.keyboard.press(BACK_KEY)
       await task.waitFor({ state: 'detached' })
-      if (await forward.isDisabled())
-        throw new Error('Forward button stayed disabled after stepping back to Bot chat')
-      await forward.click()
+      await page.keyboard.press(FORWARD_KEY)
       await task.getByRole('button', { name: 'Back to chat' }).waitFor()
       await task.getByRole('button', { name: 'Back to chat' }).click()
       await task.waitFor({ state: 'detached' })
-      if (await forward.isDisabled())
-        throw new Error('Forward button stayed disabled after clicking Back to chat')
       await setBotDetails(page, false)
     },
   },

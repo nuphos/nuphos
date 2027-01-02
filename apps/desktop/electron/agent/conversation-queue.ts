@@ -1,5 +1,4 @@
 import { openConversation } from '../vault/conversation.ts'
-import { UNREADABLE } from '../vault/envelope.ts'
 
 import { callJson, teamQuery } from './http.ts'
 
@@ -28,12 +27,12 @@ export async function listConversationQueue(
     `/agent/conversations/${encodeURIComponent(sessionId)}/queue${teamQuery(teamId)}`,
   )
 
-  const opened = await openConversation(teamId, sessionId, queue)
-  const messages = opened.messages.map((message, index) =>
-    message.text !== queue.messages[index]!.text && message.text.includes(UNREADABLE)
-      ? { ...message, unreadable: true }
-      : message,
-  )
+  const failed = new Set<unknown>()
+  const opened = await openConversation(teamId, sessionId, queue, failed)
+  const messages = opened.messages.map((message, index) => ({
+    ...message,
+    unreadable: failed.has(queue.messages[index].text),
+  }))
 
   return { ...opened, messages }
 }

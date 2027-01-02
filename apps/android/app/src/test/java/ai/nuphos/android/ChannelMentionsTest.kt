@@ -40,6 +40,12 @@ class ChannelMentionsTest {
         assertEquals(long to null, shown(long, null))
     }
 
+    @Test fun anExcerptIsNoLongerThanItsRowShows() {
+        val excerpt = MentionExcerpt.around("a".repeat(5_000) + "staging" + "b".repeat(5_000), 5_000..5_006)
+        assertEquals("…" + "a".repeat(20) + "staging" + "b".repeat(300), excerpt.text)
+        assertEquals("staging", excerpt.text.substring(excerpt.mention!!))
+    }
+
     @Test fun aRowFindsTheViewersWholeNameInAnyCase() {
         fun found(text: String) = MentionExcerpt.of(text, "Ana").let { it.mention?.let { at -> it.text.substring(at) } }
         assertEquals(null, found("Ask @Anabel first"))

@@ -176,10 +176,14 @@ nonisolated enum TeamTextTransport {
     @concurrent static func opened(
         _ data: Data, for request: URLRequest, send: Send = { try await URLSession.shared.data(for: $0) }
     ) async throws -> Data {
-        let versions = TeamText.versions(in: data)
-        guard !versions.isEmpty else { return data }
         let route = Route(request)
         let isConversation = route.map { $0.action != "new" && $0.agent == nil } ?? false
+        var data = data
+        if isConversation, data.range(of: Data(TeamText.unreadable.utf8)) != nil {
+            data = Data(TeamText.unmarked(String(decoding: data, as: UTF8.self)).utf8)
+        }
+        let versions = TeamText.versions(in: data)
+        guard !versions.isEmpty else { return data }
         guard isConversation || holdsNames(data, answering: request),
               let value = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else { return data }
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

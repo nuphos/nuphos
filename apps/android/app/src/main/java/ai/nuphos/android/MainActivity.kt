@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
      * the prompt is not shown, else when it is answered (not after the Activity is recreated meanwhile).
      */
     fun requestNotificationPermission(onResult: (Boolean) -> Unit = {}) {
-        val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted || notificationPermissionAsked) return onResult(granted)
         markNotificationPromptAsked()
         notificationPermissionResult = onResult

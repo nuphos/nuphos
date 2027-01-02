@@ -15,7 +15,7 @@ export function WindowTitleStrip({ onToggleSidebar }: { onToggleSidebar: () => v
     <div className="titlebar-drag desk-titlebar-row flex flex-shrink-0 items-center pl-3.5">
       {collapsed && (
         <div className="titlebar-no-drag flex items-center">
-          <SidebarToggleButton collapsed compact onClick={onToggleSidebar} />
+          <SidebarToggleButton compact onClick={onToggleSidebar} />
           <CollapsedSidebarControls />
         </div>
       )}

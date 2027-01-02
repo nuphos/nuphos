@@ -848,9 +848,12 @@ class ConversationLinksFixtureDeviceTest {
         assertFalse(matches("nuphos://open.evil?url=${Uri.encode(link())}"))
         assertTrue(matches(link()))
         assertTrue(matches(link() + "/"))
-        assertFalse(matches(link() + "/extra"))
+        // Below Android 12 the manifest can only glob, so it also takes these two; the app then ignores them.
+        if (Build.VERSION.SDK_INT >= 31) {
+            assertFalse(matches(link() + "/extra"))
+            assertFalse(matches("https://nuphos.ai/teams/$a/agent/"))
+        }
         assertFalse(matches("https://nuphos.ai/teams/$a/settings"))
-        assertFalse(matches("https://nuphos.ai/teams/$a/agent/"))
         assertFalse(matches(link().replace("nuphos.ai", "nuphos.ai.evil.example")))
         assertFalse(matches(link().replace("https:", "http:")))
         assertTrue(matches("nuphos://google-callback"))

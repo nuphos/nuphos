@@ -98,6 +98,7 @@ struct ChannelView: View {
     }
 
     @State private var membersOpen = false
+    @State private var search: ChannelSearch?
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
@@ -268,9 +269,7 @@ struct ChannelView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { header }
                     .sharedBackgroundHidden()
-                if (channel.botId != nil && canOpenTask) || desktopBot != nil {
-                    ToolbarItem(placement: .topBarTrailing) { more }
-                }
+                ToolbarItem(placement: .topBarTrailing) { more }
             }
             .onChange(of: channel.botId, initial: true) { _, bot in
                 // Made before the details open: a sheet shown in the same update that
@@ -286,6 +285,12 @@ struct ChannelView: View {
             }
             .modifier(liveVoiceLifecycle)
             .desktop($desktop)
+            .sheet(item: $search) { search in
+                ChannelSearchSheet(search: search) { id in
+                    channel.showOlder(search.posts(around: id))
+                    show(post: id, animated: false)
+                }
+            }
             .sheet(isPresented: $membersOpen, onDismiss: {
                 // One sheet at a time: a Bot tapped among the members opens once they have gone.
                 if let id = memberBot { memberBot = nil; openBot(id)() }
@@ -447,9 +452,13 @@ struct ChannelView: View {
         .background { Color.clear.glass(interactive: true, in: Capsule()) }
     }
 
-    /// The Bot's Task, where its runtime and model are switched, and its desktop.
+    /// Search, and a Bot's Task, where its runtime and model are switched, and its desktop.
     private var more: some View {
         Menu {
+            Button {
+                search = ChannelSearch(token: store.token, teamId: channel.teamId, channelId: channel.channelId)
+            } label: { Label("Search", image: "lucide-search") }
+                .disabled(!channel.loaded)
             if let bot = channel.botId, canOpenTask {
                 Button { open(bot, title: channel.title) } label: { Label("Task", image: "lucide-clipboard-list") }
             }

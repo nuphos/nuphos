@@ -10,6 +10,8 @@ import { artifacts, until } from './processes.ts'
 import { openTeamList } from './team-menu.ts'
 
 import type { Stack } from './stack.ts'
+import { BACK_KEY, openStats } from './ui.ts'
+
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
@@ -155,7 +157,7 @@ export const teamActivityScenarios: Scenario[] = [
       await openTeamList(page)
       await page.getByRole('menuitem', { name: TEAM_NAME }).click()
       try {
-        await page.getByRole('button', { name: 'Stats', exact: true }).click()
+        await openStats(page)
         await page
           .getByText('Team activity', { exact: true })
           .filter({ visible: true })
@@ -177,7 +179,7 @@ export const teamActivityScenarios: Scenario[] = [
           'team-activity-member-teammate-cell.png',
         )
         await page.mouse.move(0, 0)
-        await page.getByRole('button', { name: 'Stats', exact: true }).click()
+        await page.keyboard.press(BACK_KEY)
       } finally {
         await openTeamList(page)
         await page.getByRole('menuitem', { name: /E2E$/ }).click()
