@@ -1,6 +1,6 @@
 import { intersectTriggerCredentialAccess } from '@/lib/agent/trigger-credential-access'
 import { resolveAgentCredentialAccess } from '@/routes/agent/credential-resolve'
-import { getAgentCredentialAccess, normalizeCredentialAccess } from '@/routes/agent-sessions/shared'
+import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentRef } from '@/lib/agents/identity'
@@ -13,11 +13,10 @@ export async function panelCredentialAccess(
   c: { get(key: 'userId'): string },
   teamId: ObjectId,
   selection: unknown,
-  existing?: AgentCredentialAccess,
 ): Promise<AgentCredentialAccess | undefined> {
   const requested =
     selection === undefined
-      ? existing && { ...existing, ...normalizeCredentialAccess(existing) }
+      ? undefined
       : (
           await resolveAgentCredentialAccess({
             teamId: teamId.toHexString(),

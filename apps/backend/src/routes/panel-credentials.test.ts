@@ -50,6 +50,14 @@ describe('panelCredentialAccess', () => {
     expect(access?.awsRoleIds).toEqual([PROD, STAGING])
   })
 
+  test('a credential outside the allow list is removed', async () => {
+    const access = await panelCredentialAccess(caller(), teamId, {
+      awsRoleIds: [PROD, new ObjectId().toHexString()],
+    })
+
+    expect(access?.awsRoleIds).toEqual([PROD])
+  })
+
   test('a conversation saving without a selection pins the runner to what it holds', async () => {
     const access = await panelCredentialAccess(caller(conversation), teamId, undefined)
 
@@ -57,15 +65,10 @@ describe('panelCredentialAccess', () => {
   })
 
   test('a conversation cannot hand a runner credentials it was not given', async () => {
-    const requested = await panelCredentialAccess(caller(conversation), teamId, {
+    const access = await panelCredentialAccess(caller(conversation), teamId, {
       awsRoleIds: [PROD, STAGING],
     })
-    const existing = await panelCredentialAccess(caller(conversation), teamId, undefined, {
-      ...held,
-      awsRoleIds: [STAGING],
-    })
 
-    expect(requested?.awsRoleIds).toEqual([PROD])
-    expect(existing?.awsRoleIds).toEqual([])
+    expect(access?.awsRoleIds).toEqual([PROD])
   })
 })
