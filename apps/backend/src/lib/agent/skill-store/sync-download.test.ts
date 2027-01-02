@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, expect, spyOn, test } from 'bun:test'
 
 import * as store from './skills-s3'
-import { getScopeCacheDir, syncScope } from './sync'
+import { readScopeCache, syncScope } from './sync'
 
 import type { SkillsS3Client } from './skills-s3'
 
@@ -63,9 +63,9 @@ test('a cold cache is filled with bounded parallel fetches, once per scope', asy
   expect(peak).toBeGreaterThan(1)
   expect(peak).toBeLessThanOrEqual(16)
   expect(results.map((result) => result.downloaded)).toEqual([40, 40, 40])
-  expect(await fs.readFile(path.join(getScopeCacheDir(scope), 'skills/s39/SKILL.md'), 'utf8')).toBe(
-    '# skill',
-  )
+  expect(
+    await fs.readFile(path.join((await readScopeCache(scope)).dir, 'skills/s39/SKILL.md'), 'utf8'),
+  ).toBe('# skill')
 
   // Once it has settled, the next request lists again and fetches nothing unchanged.
   expect((await syncScope(scope)).downloaded).toBe(0)

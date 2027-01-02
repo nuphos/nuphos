@@ -7,9 +7,9 @@ import { refreshScope } from '@/lib/agent/skill-store/refresh'
 import { safeJoinUnder } from '@/lib/agent/skill-store/safe-path'
 import { botSkillsScope, personalSkillsScope } from '@/lib/agent/skill-store/service'
 import {
-  getScopeCacheDir,
   getScopeSyncRevision,
   isSkillsStoreConfigured,
+  readScopeCache,
   syncScope,
 } from '@/lib/agent/skill-store/sync'
 import { byCodeUnit } from '@/lib/agent/sort-order'
@@ -204,9 +204,7 @@ async function syncWithin(scope: string, maxWaitMs?: number): Promise<void> {
 }
 
 async function cachedBundle(scope: string): Promise<SkillBundle> {
-  return bundleOf(
-    `personal:${scope}`,
-    String(await getScopeSyncRevision(scope)),
-    safeJoinUnder(getScopeCacheDir(scope), 'skills'),
-  )
+  const { dir, revision } = await readScopeCache(scope)
+
+  return bundleOf(`personal:${scope}`, String(revision), safeJoinUnder(dir, 'skills'))
 }

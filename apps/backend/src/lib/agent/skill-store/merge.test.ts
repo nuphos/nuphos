@@ -27,8 +27,9 @@ async function writeScopeManifest(scope: string, syncedAt: string): Promise<void
 
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(
-    path.join(dir, '.manifest.json'),
-    JSON.stringify({ scope, syncedAt, objects: {} }),
+    path.join(dir, '.current.json'),
+    // `.`: the skills the tests write sit in the scope directory itself.
+    JSON.stringify({ scope, version: '.', syncedAt, objects: {} }),
     'utf8',
   )
 }
