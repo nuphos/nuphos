@@ -19,6 +19,7 @@ export const SCOPES_IMPORT_JSON = `{
       "im:message:send_as_bot",
       "im:message.group_at_msg:readonly",
       "im:message.p2p_msg:readonly",
+      "im:resource",
       "im:chat:readonly",
       "contact:contact.base:readonly"
     ],
