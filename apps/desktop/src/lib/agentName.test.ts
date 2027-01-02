@@ -91,12 +91,17 @@ test('one rule decides what the picker lists and what a new conversation starts 
   const disabled = { ...ready, id: 'c', status: 'disabled' as const }
   const signedIn = { ...here, status: 'active' as const }
   const signedOut = { ...signedIn, id: 'd', local: { ...here.local, signedIn: false } }
+  const unknown = { ...signedIn, id: 'e', local: { ...here.local, signedIn: null } }
+  const refused = { ...signedOut, id: 'f', local: { ...signedOut.local, signInRefused: true } }
 
-  // Signed out is listed, greyed out; disabled and not-ready are not listed at all.
-  assert.deepEqual(listedAgents([ready, starting, disabled, signedIn, signedOut]), [
-    ready,
-    signedIn,
-    signedOut,
+  // One whose sign-in is unknown, or only refused by its provider, is listed; signed out,
+  // disabled and not-ready are not.
+  assert.deepEqual(
+    listedAgents([ready, starting, disabled, signedIn, signedOut, unknown, refused]),
+    [ready, signedIn, unknown, refused],
+  )
+  assert.deepEqual(listedAgents([{ ...signedOut, local: { ...here.local, signedIn: true } }]), [
+    { ...signedOut, local: { ...here.local, signedIn: true } },
   ])
   assert.deepEqual(listedAgents([starting, disabled]), [])
   assert.equal(unavailable(signedOut), 'Signed out')

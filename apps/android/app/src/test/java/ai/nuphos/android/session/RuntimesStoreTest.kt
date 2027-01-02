@@ -52,4 +52,14 @@ class RuntimesStoreTest {
         assertEquals("device:host", groups.first().key); assertEquals(4, groups.size)
         assertEquals("Synthetic Box", groups.first { it.key == "device:host" }.title)
     }
+    @Test fun aRuntimeReportedSignedOutIsNotListedUntilItIsSignedInAgain() {
+        val device = RuntimeDevice("host", "Synthetic Box", true, RuntimeDevice.Box(null), "live", null, null, null)
+        fun local(id: String, signedIn: Boolean?) = cloud.copy(id = id, kind = "local", signedIn = signedIn, local = RuntimeHost("host", "Laptop", true))
+        fun listed(vararg runtimes: AgentRuntime) = runtimeGroups(runtimes.toList(), listOf(device), includeEmptyDevices = true).flatMap { it.runtimes }.map { it.id }
+        assertEquals(listOf("in", "unknown"), listed(local("in", true), local("out", false), local("unknown", null)))
+        assertEquals(listOf("out"), listed(local("out", true)))
+        // Its computer stays, for New runtime to sign it in, and so does the software read through it.
+        assertEquals("device:host", runtimeGroups(listOf(local("out", false)), listOf(device), includeEmptyDevices = true).single().key)
+        assertEquals(listOf(SoftwareTarget("host", "out")), softwareTargets(listOf(local("out", false)), listOf(device)))
+    }
 }

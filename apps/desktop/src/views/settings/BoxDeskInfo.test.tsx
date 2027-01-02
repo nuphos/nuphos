@@ -128,7 +128,7 @@ for (const [count, name] of [
   })
 
 for (const [what, local] of [
-  ['signed out', { online: true, signedIn: false }],
+  ['refused', { online: true, signedIn: false, signInRefused: true }],
   ['unavailable', { online: false }],
 ] as const)
   test(`a ${what} runtime on a running computer marks the closed button, and its name says so`, async () => {
@@ -141,6 +141,22 @@ for (const [what, local] of [
       await row.unmount()
     }
   })
+
+test('a runtime its computer reports signed out is not listed', async () => {
+  const row = await deskAgents(3, {
+    local: [
+      { online: true, signedIn: null },
+      { online: true, signedIn: false },
+    ],
+  })
+
+  try {
+    assert.equal(row.name, '2 runtimes')
+    assert.equal(row.rows.length, 2)
+  } finally {
+    await row.unmount()
+  }
+})
 
 test('nothing to attend to leaves the button plain, as does a computer that is not running', async () => {
   for (const options of [{}, { dim: true, local: [{ online: false }] }]) {

@@ -3,6 +3,7 @@ import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
+import { signedOutHere } from '../../lib/agentName'
 import {
   quotaLeftPercent,
   quotaNote,
@@ -17,7 +18,7 @@ export function StatsSubscriptions({ teamId }: { teamId: string }) {
   const catalog = useRuntimeInstances(teamId)
   const quotas = useRuntimeQuotas(teamId)
   const computer = useThisComputer()
-  const instances = catalog.instances
+  const instances = catalog.instances.filter((instance) => !signedOutHere(instance))
 
   if (catalog.loading) return <p className="text-sm text-tertiary">{t('Loading...')}</p>
   if (catalog.error) return <p className="text-sm text-tertiary">{t('Could not load runtimes')}</p>

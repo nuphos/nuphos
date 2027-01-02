@@ -17,7 +17,6 @@ import ai.nuphos.android.data.RuntimeHttpFailure
 import ai.nuphos.android.session.ComputerSoftwareStore
 import ai.nuphos.android.session.RuntimeGroup
 import ai.nuphos.android.session.RuntimesStore
-import ai.nuphos.android.session.runtimeGroups
 import ai.nuphos.android.session.softwareTargets
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,7 +70,7 @@ internal class ComputerSoftwareEntry(val chip: @Composable (RuntimeGroup) -> Uni
 internal fun computerSoftware(store: ComputerSoftwareStore, runtimes: RuntimesStore, current: () -> Boolean, scope: CoroutineScope): ComputerSoftwareEntry {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var open by remember { mutableStateOf<String?>(null) }
-    val targets = softwareTargets(runtimeGroups(runtimes.runtimes, runtimes.devices, includeEmptyDevices = true))
+    val targets = softwareTargets(runtimes.runtimes, runtimes.devices)
     val latest by rememberUpdatedState(targets)
     LaunchedEffect(store, targets) { if (current()) store.load(targets) }
     fun busy() = ComputerUpdate.updating(store.updates, latest.map { it.deviceId }).map { it.substringBefore(':') } + store.restarts.keys

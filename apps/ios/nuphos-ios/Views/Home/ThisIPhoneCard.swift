@@ -63,7 +63,7 @@ struct ThisIPhoneRows: View {
         case .starting: String(localized: "Starting…")
         case .running:
             if !iphone.online { String(localized: "Connecting…") }
-            else if iphone.state.codexSignedIn == false { String(localized: "Online · sign in to Codex below") }
+            else if iphone.state.codexSignedIn == false { String(localized: "Online · sign in to Codex in New runtime") }
             else { String(localized: "Online") }
         }
     }

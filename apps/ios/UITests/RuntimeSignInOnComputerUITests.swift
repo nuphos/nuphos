@@ -27,10 +27,11 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
             ["id": teammateRuntimeId, "provider": "claude-code", "label": "Claude Code in Robin's Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "teammate-mac", "deviceLabel": "Robin's Mac",
                        "online": true, "signedIn": false, "shared": ["level": "full"]]],
-            // The device list does not have this computer: it is not shared with the viewer.
+            // The device list does not have this computer: it is not shared with the viewer. Whether
+            // this one is signed in is unknown, so it is listed.
             ["id": unlistedRuntimeId, "provider": "opencode", "label": "OpenCode in Studio Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "unlisted-mac", "deviceLabel": "Studio Mac",
-                       "online": true, "signedIn": false]],
+                       "online": true, "signedIn": NSNull()]],
             ["id": signedInRuntimeId, "provider": "codex", "label": "Codex in Mac mini", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
                        "instanceId": "inst-2", "online": true, "signedIn": true]],
@@ -55,16 +56,16 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    /// The row says only that it is signed out, as Desktop's does: where it signs in is the
-    /// page it opens, from the phone on a computer you manage (#5852).
-    func testASignedOutRuntimeOnYourComputerSaysOnlySignedOutAndSignsInFromThePhone() {
+    /// No list shows a runtime its computer reports signed out: New runtime signs that one in, from
+    /// the phone on a computer you manage (#5852).
+    func testASignedOutRuntimeOnYourComputerIsNotListedAndSignsInFromNewRuntime() {
         let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The signed-out runtime is not listed")
-        XCTAssertTrue(row.label.contains("Signed out"), "The row does not say it is signed out: \(row.label)")
-        XCTAssertFalse(row.label.contains("on that computer"), "The row says to sign in on that computer: \(row.label)")
-        attach(app, "signed-out-row")
-        row.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Codex")).firstMatch.waitForExistence(timeout: 30),
+                      "The signed-in runtime is not listed")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists,
+                       "The signed-out runtime is listed")
+        attach(app, "signed-out-not-listed")
+        newRuntime(app, on: "mac-mini", provider: "antigravity")
 
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 15),
@@ -80,9 +81,7 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
     /// Whoever a computer is shared with signs its runtime in (#7535).
     func testAComputerSharedWithYouSignsInFromThePhone() {
         let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The teammate's runtime is not listed")
-        row.tap()
+        newRuntime(app, on: "teammate-mac", provider: "claude-code")
 
         let start = app.buttons["Sign In"]
         XCTAssertTrue(start.waitForExistence(timeout: 15), "A runtime on a computer shared with you offers no sign-in")
@@ -144,6 +143,21 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         return app
+    }
+
+    /// New runtime offers a signed-out runtime its sign-in instead of adding another.
+    private func newRuntime(_ app: XCUIApplication, on device: String, provider: String) {
+        let actions = app.buttons["actions-device:\(device)"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 30), "\(device) has no menu")
+        actions.tap()
+        let add = app.buttons["new-runtime-device:\(device)"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "\(device) offers no New runtime")
+        add.tap()
+        let choice = app.buttons["provider-\(provider)"]
+        // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
+        if !choice.waitForExistence(timeout: 5), add.exists { add.tap() }
+        XCTAssertTrue(choice.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
+        choice.tap()
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {

@@ -1,5 +1,9 @@
 import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
-import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-preview/runtime-catalog'
+import {
+  listedRuntimes,
+  listRuntimeInstances,
+  listRuntimeQuotas,
+} from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
@@ -68,7 +72,7 @@ export async function threadRuntimes(
   actor: { teamId: string; userId: string },
   currentRuntimeId: string | undefined,
 ) {
-  const instances = await listRuntimeInstances(actor.teamId, actor.userId)
+  const instances = listedRuntimes(await listRuntimeInstances(actor.teamId, actor.userId))
   const [quotas, models, refused] = await Promise.all([
     listRuntimeQuotas(instances),
     Promise.all(instances.map((instance) => offeredModels(actor, instance.id))),

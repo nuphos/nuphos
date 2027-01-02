@@ -147,10 +147,10 @@ class RemoveRuntimeFixtureDeviceTest {
         val entries = listOf(
             claudeId to """{"id":"$claudeId","provider":"claude-code","label":"Claude Code in Mac Studio","status":"active","kind":"local","local":{"deviceId":"mac-studio","deviceLabel":"Mac Studio","online":true,"signedIn":true}}""",
             codexId to """{"id":"$codexId","provider":"codex","label":"Codex in Mac Studio","status":"active","kind":"local","local":{"deviceId":"mac-studio","deviceLabel":"Mac Studio","instanceId":"$codexInstance","online":true,"signedIn":true}}""",
-            agyId to """{"id":"$agyId","provider":"antigravity","label":"Antigravity in Mac Studio","status":"active","kind":"local","local":{"deviceId":"mac-studio","deviceLabel":"Mac Studio","instanceId":"$agyInstance","online":true,"signedIn":false}}""",
+            agyId to """{"id":"$agyId","provider":"antigravity","label":"Antigravity in Mac Studio","status":"active","kind":"local","local":{"deviceId":"mac-studio","deviceLabel":"Mac Studio","instanceId":"$agyInstance","online":true,"signedIn":true}}""",
             offlineId to """{"id":"$offlineId","provider":"antigravity","label":"Antigravity in Travel Laptop","status":"active","kind":"local","local":{"deviceId":"travel-laptop","deviceLabel":"Travel Laptop","instanceId":"$offlineInstance","online":false,"signedIn":true}}""",
-            teammateId to """{"id":"$teammateId","provider":"claude-code","label":"Claude Code in Robin's Mac","status":"active","kind":"local","local":{"deviceId":"teammate-mac","deviceLabel":"Robin's Mac","online":true,"signedIn":false}}""",
-            unknownId to """{"id":"$unknownId","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local","local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}}""",
+            teammateId to """{"id":"$teammateId","provider":"claude-code","label":"Claude Code in Robin's Mac","status":"active","kind":"local","local":{"deviceId":"teammate-mac","deviceLabel":"Robin's Mac","online":true,"signedIn":true}}""",
+            unknownId to """{"id":"$unknownId","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local","local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":true}}""",
         ).filterNot { it.first in removedIds }.joinToString(",") { it.second }
         return """{"runtimes":[$entries]}"""
     }

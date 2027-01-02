@@ -221,7 +221,7 @@ class ComputerSoftwareFixtureDeviceTest {
     /** The open sheet reads the computer again: Claude Code is on [current], and its last update failed for [reason]. */
     private fun reports(current: String?, reason: String) {
         update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(currentVersion = current, error = reason) else it })
-        runBlocking { software.load(softwareTargets(runtimeGroups(runtimes.runtimes, runtimes.devices))) }
+        runBlocking { software.load(softwareTargets(runtimes.runtimes, runtimes.devices)) }
         compose.waitForIdle()
     }
 

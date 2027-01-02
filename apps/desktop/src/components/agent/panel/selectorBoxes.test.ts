@@ -86,6 +86,7 @@ test('runtimes group per computer in listed order; an offline computer is one ro
   const groups = selectorBoxes(
     [
       agent('signed-out', 'box', { local: local('box', false) }),
+      agent('refused', 'box', { local: { ...local('box', false), signInRefused: true } }),
       agent('ready', 'box'),
       agent('disabled', 'box', { status: 'disabled' }),
       agent('not-ready', 'box', { notReady: true }),
@@ -102,12 +103,10 @@ test('runtimes group per computer in listed order; an offline computer is one ro
   assert.deepEqual(
     groups.map((group) => [group.id, group.unavailable, group.agents.map((item) => item.id)]),
     [
-      ['device:box', null, ['signed-out', 'ready']],
-      ['device:pc', null, ['only-signed-out']],
+      ['device:box', null, ['refused', 'ready']],
       ['runtime:cloud-ok', null, ['cloud-ok']],
       ['runtime:cloud-out', null, ['cloud-out']],
       ['device:mac', 'Offline', ['away']],
-      ['device:old', 'Offline', ['away-signed-out']],
     ],
   )
 
@@ -116,17 +115,13 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     listed.map((item) => item.id),
     signIn.map((item) => item.id),
   ]
-  const [box, pc, , cloudOut] = groups.map((group) => group.agents)
+  const [box, , cloudOut] = groups.map((group) => group.agents)
 
-  // Only runnable agents are listed; the signed-out ones wait behind one sign-in entry.
-  assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['signed-out']])
-  assert.deepEqual(ids(signInChoices(pc ?? [])), [[], ['only-signed-out']])
+  // Only runnable agents are listed; the refused ones wait behind one sign-in entry.
+  assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['refused']])
   assert.deepEqual(ids(signInChoices(cloudOut ?? [], quotas)), [[], ['cloud-out']])
-  // The selected agent stays listed even when signed out, so its check shows.
-  assert.deepEqual(ids(signInChoices(box ?? [], quotas, 'signed-out')), [
-    ['signed-out', 'ready'],
-    [],
-  ])
+  // The selected agent stays listed even when refused, so its check shows.
+  assert.deepEqual(ids(signInChoices(box ?? [], quotas, 'refused')), [['refused', 'ready'], []])
 })
 
 /** A Claude Code runtime's usage: its 5-hour and weekly windows, and an Opus one if given. */

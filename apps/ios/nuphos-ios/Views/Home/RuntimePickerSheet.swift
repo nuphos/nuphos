@@ -56,7 +56,7 @@ struct RuntimePicker: View {
                     }
                 } else if !store.runtimesLoaded {
                     ProgressView("Loading runtimes…").tint(Theme.muted)
-                } else if choices.isEmpty {
+                } else if boxes.isEmpty {
                     ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to rent a computer from Nuphos or connect your own."))
                 } else { boxList }
             }
@@ -350,7 +350,7 @@ struct SelectorAgentRow: View {
             Text("Unavailable").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
-        } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
+        } else if quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if let quota = quota?.withMostLeft, let window = quota.tightest {
             HStack(spacing: 6) {
@@ -388,7 +388,7 @@ struct SelectorAgentRow: View {
             Text(verbatim: "\(String(localized: "Unavailable")) · \(reason)").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
-        } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
+        } else if quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         }
         if let quota { QuotaLine(quota: quota.withMostLeft) }

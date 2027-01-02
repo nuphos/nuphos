@@ -11,6 +11,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useToolbarPrimaryAction } from '../../hooks/useToolbarPrimaryAction'
 import { useWorkspaceTab } from '../../hooks/useWorkspaceTab'
 import { t } from '../../i18n'
+import { signedOutHere } from '../../lib/agentName'
 
 import { AddAgentDialog } from './AddAgentDialog'
 import { AgentList } from './AgentList'
@@ -70,8 +71,10 @@ export function AgentSection({
   const listed = useAccountLabelledInstances(catalog.instances)
   const quotas = useRuntimeQuotas(teamId)
   const sectionOrder = useSectionOrder(teamId, AGENT_SECTION_IDS)
-  const instances = listed.filter((instance) =>
-    instance.label.toLowerCase().includes(filter.trim().toLowerCase()),
+  const instances = listed.filter(
+    (instance) =>
+      !signedOutHere(instance) &&
+      instance.label.toLowerCase().includes(filter.trim().toLowerCase()),
   )
   // Search does not close the panel, but a provider signing out removes it.
   const selected = listed.find((instance) => instance.id === selectedId)

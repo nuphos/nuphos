@@ -83,7 +83,8 @@ test('connected CLIs are listed first, each account with why it cannot run', asy
   const calls: string[] = []
   const { container, unmount } = await mount(
     [
-      account('out', 'claude-code', { local: { signedIn: false } }),
+      account('out', 'claude-code', { local: { signedIn: false, signInRefused: true } }),
+      account('gone', 'antigravity', { local: { signedIn: false } }),
       account('off', 'grok', { status: 'disabled' }),
       account('ok', 'codex'),
     ],

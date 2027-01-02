@@ -135,8 +135,11 @@ class AntigravityProviderSignInFixtureDeviceTest {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) { RuntimesPage() }
             }
         }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-row-own-runtime").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("runtime-row-own-runtime").performScrollTo().performClick()
+        // Signed out, it is not listed: New runtime signs it in.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("new-runtime-own-mac").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("new-runtime-own-mac").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("new-runtime-provider-antigravity").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("new-runtime-provider-antigravity").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-sign-in-start").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
     }

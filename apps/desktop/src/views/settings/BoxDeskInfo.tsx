@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 
 import { t } from '../../i18n'
+import { signedOutHere } from '../../lib/agentName'
 
 import { clock, deskReadings } from './boxMetricsPresentation'
 import { NewAgentMenu, RuntimesMenu } from './BoxParts'
@@ -90,15 +91,18 @@ export function DeskAgents({
 }) {
   if (away) return null
   if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
-  if (agents.length === 0 && (dim || !canAdd)) return null
+  // The + menu still has the signed-out ones, to sign in again.
+  const listed = agents.filter((agent) => !signedOutHere(agent))
+
+  if (listed.length === 0 && (dim || !canAdd)) return null
   const plus = !dim && canAdd
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
-      {agents.length > 0 && (
+      {listed.length > 0 && (
         <li className="min-w-0">
           <RuntimesMenu
-            agents={agents}
+            agents={listed}
             computer={device.label}
             running={!dim}
             onSelect={onSelect}

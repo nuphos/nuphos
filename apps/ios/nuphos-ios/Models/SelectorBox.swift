@@ -109,7 +109,9 @@ struct SelectorBox: Identifiable {
 
     static func grouped(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
         var groups: [SelectorBox] = []
-        for agent in agents {
+        // No list shows a runtime its computer reports signed out: it is back once signed in again.
+        // Unknown (nil) is not signed out.
+        for agent in agents where agent.local?.signedIn != false {
             let id = agent.local.map { "device:\($0.deviceId)" } ?? "runtime:\(agent.id)"
             if let index = groups.firstIndex(where: { $0.id == id }) { groups[index].agents.append(agent) }
             else {

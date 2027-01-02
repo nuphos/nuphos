@@ -80,8 +80,16 @@ export function unavailable(agent: NamedAgent): string | null {
   return null
 }
 
+/**
+ * No list shows a runtime its computer reports signed out: it is back once signed in again. One
+ * whose sign-in is unknown stays, as does one only its provider refused (refusedAsSignedOut).
+ */
+export function signedOutHere(agent: NamedAgent): boolean {
+  return agent.local?.signedIn === false && !agent.local.signInRefused
+}
+
 function listable(agent: SelectableAgent): boolean {
-  return agent.status === 'active' && !agent.notReady
+  return agent.status === 'active' && !agent.notReady && !signedOutHere(agent)
 }
 
 /** The one rule for an agent a conversation can run on: listed, and not unavailable. */

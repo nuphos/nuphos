@@ -44,7 +44,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         let codex = runtime(id: codexId, provider: "codex", label: "Codex in Mac Studio",
                             deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: codexInstanceId, online: true, signedIn: true)
         let agy = runtime(id: antigravityId, provider: "antigravity", label: "Antigravity in Mac Studio",
-                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: false)
+                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: true)
         setRuntimes([claude, codex, agy])
         responses["DELETE /agent/devices/mac-studio/agents/\(codexInstanceId)"] = ["status": 204, "body": [:]]
         responses["DELETE /agent/devices/mac-studio/agents/claude-code"] = ["status": 204, "body": [:]]
@@ -102,7 +102,7 @@ final class RemoveRuntimeUITests: XCTestCase {
 
     func testRemoveRuntimeErrorShowsInlineErrorAndKeepsRuntime() throws {
         let agy = runtime(id: antigravityId, provider: "antigravity", label: "Antigravity in Mac Studio",
-                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: false)
+                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: true)
         setRuntimes([agy])
         responses["DELETE /agent/devices/mac-studio/agents/\(agyInstanceId)"] = [
             "status": 500,
@@ -136,7 +136,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         let offlineAgy = runtime(id: offlineId, provider: "antigravity", label: "Antigravity in Travel Laptop",
                                  deviceId: "travel-laptop", deviceLabel: "Travel Laptop", instanceId: offlineInstanceId, online: false, signedIn: true)
         let teammate = runtime(id: teammateId, provider: "claude-code", label: "Claude Code in Robin's Mac",
-                               deviceId: "teammate-mac", deviceLabel: "Robin's Mac", online: true, signedIn: false, shared: true)
+                               deviceId: "teammate-mac", deviceLabel: "Robin's Mac", online: true, signedIn: true, shared: true)
         setRuntimes([offlineAgy, teammate])
         // Only answer when `force=true` is passed, verifying offline removal sends it.
         responses["DELETE /agent/devices/travel-laptop/agents/\(offlineInstanceId)?force=true"] = ["status": 204, "body": [:]]

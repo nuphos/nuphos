@@ -9,6 +9,7 @@ enum LocalAgentTests {
         readsDevicesFromTheCatalog()
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
+        leavesOutARuntimeReportedSignedOut()
         saysAnAbsentAgentIsUnavailableNotOffline()
         describesAComputersAgent()
         saysWhereToSignInBeyondTheComputer()
@@ -334,11 +335,24 @@ enum LocalAgentTests {
     private static func listsAnOfflineComputerLastAsOneRow() {
         // Desktop's selectorBoxes: a computer whose agents are all offline is one row, after the rest.
         let studio = agent(#"{"id":"local_u1_studio_claude-code","provider":"claude-code","label":"Studio Mac · Claude Code","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false}}"#)
-        let studioCodex = agent(#"{"id":"local_u1_studio_codex","provider":"codex","label":"Studio Mac · Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":false,"online":false}}"#)
+        let studioCodex = agent(#"{"id":"local_u1_studio_codex","provider":"codex","label":"Studio Mac · Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","online":false}}"#)
         let boxes = SelectorBox.picker([studio, macbook, studioCodex, cloud], devices: [])
         #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
+    }
+
+    private static func leavesOutARuntimeReportedSignedOut() {
+        func codex(_ signedIn: String) -> RuntimeInstance {
+            agent(#"{"id":"codex","provider":"codex","label":"Codex","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"mac","deviceLabel":"MacBook"\#(signedIn)}}"#)
+        }
+        func listed(_ signedIn: String) -> [String] {
+            SelectorBox.picker([macbook, codex(signedIn)], devices: []).flatMap(\.agents).map(\.id)
+        }
+        #expect(listed(#","signedIn":false"#) == [macbook.id])
+        // Unknown is not signed out, and signed in again is back.
+        #expect(listed("") == [macbook.id, "codex"] && listed(#","signedIn":null"#) == [macbook.id, "codex"])
+        #expect(listed(#","signedIn":true"#) == [macbook.id, "codex"])
     }
 
     /// #8830: the computer is connected, so neither the chat, the picker nor removal calls it offline.

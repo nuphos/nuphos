@@ -159,7 +159,7 @@ final class RuntimeAPIKeyUITests: XCTestCase {
         let runtime = { [self] (id: String, provider: String, name: String, instance: String) -> [String: Any] in
             ["id": id, "provider": provider, "label": "\(name) in Studio Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-studio", "deviceLabel": "Studio Mac",
-                       "agentLabel": name, "instanceId": instance, "online": true, "signedIn": false]]
+                       "agentLabel": name, "instanceId": instance, "online": true, "signedIn": NSNull()]]
         }
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
             runtime(claudeId, "claude-code", "Claude Code", "inst-1"), runtime(codexId, "codex", codexName, "inst-2"),

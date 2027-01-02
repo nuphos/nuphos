@@ -4,6 +4,7 @@ import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { Modal } from '../../components/Modal'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { t } from '../../i18n'
+import { signedOutHere } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
 import { agentName } from './agentPresentation'
@@ -200,7 +201,9 @@ export function ComputerDetailDialog({
   onSignIn?: (runtimeId: string) => void
   onClose: () => void
 }) {
-  const groups = cliGroups(agents)
+  // New runtime still has the signed-out ones, to sign in again.
+  const listed = agents.filter((agent) => !signedOutHere(agent))
+  const groups = cliGroups(listed)
   const quotas = useRuntimeQuotas(teamId)
 
   return (
@@ -219,13 +222,13 @@ export function ComputerDetailDialog({
       <div className="flex items-baseline justify-between px-6 pb-1.5 pt-4">
         <h3 className="text-[13px] font-medium text-main">{t('Runtimes')}</h3>
         <div className="flex items-baseline gap-4 text-[12px] text-tertiary">
-          {agents.length > 0 && (
+          {listed.length > 0 && (
             <span>
               {groups.length === 1 ? t('1 CLI') : t('{n} CLIs', { n: String(groups.length) })}
               {' · '}
-              {agents.length === 1
+              {listed.length === 1
                 ? t('1 account')
-                : t('{n} accounts', { n: String(agents.length) })}
+                : t('{n} accounts', { n: String(listed.length) })}
             </span>
           )}
           <NewAgentMenu
@@ -239,7 +242,7 @@ export function ComputerDetailDialog({
           />
         </div>
       </div>
-      {agents.length === 0 ? (
+      {listed.length === 0 ? (
         <p className="px-6 pb-5 text-[12.5px] text-tertiary">{t('No runtimes yet.')}</p>
       ) : (
         <div className="pb-2.5">

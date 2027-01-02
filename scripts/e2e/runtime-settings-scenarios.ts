@@ -2,6 +2,7 @@
 // so, and its custom provider is tested before it is saved, with each answer in the form.
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { hostname } from 'node:os'
 import { join } from 'node:path'
 
 import { openCodexCard } from './codex-card.ts'
@@ -102,11 +103,11 @@ export const runtimeSettingsScenarios: Scenario[] = [
           ),
         )
         await openComputers(page)
-        // Signed out, its row reads "Codex · Sign in".
-        const card = await openCodexCard(page, /^Codex\b/u, 'Sign in with Codex')
+        // Signed out, it is not listed: New runtime signs it in.
+        await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
+        await page.getByRole('menuitem', { name: 'Sign in to Codex' }).click()
 
         // Account or key: the key one, a turned-down key first.
-        await card.getByRole('button', { name: 'Sign in with Codex' }).click()
         const dialog = page.getByRole('dialog', { name: /Connect Codex/ })
 
         await dialog.getByRole('radio', { name: 'API key' }).click()
@@ -121,11 +122,10 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await page.getByText('The API key was not accepted.').first().waitFor()
         await shot(page, 'runtime-settings-2-key-rejected')
         await signIn('sk-e2e-accepted-000000000000000')
-        // Signed in, the card drops its sign-in row, and the dialog with it.
-        await card
-          .getByRole('button', { name: 'Sign in with Codex' })
-          .waitFor({ state: 'detached', timeout: 60_000 })
-        await card.getByText('Sign in required').waitFor({ state: 'detached' })
+        await dialog.waitFor({ state: 'detached', timeout: 60_000 })
+        // Signed in, it is listed again.
+        const card = await openCodexCard(page, /^Codex\b/u, 'Set up')
+
         await shot(page, 'runtime-settings-3-key-accepted')
 
         // The custom provider: the URL rule as it is typed.

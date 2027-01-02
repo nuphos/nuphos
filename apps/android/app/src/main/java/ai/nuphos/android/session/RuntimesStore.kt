@@ -74,8 +74,9 @@ class RuntimesStore(
 }
 
 data class RuntimeGroup(val key: String, val title: String, val device: RuntimeDevice?, val runtimes: List<AgentRuntime>)
+/** No list shows a runtime its computer reports signed out: it is back once signed in again. Unknown (null) is not signed out. */
 fun runtimeGroups(runtimes: List<AgentRuntime>, devices: List<RuntimeDevice>, includeEmptyDevices: Boolean = false): List<RuntimeGroup> {
-    val groups = runtimes.groupBy { it.local?.deviceId?.let { id -> "device:$id" } ?: "runtime:${it.id}" }
+    val groups = runtimes.filter { it.signedIn != false }.groupBy { it.local?.deviceId?.let { id -> "device:$id" } ?: "runtime:${it.id}" }
         .map { (key, rows) ->
             val host = rows.first().local
             val device = host?.deviceId?.let { id -> devices.firstOrNull { it.id == id } }
