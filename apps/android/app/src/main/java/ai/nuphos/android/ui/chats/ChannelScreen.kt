@@ -133,6 +133,7 @@ import ai.nuphos.android.model.botFace
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.session.AiAccess
+import ai.nuphos.android.session.ChannelSearch
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -285,6 +286,14 @@ fun ChannelScreen(
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
     val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) { session.ownerId ?: if (session.isOwner) viewerId else null } } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
+    var search by remember(session.channelId) { mutableStateOf<ChannelSearch?>(null) }
+    search?.let { found ->
+        ChannelSearchSheet(found, onPick = { id ->
+            session.showOlder(found.postsAround(id))
+            ChannelPostJump.pending[session.channelId] = id
+            search = null
+        }) { search = null }
+    }
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
         yourBots = store.addableBots,
         teamName = store.selectedTeam?.name, canSend = !session.readOnly,
@@ -419,13 +428,16 @@ fun ChannelScreen(
                 softEdge = true,
                 navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back)) },
                 actions = {
-                    // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
+                    // One ⋯ for search, the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
                     val canDesktop = bot?.canOpenDesktop == true
-                    if (openBotTask != null || canDesktop) Box {
+                    Box {
                         var more by remember { mutableStateOf(false) }
                         ai.nuphos.android.ui.components.NuphosMoreButton(onClick = { more = true }, contentDescription = stringResource(R.string.chats_more_actions),
                             modifier = Modifier.testTag("chat-more"))
                         NuphosMenu(expanded = more, onDismissRequest = { more = false }) {
+                            NuphosMenuItem(text = stringResource(R.string.chats_search),
+                                leadingIcon = { Icon(painterResource(R.drawable.members_search), null, Modifier.size(18.dp), tint = it) },
+                                onClick = { more = false; search = session.search() }, modifier = Modifier.testTag("chat-search"), enabled = session.loaded)
                             if (openBotTask != null) NuphosMenuItem(text = stringResource(R.string.chat_task_fallback_title),
                                 leadingIcon = { Icon(painterResource(R.drawable.bot_task), null, Modifier.size(18.dp), tint = it) },
                                 onClick = { more = false; openBotTask() }, modifier = Modifier.testTag("chat-bot-task"))

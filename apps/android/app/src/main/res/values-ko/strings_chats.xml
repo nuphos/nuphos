@@ -26,6 +26,12 @@
     <string name="chats_empty_title">아직 Bot이 없습니다</string>
     <string name="chats_empty_body">봇은 대화하며 일을 맡길 수 있는 팀원입니다. +를 눌러 첫 번째 봇을 만드세요.</string>
     <string name="chats_more_actions">더 보기</string>
+    <string name="chats_search">검색</string>
+    <string name="chats_search_placeholder">대화에서 찾기</string>
+    <string name="chats_search_loading">이전 메시지 불러오는 중…</string>
+    <string name="chats_search_failed">이전 메시지를 불러오지 못했습니다</string>
+    <string name="chats_search_none">일치 항목 없음</string>
+    <string name="chats_search_unreadable">일부 메시지는 복호화할 수 없어 검색하지 않았습니다.</string>
     <string name="chats_is_typing">%1$s 입력 중</string>
     <string name="chats_is_thinking">%1$s이(가) 생각하는 중</string>
     <string name="chats_working_two">%1$s 및 %2$s 작업 중…</string>

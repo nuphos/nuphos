@@ -84,13 +84,18 @@ private fun MentionRow(mention: ChannelMention, viewerName: String?) {
     }
 }
 
-/** What a mention's row shows of its message: a long one starts near the viewer's name; [mention] is where that is in [text]. */
+/**
+ * What a row shows of a message that mentions the viewer, or that a search found: a long one starts near the
+ * viewer's name, or the words found; [mention] is where those are in [text].
+ */
 internal data class MentionExcerpt(val text: String, val mention: IntRange?) {
     companion object {
         /** A name this far in may fall outside the row's two lines. */
         private const val NEAR = 40
         /** What is kept before the name. */
         private const val LEAD = 20
+        /** More than two lines hold. */
+        private const val LONGEST = 300
 
         fun of(message: String, viewerName: String?): MentionExcerpt {
             val line = message.trim().replace(Regex("\\s+"), " ")
@@ -98,13 +103,22 @@ internal data class MentionExcerpt(val text: String, val mention: IntRange?) {
             val found = viewerName?.takeIf { it.isNotEmpty() }
                 ?.let { Regex(Regex.escape("@$it") + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).find(line) }?.range
                 ?: return MentionExcerpt(line, null)
+            return around(line, found)
+        }
+
+        fun around(line: String, found: IntRange): MentionExcerpt {
             val at = found.first
-            if (at <= NEAR) return MentionExcerpt(line, found)
-            // From a word's start, where the language has spaces, and never inside an emoji.
-            val space = line.indexOf(' ', at - LEAD).takeIf { it in 0 until at - 1 }
-            var start = space?.plus(1) ?: (at - LEAD)
-            if (line[start].isLowSurrogate()) start++
-            return MentionExcerpt("…" + line.substring(start), (at - start + 1).let { it..it + (found.last - at) })
+            var start = 0
+            if (at > NEAR) {
+                // From a word's start, where the language has spaces, and never inside an emoji.
+                val space = line.indexOf(' ', at - LEAD).takeIf { it in 0 until at - 1 }
+                start = space?.plus(1) ?: (at - LEAD)
+                if (line[start].isLowSurrogate()) start++
+            }
+            var end = minOf(line.length, found.last + 1 + LONGEST)
+            if (line[end - 1].isHighSurrogate()) end--
+            val lead = if (start > 0) "…" else ""
+            return MentionExcerpt(lead + line.substring(start, end), (at - start + lead.length).let { it..it + (found.last - at) })
         }
     }
 }

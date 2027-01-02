@@ -47,32 +47,40 @@ nonisolated struct ChannelMention: Decodable, Equatable, Identifiable {
     }
 }
 
-/// What a mention's row shows of its message: a long one starts near the viewer's name.
+/// What a row shows of a message that mentions the viewer, or that a search found: a long one starts
+/// near the viewer's name, or the words found.
 nonisolated struct MentionExcerpt: Equatable {
     /// A name this far in may fall outside the row's two lines.
     private static let near = 40
     /// What is kept before the name.
     private static let lead = 20
+    /// More than two lines hold.
+    private static let longest = 300
 
     let text: String
-    /// The viewer's name in `text`, as the message mentions it.
+    /// The viewer's name in `text`, as the message mentions it, or the words found.
     let mention: Range<String.Index>?
 
     init(_ message: String, viewerName: String) {
         let line = message.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard let found = Self.mention(of: viewerName, in: line) else {
+        self.init(line, around: Self.mention(of: viewerName, in: line))
+    }
+
+    init(_ line: String, around found: Range<String.Index>?) {
+        guard let found else {
             (text, mention) = (line, nil)
             return
         }
-        guard line.distance(from: line.startIndex, to: found.lowerBound) > Self.near else {
-            (text, mention) = (line, found)
-            return
+        var start = line.startIndex
+        if line.distance(from: start, to: found.lowerBound) > Self.near {
+            start = line.index(found.lowerBound, offsetBy: -Self.lead)
+            // From a word's start, where the language has spaces.
+            if let space = line[start..<line.index(before: found.lowerBound)].firstIndex(of: " ") { start = line.index(after: space) }
         }
-        var start = line.index(found.lowerBound, offsetBy: -Self.lead)
-        // From a word's start, where the language has spaces.
-        if let space = line[start..<line.index(before: found.lowerBound)].firstIndex(of: " ") { start = line.index(after: space) }
-        text = "…" + line[start...]
-        mention = Self.mention(of: viewerName, in: text)
+        let before = (start > line.startIndex ? "…" : "") + line[start..<found.lowerBound]
+        let shown = before + line[found]
+        text = shown + line[found.upperBound...].prefix(Self.longest)
+        mention = text.index(text.startIndex, offsetBy: before.count)..<text.index(text.startIndex, offsetBy: shown.count)
     }
 
     /// Found in any case, as on Desktop. "@Jordan" is not the mention in "@Jordana".

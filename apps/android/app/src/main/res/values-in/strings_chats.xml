@@ -26,6 +26,12 @@
     <string name="chats_empty_title">Belum ada Bot</string>
     <string name="chats_empty_body">Bot adalah rekan tim yang bisa Anda ajak mengobrol dan serahi pekerjaan. Ketuk + untuk membuat yang pertama.</string>
     <string name="chats_more_actions">Tindakan lainnya</string>
+    <string name="chats_search">Cari</string>
+    <string name="chats_search_placeholder">Cari di percakapan</string>
+    <string name="chats_search_loading">Memuat pesan sebelumnya…</string>
+    <string name="chats_search_failed">Tidak dapat memuat pesan sebelumnya</string>
+    <string name="chats_search_none">Tidak ada yang cocok</string>
+    <string name="chats_search_unreadable">Beberapa pesan tidak dapat didekripsi, jadi tidak ikut dicari.</string>
     <string name="chats_is_typing">%1$s sedang mengetik</string>
     <string name="chats_is_thinking">%1$s sedang berpikir</string>
     <string name="chats_working_two">%1$s dan %2$s sedang bekerja…</string>
