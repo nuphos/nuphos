@@ -214,7 +214,7 @@ test('an email or calendar Trigger stays behind and is listed to recreate', asyn
   }
 })
 
-test('personal dashboards and their panels stay out of a team export', async () => {
+test('personal and converted dashboards and their panels stay out of a team export', async () => {
   const dashboard = (name: string, visibility?: 'personal') => ({
     _id: new ObjectId(),
     teamId: new ObjectId(teamId),
@@ -226,11 +226,12 @@ test('personal dashboards and their panels stay out of a team export', async () 
     createdAt: now,
     updatedAt: now,
   })
-  // Converted into a Board (#7457): the archive has no field for that.
-  const shared = { ...dashboard('TEAM-DASHBOARD'), convertedAt: now }
+  const shared = dashboard('TEAM-DASHBOARD')
+  // Its Board carries it (#7457).
+  const converted = { ...dashboard('CONVERTED-DASHBOARD'), convertedAt: now }
   const personal = dashboard('PERSONAL-DASHBOARD', 'personal')
 
-  records.cost_dashboards = [shared, personal]
+  records.cost_dashboards = [shared, converted, personal]
   records.cost_panels = [
     {
       _id: new ObjectId(),
@@ -248,11 +249,64 @@ test('personal dashboards and their panels stay out of a team export', async () 
 
     expect(dashboards).toContain('TEAM-DASHBOARD')
     expect(dashboards).not.toContain('PERSONAL-DASHBOARD')
+    expect(dashboards).not.toContain('CONVERTED-DASHBOARD')
     expect(dashboards).not.toContain('visibility')
     const imported = importSchemas['work/dashboards.ndjson']!
 
     for (const line of dashboards.trim().split('\n')) imported.parse(JSON.parse(line))
     expect(panels).not.toContain('PERSONAL-PANEL')
+  } finally {
+    archive.dispose()
+  }
+})
+
+test('team Boards leave with their items and runners; private and member-shared ones stay', async () => {
+  const board = (title: string, visibility?: 'private' | 'members') => ({
+    _id: new ObjectId(),
+    teamId,
+    title,
+    html: '<p></p>',
+    botId: null,
+    ...(visibility ? { visibility } : {}),
+    items: [{ id: 'item', version: 1, dataJson: `{"of":"${title}"}` }],
+    createdAt: now,
+    updatedAt: now,
+  })
+  const shared = {
+    ...board('TEAM-BOARD'),
+    runners: [
+      {
+        id: new ObjectId().toHexString(),
+        code: 'emit()',
+        cadence: 'daily',
+        nextRunAt: now,
+        credentialAccess: { secret: 'EXCLUDED' },
+        authoredBy: String(userId),
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  }
+  const members = board('MEMBERS-BOARD', 'members')
+
+  records.boards = [shared, board('PRIVATE-BOARD', 'private'), members]
+  const archive = await exportTeam(teamId)
+
+  try {
+    const entries = unzipSync(readFileSync(archive.path))
+    const text = (name: string) => Buffer.from(entries[name]!).toString()
+    const rows = text('work/board-rows.ndjson')
+
+    for (const name of ['work/boards.ndjson', 'work/board-rows.ndjson'] as const) {
+      expect(text(name)).not.toContain('PRIVATE-BOARD')
+      expect(text(name)).not.toContain('MEMBERS-BOARD')
+      for (const line of text(name).trim().split('\n')) importSchemas[name]!.parse(JSON.parse(line))
+    }
+    expect(text('work/boards.ndjson')).toContain('TEAM-BOARD')
+    expect(rows).toContain('emit()')
+    expect(rows).not.toContain('EXCLUDED')
+    expect(rows).not.toContain('daily')
+    expect(text('not-migrated.json')).toContain(String(members._id))
   } finally {
     archive.dispose()
   }

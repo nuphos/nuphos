@@ -7,6 +7,8 @@ import { ObjectId } from 'mongodb'
 import { agentConversations, agentMessages } from '@/lib/agent/db/shared'
 import { closeDb, connectDb, db } from '@/lib/db'
 import { teams, users } from '@/lib/identity/shared'
+import { teamHomeLayouts } from '@/models'
+import { boards } from '@/models/boards'
 
 import { createMigrationArchive } from './archive'
 import { MIGRATION_PARTS } from './format'
@@ -16,9 +18,15 @@ import { validateTeamArchive } from './validate'
 const KEY = `ghp_${'A1b2C3d4E'.repeat(4)}`
 const SEALED = `e2e1.1.${'A'.repeat(59)}`
 
-async function archiveWith(texts: string[]) {
+async function archiveWith(
+  texts: string[],
+  extra: Record<string, unknown> = {},
+  skip: readonly string[] = [],
+) {
   const now = new Date().toISOString()
-  const sourceTeamId = new ObjectId().toHexString()
+  const sourceTeamId =
+    (extra['team.json'] as { sourceTeamId: string } | undefined)?.sourceTeamId ??
+    new ObjectId().toHexString()
   const userId = new ObjectId().toHexString()
   const rows: Record<string, unknown> = {
     'team.json': { sourceTeamId, name: 'Team', allowedEmailDomains: [], homeLayout: null },
@@ -50,6 +58,7 @@ async function archiveWith(texts: string[]) {
       createdAt: now,
       updatedAt: now,
     },
+    ...extra,
   }
   const archive = createMigrationArchive({
     format: 'nuphos-team',
@@ -62,10 +71,11 @@ async function archiveWith(texts: string[]) {
   })
 
   try {
-    for (const name of MIGRATION_PARTS) {
+    for (const name of MIGRATION_PARTS.filter((value) => !skip.includes(value))) {
       const part = archive.part(name)
 
-      if (rows[name]) part.write(rows[name])
+      for (const row of name.endsWith('.ndjson') ? [rows[name]].flat() : [rows[name]])
+        if (row) part.write(row)
       part.end()
     }
 
@@ -77,18 +87,31 @@ async function archiveWith(texts: string[]) {
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
   const actor = new ObjectId()
-  let teamId: string | undefined
+  const teamIds: string[] = []
+  const imported = async (archive: Awaited<ReturnType<typeof archiveWith>>) => {
+    try {
+      const { id } = (await importTeam(archive, actor.toHexString())).team
+
+      teamIds.push(id)
+
+      return id
+    } finally {
+      archive.dispose()
+    }
+  }
 
   beforeAll(async () => {
     await connectDb()
     await users().insertOne({ _id: actor, email: `${randomUUID()}@example.test` } as never)
   })
   afterAll(async () => {
-    if (teamId) {
+    for (const teamId of teamIds) {
       const sessions = await agentConversations().find({ teamId }).toArray()
 
       for (const { sessionId } of sessions) await agentMessages().deleteMany({ sessionId })
       await agentConversations().deleteMany({ teamId })
+      await boards().deleteMany({ teamId })
+      await teamHomeLayouts().deleteMany({ teamId: new ObjectId(teamId) })
       await db()
         .collection('team_migration_receipts')
         .deleteMany({ teamId: new ObjectId(teamId) })
@@ -99,13 +122,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
   })
 
   test('the text of a conversation and its messages is masked as it is stored', async () => {
-    const archive = await archiveWith([`token ${KEY} end`, SEALED])
-
-    try {
-      teamId = (await importTeam(archive, actor.toHexString())).team.id
-    } finally {
-      archive.dispose()
-    }
+    const teamId = await imported(await archiveWith([`token ${KEY} end`, SEALED]))
     const session = await agentConversations().findOne({ teamId })
     const message = await agentMessages().findOne({ sessionId: session!.sessionId })
 
@@ -118,5 +135,64 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
       { type: 'text', text: 'token [REDACTED:github-token] end' },
       { type: 'text', text: SEALED },
     ])
+  })
+
+  test('a Board arrives with its items, unscheduled runners and home pins', async () => {
+    const now = new Date().toISOString()
+    const sourceTeamId = new ObjectId().toHexString()
+    const boardId = new ObjectId().toHexString()
+    const runnerId = new ObjectId().toHexString()
+    const teamId = await imported(
+      await archiveWith(['hi'], {
+        'team.json': {
+          sourceTeamId,
+          name: 'Team',
+          allowedEmailDomains: [],
+          homeLayout: {
+            team: true,
+            panels: [],
+            runners: [{ boardId, itemId: runnerId }],
+            grid: [{ i: `runner:${boardId}/${runnerId}`, x: 0, y: 0, w: 4, h: 4 }],
+          },
+        },
+        'work/boards.ndjson': {
+          _id: boardId,
+          createdAt: now,
+          updatedAt: now,
+          title: 'Board',
+          html: '<p></p>',
+          botId: null,
+        },
+        'work/board-rows.ndjson': [
+          { kind: 'item', boardId, id: runnerId, version: 2, dataJson: '{"a":1}' },
+          {
+            kind: 'runner',
+            boardId,
+            id: runnerId,
+            code: 'emit()',
+            authoredBy: new ObjectId().toHexString(),
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      }),
+    )
+    const board = (await boards().findOne({ teamId }))!
+    const home = await teamHomeLayouts().findOne({ teamId: new ObjectId(teamId), userId: null })
+
+    expect(board.createdBy).toBe(actor.toHexString())
+    expect(board.items).toEqual([{ id: runnerId, version: 2, dataJson: '{"a":1}' }])
+    expect(board.runners![0]).toMatchObject({ id: runnerId, code: 'emit()', cadence: null })
+    expect(board.runners![0]!.authoredBy).not.toBe(actor.toHexString())
+    expect(home!.layout.runners).toEqual([{ boardId: board._id.toHexString(), itemId: runnerId }])
+    expect(home!.layout.grid![0]!.i).toBe(`runner:${board._id.toHexString()}/${runnerId}`)
+  })
+
+  test('an archive exported before Boards were carried still imports', async () => {
+    const teamId = await imported(
+      await archiveWith(['hi'], {}, ['work/boards.ndjson', 'work/board-rows.ndjson']),
+    )
+
+    expect(await boards().countDocuments({ teamId })).toBe(0)
   })
 })

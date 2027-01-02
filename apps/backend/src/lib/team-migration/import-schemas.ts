@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { HOME_METRIC_KINDS } from '@/models/team'
 
-import { MIGRATION_LIMITS, MIGRATION_PARTS, portableSchemas } from './format'
+import { MIGRATION_LIMITS, MIGRATION_PARTS, OPTIONAL_PARTS, portableSchemas } from './format'
 
 const text = z.string()
 const id = text.min(1)
@@ -29,8 +29,10 @@ export const manifestSchema = z
       .record(part)
       .refine(
         (value) =>
-          Object.keys(value).length === MIGRATION_PARTS.length &&
-          MIGRATION_PARTS.every((name) => Object.hasOwn(value, name)),
+          Object.keys(value).every((name) =>
+            (MIGRATION_PARTS as readonly string[]).includes(name),
+          ) &&
+          MIGRATION_PARTS.every((name) => OPTIONAL_PARTS.has(name) || Object.hasOwn(value, name)),
       ),
     totals: z
       .object({
@@ -81,6 +83,7 @@ export const teamSchema = z
               .strict(),
           )
           .optional(),
+        runners: z.array(z.object({ boardId: objectId, itemId: id }).strict()).optional(),
         grid: z.array(cell).optional(),
         gridVersion: z.number().int().optional(),
       })
@@ -224,6 +227,15 @@ export const importSchemas: Record<string, z.ZodTypeAny> = {
   'work/plans.ndjson': plan,
   'work/dashboards.ndjson': dashboard,
   'work/panels.ndjson': portableSchemas.panel.extend({ _id: objectId, dashboardId: objectId }),
+  'work/boards.ndjson': portableSchemas.board.extend({ _id: objectId }),
+  'work/board-rows.ndjson': z.discriminatedUnion('kind', [
+    portableSchemas.boardItem.extend({ kind: z.literal('item'), boardId: objectId }),
+    portableSchemas.boardRunner.extend({
+      kind: z.literal('runner'),
+      boardId: objectId,
+      id: objectId,
+    }),
+  ]),
   'work/diagrams.ndjson': portableSchemas.diagram.extend({ _id: objectId }),
   'work/designs.ndjson': portableSchemas.design.extend({ _id: objectId }),
   'work/triggers.ndjson': portableSchemas.trigger

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -36,6 +36,8 @@ function recordKey(name: MigrationPart, row: Record<string, unknown>): string | 
   if (name === 'knowledge/memories.ndjson') return `${String(row.kind)}:${String(row._id)}`
   if (name === 'knowledge/skill-files.ndjson') return String(row.key)
   if (name === 'knowledge/skills.ndjson') return String(row.name)
+  if (name === 'work/board-rows.ndjson')
+    return `${String(row.boardId)}:${String(row.kind)}:${String(row.id)}`
 
   return String(row._id ?? row.id ?? row.sessionId)
 }
@@ -60,17 +62,27 @@ export async function validateTeamArchive(bytes: Buffer) {
 
   if (sums.bytes !== manifest.totals.bytes || sums.records !== manifest.totals.records)
     invalidArchive('manifest totals disagree')
+  if (entries.length !== Object.keys(manifest.parts).length + 1)
+    invalidArchive('parts disagree with manifest')
   const directory = mkdtempSync(join(tmpdir(), 'nuphos-import-'))
   const paths = new Map<MigrationPart, string>()
   const keys = new Map<MigrationPart, Set<string>>()
 
   try {
     for (const name of MIGRATION_PARTS) {
-      const entry = entries.find((value) => value.name === name)!
-      const expected = manifest.parts[name]!
-
-      if (entry.size !== expected.bytes) invalidArchive('part length disagrees with manifest')
+      const entry = entries.find((value) => value.name === name)
+      const expected = manifest.parts[name]
       const path = join(directory, String(paths.size))
+
+      // An archive exported before this part existed has none of its records.
+      if (!entry && !expected) {
+        writeFileSync(path, '', { mode: 0o600 })
+        keys.set(name, new Set())
+        paths.set(name, path)
+        continue
+      }
+      if (!entry || !expected) invalidArchive('parts disagree with manifest')
+      if (entry.size !== expected.bytes) invalidArchive('part length disagrees with manifest')
       const fd = openSync(path, 'wx', 0o600)
       const hash = createHash('sha256')
       let count = 0

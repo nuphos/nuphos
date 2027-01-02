@@ -12,6 +12,7 @@ type Staged = {
 const sessions: MigrationPart = 'conversations/sessions.ndjson'
 const panels: MigrationPart = 'work/panels.ndjson'
 const dashboards: MigrationPart = 'work/dashboards.ndjson'
+const boards: MigrationPart = 'work/boards.ndjson'
 
 function requireReference(archive: Staged, part: MigrationPart, value: unknown, field: string) {
   if (typeof value !== 'string' || !archive.keys.get(part)?.has(value))
@@ -24,12 +25,19 @@ export async function checkArchiveReferences(archive: Staged) {
   for await (const row of importedRows(archive.paths.get('team.json')!)) team = row
   if (team?.sourceTeamId !== archive.manifest.sourceTeamId)
     invalidArchive('team id disagrees with manifest')
-  const home = team?.homeLayout as { panels?: { panelId: string; dashboardId: string }[] } | null
+  const home = team?.homeLayout as {
+    panels?: { panelId: string; dashboardId: string }[]
+    runners?: { boardId: string }[]
+  } | null
 
   for (const panel of home?.panels ?? []) {
     requireReference(archive, dashboards, panel.dashboardId, 'home dashboard')
     requireReference(archive, panels, panel.panelId, 'home panel')
   }
+  for (const runner of home?.runners ?? [])
+    requireReference(archive, boards, runner.boardId, 'home board')
+  for await (const row of importedRows(archive.paths.get('work/board-rows.ndjson')!))
+    requireReference(archive, boards, row.boardId, 'board of an item or runner')
   await checkConversationReferences(archive)
   for (const part of ['conversations/messages.ndjson', 'work/bots.ndjson'] as const) {
     for await (const row of importedRows(archive.paths.get(part)!))

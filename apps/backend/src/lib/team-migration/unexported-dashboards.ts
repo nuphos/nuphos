@@ -2,11 +2,14 @@ import { nuphosDashboards } from '@/models'
 
 import type { ClientSession, ObjectId } from 'mongodb'
 
-/** The team's personal dashboards, by id: their creators', so a team export leaves them out. */
-export async function personalDashboardIds(teamId: ObjectId, session: ClientSession) {
+/**
+ * The dashboards a team export leaves out, by id: personal ones are their
+ * creators', and converted ones leave as the Boards they became.
+ */
+export async function unexportedDashboardIds(teamId: ObjectId, session: ClientSession) {
   const ids = new Set<string>()
   const cursor = nuphosDashboards().find(
-    { teamId, visibility: 'personal' },
+    { teamId, $or: [{ visibility: 'personal' }, { convertedAt: { $exists: true } }] },
     { session, projection: { _id: 1 } },
   )
 
