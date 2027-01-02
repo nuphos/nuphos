@@ -253,6 +253,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
   -d '{"availableFaces": ["31-example"]}'
 ```
 
+- 後端每次啟動都會還原內建頭像的圖片。要使用自己的圖片，請用新名稱新增。你為內建頭像設定的可選用範圍會保留。
 - `defaultAvailableToAllTeams` 為 `true` 的頭像，所有團隊都能選用。
 - 否則只有 `availableFaces` 包含它的團隊才看得到、選得到。
 - 已經使用某個頭像的 Bot 會保留它，即使團隊之後不能再選用。
