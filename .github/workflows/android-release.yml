@@ -273,6 +273,7 @@ jobs:
       - name: Download the Play-signed APK
         id: apk
         continue-on-error: true
+        timeout-minutes: 5
         env:
           TOKEN: ${{ steps.play-auth.outputs.access_token }}
           VERSION_CODE: ${{ needs.build.outputs.version_code }}
@@ -281,13 +282,18 @@ jobs:
           set -euo pipefail
           api=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/ai.nuphos.android/generatedApks/$VERSION_CODE
           fetch() { curl --fail-with-body -sS --retry 10 --retry-delay 30 --retry-all-errors -H "Authorization: Bearer $TOKEN" "$@"; }
-          fetch -o "$RUNNER_TEMP/generated-apks.json" "$api"
-          id=$(jq -er 'first(.generatedApks[].generatedUniversalApk.downloadId // empty)' "$RUNNER_TEMP/generated-apks.json")
+          # Play can answer before it lists the universal APK; the step timeout ends the wait.
+          until fetch -o "$RUNNER_TEMP/generated-apks.json" "$api" &&
+            id=$(jq -er 'first(.generatedApks[].generatedUniversalApk.downloadId // empty)' "$RUNNER_TEMP/generated-apks.json"); do
+            sleep 30
+          done
           mkdir "$RUNNER_TEMP/android-apk"
           fetch -o "$RUNNER_TEMP/android-apk/Nuphos-Android-$VERSION_NAME-$VERSION_CODE.apk" "$api/downloads/$id:download?alt=media"
       - name: Upload the APK for the GitHub release
         id: apk-upload
         if: steps.apk.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: android-apk-${{ github.run_id }}-${{ github.run_attempt }}
@@ -295,8 +301,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Report a missing APK
-        if: steps.apk.outcome == 'failure'
-        run: echo '::warning::Play accepted the release but the APK download failed. See apps/android/RELEASE.md.'
+        if: steps.apk.outcome == 'failure' || steps.apk-upload.outcome == 'failure'
+        run: echo '::warning::Play accepted the release but the APK was not attached. See apps/android/RELEASE.md.'
       - name: Remove temporary signing files
         if: always()
         run: rm -rf -- "$RUNNER_TEMP"/android-sign-* "$RUNNER_TEMP/android-signed"
