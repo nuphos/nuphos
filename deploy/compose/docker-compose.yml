@@ -123,10 +123,9 @@ services:
       NUPHOS_TELEMETRY_KEY: ${NUPHOS_TELEMETRY_KEY:-}
       # Live voice calls in Desktop, iOS and Android, off when unset (see README).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
       # Voice input in the mobile apps, off when unset (see README).
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      # Your own service that decides who may use voice input; unset, every team may (see README).
+      # Your own service that decides who may use voice and meetings; unset, every team may (see README).
       NUPHOS_ENTITLEMENTS_URL: ${NUPHOS_ENTITLEMENTS_URL:-}
       # When Claude Code compacts, in tokens; 200000 when unset (see .env.example).
       CLAUDE_CODE_AUTO_COMPACT_WINDOW: ${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}

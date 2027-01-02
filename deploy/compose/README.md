@@ -190,7 +190,6 @@ the backend. Calls are off until a key is set:
 
 ```sh
 echo 'GEMINI_API_KEY=<key>' >> .env
-echo 'VOICE_CALL_MONTHLY_MINUTES=600' >> .env   # optional: minutes per team per month; unset is unlimited
 docker compose up -d backend
 ```
 
@@ -210,9 +209,12 @@ echo 'OPENAI_API_KEY=<key>' >> .env
 docker compose up -d backend
 ```
 
-Every team may use it. To decide which teams may, run a service of your own and set
+## Limit what each team may use (optional)
+
+Every team may use voice input, live voice calls and meetings. To decide which teams
+may, and for how many minutes a month, run a service of your own and set
 `NUPHOS_ENTITLEMENTS_URL` to it; see
-[Limit who may use voice input](https://docs.nuphos.ai/developers/self-host#limit-who-may-use-voice-input).
+[Limit what each team may use](https://docs.nuphos.ai/developers/self-host#limit-what-each-team-may-use).
 
 ## Remote desktops over WebRTC (optional)
 

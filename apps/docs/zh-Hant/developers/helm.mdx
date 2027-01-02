@@ -480,7 +480,6 @@ Vercel 透過你自己的 Vercel 整合連接。請在 Vercel Integrations Conso
 | `backend.extraVolumes`、`backend.extraVolumeMounts` | `[]` | 額外的檔案，例如資料庫的 CA bundle |
 | `backend.resources` | 250m CPU、512Mi 記憶體 | Pod 大小。`nodeSelector`、`tolerations` 與 `affinity` 決定 pod 的配置位置。 |
 | `voice.geminiApiKey` | 無 | 即時語音通話使用的 Gemini API 金鑰。沒有它時，即時語音通話會關閉。使用 `secrets.existingSecret` 時，請改把 `GEMINI_API_KEY` 放在那裡。 |
-| `voice.monthlyMinutes` | 無，不設上限 | 每個團隊每月可使用的語音分鐘數。請見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。 |
 | `voice.openaiApiKey` | 無 | 行動版 App 語音輸入使用的 OpenAI API 金鑰。沒有它時，語音輸入會關閉。使用 `secrets.existingSecret` 時，請改把 `OPENAI_API_KEY` 放在那裡。 |
 | `webrtc.stunUrls` | `[]` | STUN 伺服器，例如 `stun:turn.example.com:3478`。設定了它或 TURN 中繼時，桌面會透過 WebRTC 與觀看者點對點連線；連不上時則留在 WebSocket 串流。 |
 | `webrtc.turnUrls` | `[]` | TURN 中繼位址，例如 `turn:turn.example.com:3478?transport=udp`。這個 chart 不會執行中繼：請在觀看者和電腦都連得到的主機上執行 coturn。 |

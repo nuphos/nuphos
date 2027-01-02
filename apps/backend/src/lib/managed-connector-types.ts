@@ -19,7 +19,7 @@ export type ManagedConnectorUsage = {
 export type MeetingMinutesUsage = {
   period: string
   usedMinutes: number
-  /** Present when a monthly cap (> 0) is configured; omitted when uncapped. */
+  /** The month's limit where the team has one; omitted when uncapped. */
   includedMinutes?: number
   resetsAt: string
 }
@@ -70,13 +70,8 @@ export function meetingConnectorStatus(
   usage?: MeetingMinutesUsage,
 ): ManagedConnectorStatus {
   if (!configured || !usage) return 'not_configured'
-  if (
-    usage.includedMinutes !== undefined &&
-    usage.includedMinutes > 0 &&
-    usage.usedMinutes >= usage.includedMinutes
-  ) {
+  if (usage.includedMinutes !== undefined && usage.usedMinutes >= usage.includedMinutes)
     return 'exhausted'
-  }
 
   return 'included'
 }

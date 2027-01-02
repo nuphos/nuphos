@@ -52,7 +52,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('approval of every nuphos-tools t
       region: 'us-west-2',
       webhookSecret: 'test',
       botsPerTeamPerDay: 1,
-      defaultMonthlyIncludedMinutes: 0,
     }
     await connectDb()
     await upsertConversationShell({

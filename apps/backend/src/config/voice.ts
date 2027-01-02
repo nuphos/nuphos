@@ -10,8 +10,6 @@ export type VoiceConfig = {
   live?: {
     geminiApiKey: string
     model: string
-    /** Minutes a month a team without its own `voiceMinutesLimit` may talk; unset is unlimited. */
-    defaultMonthlyMinutes?: number
     /** The longest one call may last. */
     callMaxMinutes: number
   }
@@ -34,14 +32,6 @@ function liveConfig(geminiApiKey: string): NonNullable<VoiceConfig['live']> {
   return {
     geminiApiKey,
     model: optional('GEMINI_LIVE_MODEL')?.trim() || 'gemini-3.8-live',
-    ...(optional('VOICE_CALL_MONTHLY_MINUTES')
-      ? {
-          defaultMonthlyMinutes: boundedInt('VOICE_CALL_MONTHLY_MINUTES', 0, {
-            min: 0,
-            max: 1_000_000,
-          }),
-        }
-      : {}),
     callMaxMinutes: boundedInt('VOICE_CALL_MAX_MINUTES', 30, { min: 1, max: 600 }),
   }
 }

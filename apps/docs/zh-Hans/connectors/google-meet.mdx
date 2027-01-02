@@ -18,7 +18,7 @@ Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会
 团队的 Google Meet 卡片与详情页会展示当前 UTC 日历月已使用的会议分钟数以及重置日期（次月 1 日 UTC）。
 
 - 时长按会议 Bot 实际进入通话到离开的时间计算；停留在等候室未被允许进入的场次计为 0 分钟。
-- 当服务器或套餐配置了每月包含分钟数上限时，详情页会展示进度条与剩余分钟数，用完后会暂停新入会直至下个 UTC 月重置。
+- 当你的套餐或[你自己的服务器](/zh-Hans/developers/self-host#限制各团队能使用的功能)设置了每月分钟数上限时，详情页会展示进度条与剩余分钟数，用完后会暂停新入会直至下个 UTC 月重置。
 - 未配置月上限时，页面仍会展示本月累计分钟数供团队掌握用量，并沿用原有的每 24 小时入会次数限制。
 
 ## 按 Google 日历自动加入会议
@@ -51,7 +51,6 @@ Google Meet 让 Bot 可以加入实时视频会议、读取实时转写、在会
 | `RECALL_REGION` | Recall.ai 区域前缀，默认为 `us-west-2`。 |
 | `RECALL_TRANSCRIPT_PROVIDER` | 可选的 `transcript.provider` JSON（例如多语言流式语音识别），未配置时默认使用英文低延迟流式识别。 |
 | `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | 单个团队每 24 小时最多可派出入会的 Bot 次数，默认为 `20`。 |
-| `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | 可选的团队每月包含会议分钟数上限（当团队未单独覆盖时生效）。默认 `0` 表示不设硬上限，仍照常统计每月用量。 |
 
 若要使用日历自动入会，服务器还需配置 Composio 事件触发器（`NUPHOS_COMPOSIO_API_KEY` 与 `NUPHOS_COMPOSIO_WEBHOOK_SECRET`）。
 

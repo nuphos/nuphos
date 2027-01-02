@@ -40,7 +40,6 @@ beforeEach(() => {
     region: 'us-west-2',
     webhookSecret: 'whsec_test',
     botsPerTeamPerDay: 20,
-    defaultMonthlyIncludedMinutes: 0,
   }
   config.byos.composio.apiKey = 'composio-key'
   config.byos.composio.webhookSecret = 'whsec_composio'

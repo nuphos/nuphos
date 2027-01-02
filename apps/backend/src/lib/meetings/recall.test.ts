@@ -18,7 +18,6 @@ beforeEach(() => {
     region: 'us-west-2',
     webhookSecret: 'whsec_x',
     botsPerTeamPerDay: 20,
-    defaultMonthlyIncludedMinutes: 0,
   }
 })
 

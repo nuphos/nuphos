@@ -5,28 +5,24 @@ import { config } from '@/config'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
-import { assertWithinMonthlyMeetingQuota, meetingDurationSeconds, meetingUsage } from './usage'
+import { assertMayJoinMeetings, meetingDurationSeconds, meetingUsage } from './usage'
 
 import type * as dbActual from '@/lib/db'
 
-const realMeetings = { ...config.meetings }
+const realFetch = globalThis.fetch
+const realUrl = config.entitlementsUrl
 let memory = portabilityDb()
 
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 
 beforeEach(() => {
   memory = portabilityDb()
-  config.meetings.recall = {
-    apiKey: 'key',
-    region: 'us-west-2',
-    webhookSecret: 'whsec_x',
-    botsPerTeamPerDay: 20,
-    defaultMonthlyIncludedMinutes: 0,
-  }
+  config.entitlementsUrl = undefined
 })
 
 afterEach(() => {
-  config.meetings.recall = realMeetings.recall
+  globalThis.fetch = realFetch
+  config.entitlementsUrl = realUrl
 })
 
 describe('meetingDurationSeconds', () => {
@@ -51,13 +47,12 @@ describe('meetingDurationSeconds', () => {
   })
 })
 
-describe('meetingUsage and monthly quota', () => {
+describe('meetingUsage and the monthly limit', () => {
   const now = new Date('2026-12-17T12:00:00Z')
 
   test('sums current UTC month minutes across all Recall meetings and omits includedMinutes when uncapped', async () => {
     const teamId = new ObjectId()
 
-    memory.rows('teams').push({ _id: teamId, name: 'Acme' })
     memory.rows('agent_conversations').push(
       {
         _id: 'c1',
@@ -120,19 +115,27 @@ describe('meetingUsage and monthly quota', () => {
       usedMinutes: 41,
       resetsAt: '2027-01-01T00:00:00.000Z',
     })
-    await expect(
-      assertWithinMonthlyMeetingQuota(teamId.toHexString(), now),
-    ).resolves.toBeUndefined()
+    await expect(assertMayJoinMeetings(teamId.toHexString(), now)).resolves.toBeUndefined()
   })
 
-  test('enforces optional team override or deployment monthly cap when positive', async () => {
+  test('shows the limit the entitlements service gives, and passes on its refusal', async () => {
     const teamId = new ObjectId()
 
-    memory.rows('teams').push({
-      _id: teamId,
-      name: 'Acme',
-      meetingsMonthlyIncludedMinutes: 30,
-    })
+    const asked: string[] = []
+
+    config.entitlementsUrl = 'http://entitlements.test'
+    globalThis.fetch = ((url: string) => {
+      asked.push(url)
+
+      return Promise.resolve(
+        Response.json({
+          allowed: false,
+          code: 'meeting_minutes_exhausted',
+          message: 'Your 30 meeting minutes are used up.',
+          limitSeconds: 1800,
+        }),
+      )
+    }) as typeof fetch
     memory.rows('agent_conversations').push({
       _id: 'c1',
       teamId: teamId.toHexString(),
@@ -142,7 +145,7 @@ describe('meetingUsage and monthly quota', () => {
         botId: 'b1',
         botName: 'Ada',
         url: 'https://meet.google.com/abc-defg-hij',
-        durationSeconds: 1800,
+        durationSeconds: 1790,
       },
     })
 
@@ -154,8 +157,13 @@ describe('meetingUsage and monthly quota', () => {
       includedMinutes: 30,
       resetsAt: '2027-01-01T00:00:00.000Z',
     })
-    await expect(assertWithinMonthlyMeetingQuota(teamId.toHexString(), now)).rejects.toThrow(
-      'This team has used its included 30 meeting minutes for 2026-12. It resets on 2027-01-01 UTC.',
+    await expect(assertMayJoinMeetings(teamId.toHexString(), now)).rejects.toThrow(
+      'Your 30 meeting minutes are used up.',
+    )
+    expect(new Set(asked)).toEqual(
+      new Set([
+        `http://entitlements.test/teams/${teamId.toHexString()}/allowed/meetings?usedSeconds=1800`,
+      ]),
     )
   })
 })

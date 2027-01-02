@@ -113,22 +113,31 @@ Computers** and you can start a Task on it.
 Desktop, the iOS app and the Android app can hold a live voice call with a
 conversation's agent once your backend has a Gemini API key. Your backend issues
 short-lived Gemini Live API tokens with the key, the call's audio goes from the
-app straight to Google, and Google bills the key's project. You can cap the
-minutes each team may talk a month. The cap counts minutes in blocks of up to five minutes, as
-[Voice minutes](/billing#voice-minutes) describes. Each guide shows the
-settings.
+app straight to Google, and Google bills the key's project. Each guide shows the
+settings. There is no monthly limit unless you
+[set one](#limit-what-each-team-may-use).
 
-## Limit who may use voice input
+## Limit what each team may use
 
-Every team on your server may use voice input. To decide yourself, run a small
+Every team on your server may use voice input, live voice calls and meetings, as
+much as it likes. To decide yourself, run a small
 HTTP service, set `NUPHOS_ENTITLEMENTS_URL` to its address in your backend's
 environment and restart the backend. With Helm, set it through
-`backend.extraEnv`. The backend then asks the service before each
-transcription, and when an app checks before it records:
+`backend.extraEnv`. The backend then asks the service before a team
+uses one of them, and when an app shows what is left:
 
 ```
-GET <url>/teams/<teamId>/allowed/voice-input
+GET <url>/teams/<teamId>/allowed/<feature>?usedSeconds=<seconds>
 ```
+
+| `<feature>` | Asked before | `usedSeconds` |
+| --- | --- | --- |
+| `voice-input` | each transcription | not sent |
+| `live-voice` | a call starts, and every few minutes during it | the team's call time this month, in blocks of up to five minutes |
+| `meetings` | a Bot joins a meeting | the team's meeting time this month, rounded up to a minute |
+
+Months start on the 1st at midnight UTC. Answer `{ "allowed": true }` for a feature
+you do not limit.
 
 Answer with status 200 and one of these:
 
@@ -140,13 +149,18 @@ Answer with status 200 and one of these:
 { "allowed": false, "code": "not_included", "message": "Ask IT for voice input." }
 ```
 
+To limit the time a team has each month, refuse once `usedSeconds` reaches the limit. Add
+`"limitSeconds": 36000` to either answer and the app shows how much is left. A call
+may pass the limit by up to five minutes, and a meeting that has started is not cut short.
+
 When you refuse, the app gets a 402 error with your `code` and `message`. Use the code
-`subscription_required` if the app should say that voice input needs a
-subscription.
+`subscription_required` if the app should say that the feature needs a
+subscription, and `voice_minutes_exhausted` if it should say that the month's voice
+minutes are used up.
 
 The backend waits up to three seconds. If the service does not answer, its last
 answer for that team stands, and a team it has not asked about since it started
-may use voice input. Each failure is logged as `entitlements.ask_failed`. The
+may use the feature. Each failure is logged as `entitlements.ask_failed`. The
 backend sends no credentials, so keep the service on a private network.
 
 ## Remote desktops over WebRTC
@@ -222,7 +236,7 @@ deployment. See the [IAM trust model](/security/iam-trust).
 - Voice input in the mobile apps is off unless you set `OPENAI_API_KEY`. With
   it set, OpenAI transcribes the recordings with `gpt-transcribe`, and every
   team on your server can use voice input unless you
-  [limit it](#limit-who-may-use-voice-input). If you point `OPENAI_BASE_URL` at
+  [limit it](#limit-what-each-team-may-use). If you point `OPENAI_BASE_URL` at
   another server, it must accept the `gpt-transcribe` model.
 - Claude Code compacts a long conversation at about 167,000 tokens. To compact
   less often, set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` on the backend, not on the
