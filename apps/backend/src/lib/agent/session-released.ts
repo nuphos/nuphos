@@ -109,8 +109,8 @@ export function queuedTurnSettled(userId: string, sessionId: string): void {
  * release that follows. Only the head's count sets that wait. A head held by
  * the usage limit says so, with its reset when known, until its next try.
  * `waiting` when the head never left the queue (requeuePendingAtHead).
- * `offlineSince` only from a try that found the computer away: any other try
- * reached it, so an earlier wait is over. `queued` carries `uncheckedSince`.
+ * `offlineSince` only from a try that found the computer away, and `uncheckedSince`
+ * from a wait on the account lookup: any other try got past both, so an earlier wait is over.
  */
 export async function requeueTurnQueue(
   userId: string,
@@ -121,11 +121,13 @@ export async function requeueTurnQueue(
     usage,
     waiting = false,
     offlineSince,
+    uncheckedSince,
     retryAfter: later,
   }: {
     usage?: NonNullable<PendingUserMessage['usageHold']> | false
     waiting?: boolean
     offlineSince?: string
+    uncheckedSince?: string
     retryAfter?: string
   } = {},
 ): Promise<void> {
@@ -141,7 +143,7 @@ export async function requeueTurnQueue(
     return
   }
   // A try that found the computer away or the lookup failing is no refusal: the count starts over.
-  const attempts = offlineSince || queued.uncheckedSince ? 1 : (queued.attempts ?? 0) + 1
+  const attempts = offlineSince || uncheckedSince ? 1 : (queued.attempts ?? 0) + 1
   const now = Date.now()
   // Each try reads the whole history. A runtime still refusing after a few quick
   // ones is busy for minutes, so every replica's backstop and retry wait it out.
@@ -179,6 +181,7 @@ export async function requeueTurnQueue(
         refusedAt: retryAfter && new Date(now).toISOString(),
         usageHold: usage ? { ...usage, ...(unknownTries && { unknownTries }) } : undefined,
         offlineSince,
+        uncheckedSince,
       },
       ...behind.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
     ],

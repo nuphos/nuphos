@@ -172,11 +172,10 @@ export async function runTurn(
         const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
-        const again = first && { ...first, uncheckedSince: waits?.uncheckedSince }
 
         if (!waits && !draining && !limited && !refusedForNow(error)) throw error
 
-        await requeueTurnQueue(data.userId, data.targetSessionId, rest, again, {
+        await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           ...waits,
         }).catch(keepingUnsaid(data, fresh))

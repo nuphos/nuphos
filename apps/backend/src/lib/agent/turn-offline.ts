@@ -49,8 +49,7 @@ export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
 /**
  * What a turn that found its computer away or its account lookup failing waits on, if it
  * should wait more. The two are timed apart, so a long lookup wait leaves the computer its
- * own grace; a computer found away keeps the lookup's start. `uncheckedSince` goes on the
- * requeued message, the rest to the requeue.
+ * own grace; a computer found away keeps the lookup's start.
  */
 export function waitingOn(error: unknown, message: PendingUserMessage) {
   const now = new Date().toISOString()
