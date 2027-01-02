@@ -497,12 +497,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
 
     expect(((await patched.json()) as Runner).nextRunAt).toBeNull()
   })
-  test('a Board holds at most 20 runners and 200 items, and a full Board drops a deleted item', async () => {
+  test('a Board holds at most 25 runners and 200 items, and a full Board drops a deleted item', async () => {
     const board = await createBoard()
     const _id = new ObjectId(board.split('/').at(-1))
     const runner = await createRunner(board)
 
-    for (let i = 1; i < 20; i++) await createRunner(board)
+    for (let i = 1; i < 25; i++) await createRunner(board)
     const tooMany = await request('POST', `${board}/runners`, { code: 'emit({})' })
 
     expect(tooMany.status).toBe(409)
