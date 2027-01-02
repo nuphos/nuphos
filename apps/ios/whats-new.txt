@@ -1,25 +1,5 @@
-New: Vault asks you to confirm each of your other devices once by comparing its fingerprint. New items tell you which devices they are not shared with yet.
+Fix: A reply you send from a notification no longer disappears when the connection stalls. A notification now gives you the text back.
 
-New: A device that waits for the team key shows a code. An administrator types it to approve the device.
+Fix: Bot faces are now centered, and notifications no longer cut them off at the edge.
 
-New: Tap a Markdown file in a chat to read it without leaving the app.
-
-Improved: What's New now reads in the app's language.
-
-Improved: The task list is more compact, and a row stays in place when its state changes.
-
-Improved: A Bot's card now shows the Antigravity usage of the model it uses.
-
-Fix: A question that asks for your own account, such as Gmail, now lets you sign in again when the account needs reconnecting.
-
-Fix: New questions no longer wait in the Inbox while mentions load.
-
-Fix: A tap in a computer's menu is no longer ignored.
-
-Fix: A Bot's question now stays in the chat after you answer it, and your answer shows as a reply to it.
-
-Fix: Adding a runtime to a Windows computer no longer lists runtimes that Windows cannot run.
-
-Fix: The buttons that change or reload a Board now follow your access to that Board.
-
-Fix: The app now says when no new sign-in code was sent.
+Removed: The Zeabur connector is no longer available.
