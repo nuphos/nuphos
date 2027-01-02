@@ -170,12 +170,15 @@ export const anotherAccountScenarios: Scenario[] = [
       withOutlook(page, stack, async ({ card: asked, connect, add, narrow, signIn, told }) => {
         await page.reload()
         await newTask(page)
-        await send(page, 'Say hello E2E_DELIVERY:outlook-none')
+        // Only this Task has this title: rowOf takes the first row that contains it.
+        const title = 'Outlook not used yet'
+
+        await send(page, `${title} E2E_DELIVERY:outlook-none`)
         await page.getByText('ACK E2E_DELIVERY:outlook-none').waitFor()
-        await narrow('Say hello')
+        await narrow(title)
         add('work')
         await page.reload()
-        await rowOf(page, 'Say hello').click()
+        await rowOf(page, title).click()
         await send(page, 'Add one E2E_ASK_PERSONAL:outlook:another E2E_DELIVERY:outlook-unused')
         await page.getByText('ACK E2E_DELIVERY:outlook-unused').waitFor()
         const use = asked.getByRole('button', { name: 'Use in task', exact: true })
