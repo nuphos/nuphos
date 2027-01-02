@@ -20,6 +20,10 @@ on:
         description: Include the on-device runtime ("This iPhone") and ship to internal TestFlight testers only; needs review off, no build number, and a tag whose version is not yet approved for the App Store
         type: boolean
         default: false
+      internal:
+        description: Ship to internal TestFlight testers only, skipping External Beta and the GitHub release; needs review off. The same build can go out later through build
+        type: boolean
+        default: false
 
 concurrency:
   group: release-ios
@@ -73,15 +77,16 @@ jobs:
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo '::error::Expected a stable SemVer version'; exit 1; }
           [[ "$RELEASE_TAG" == "ios-v$VERSION" ]] || { echo '::error::Tag must match the component package version'; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Keep runtime builds internal
-        if: inputs.runtime
+      - name: Keep internal builds internal
+        if: inputs.runtime || inputs.internal
         env:
           BUILD: ${{ inputs.build }}
           REVIEW: ${{ inputs.review }}
+          RUNTIME: ${{ inputs.runtime }}
         run: |
           set -euo pipefail
-          [[ "$REVIEW" == "false" ]] || { echo '::error::A runtime build is for internal testers only; turn review off'; exit 1; }
-          [[ -z "$BUILD" ]] || { echo '::error::A runtime build is always archived fresh; leave build empty'; exit 1; }
+          [[ "$REVIEW" == "false" ]] || { echo '::error::This build is for internal testers only; turn review off'; exit 1; }
+          [[ "$RUNTIME" != "true" || -z "$BUILD" ]] || { echo '::error::A runtime build is always archived fresh; leave build empty'; exit 1; }
 
   # The on-device runtime for iphoneos, built the same way as in ios-runtime.yml.
   # It runs without the signing secrets and hands its output to the testflight job.
@@ -294,11 +299,11 @@ jobs:
           asc auth login --bypass-keychain --skip-validation --name ci \
             --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
 
-      # Before the archive, so a runtime run that cannot ship fails in minutes:
+      # Before the archive, so an internal run that cannot ship fails in minutes:
       # the internal group must exist, and App Store Connect takes no new builds
       # for a version once it is approved for the App Store (its train closes).
-      - name: Check a runtime build can ship
-        if: inputs.runtime
+      - name: Check an internal build can ship
+        if: inputs.runtime || inputs.internal
         env:
           APP_ID: '6812533633'
           INTERNAL_GROUP: Runtime Internal
@@ -400,12 +405,13 @@ jobs:
       # External testers only see builds attached to their group, and a build
       # attached to an external group stays invisible until it is submitted for
       # Beta App Review, which is what `--submit` does.
-      # A runtime build goes to the internal group instead, without --submit,
+      # A runtime or internal build goes to the internal group instead, without --submit,
       # and only after checking that the group really is internal.
       - name: Add the build to its TestFlight group
         id: beta
         env:
           RUNTIME: ${{ inputs.runtime }}
+          INTERNAL_ONLY: ${{ inputs.runtime || inputs.internal }}
           INTERNAL_GROUP: Runtime Internal
           KEY_PATH: ${{ steps.restore_key.outputs.key_path }}
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
@@ -428,17 +434,17 @@ jobs:
           done
           if [[ "$STATE" != "VALID" ]]; then
             TARGET="$GROUP"
-            if [[ "$RUNTIME" == "true" ]]; then TARGET="$INTERNAL_GROUP (internal only, never an external group)"; fi
+            if [[ "$INTERNAL_ONLY" == "true" ]]; then TARGET="$INTERNAL_GROUP (internal only, never an external group)"; fi
             # Apple can accept the upload and refuse the build while processing it.
             # Such a build is never listed; only its upload record says why.
             asc builds uploads list --app "$APP_ID" --cf-bundle-version "$BUILD_NUMBER" --output json \
               | jq -c '.data[].attributes.state' || true
-            NEXT="run this workflow again with build=$BUILD_NUMBER and the same review setting"
+            NEXT="run this workflow again with build=$BUILD_NUMBER and the same review and internal settings"
             if [[ "$RUNTIME" == "true" ]]; then NEXT="attach it by hand"; fi
             echo "::error::Build $BUILD_NUMBER is not ready after 30 minutes, so it did not reach $TARGET. Any upload state Apple returned is above. Once it is processed, $NEXT."
             exit 1
           fi
-          if [[ "$RUNTIME" == "true" ]]; then
+          if [[ "$INTERNAL_ONLY" == "true" ]]; then
             INTERNAL="$(asc testflight groups list --app "$APP_ID" --name "$INTERNAL_GROUP" --output json \
               | jq -r '[(.data // .)[] | .attributes.isInternalGroup] | if length == 1 then .[0] else "missing" end')"
             if [[ "$INTERNAL" != "true" ]]; then
@@ -446,7 +452,7 @@ jobs:
               exit 1
             fi
             asc builds add-groups --app "$APP_ID" --platform IOS --build-number "$BUILD_NUMBER" --group "$INTERNAL_GROUP"
-            echo "Runtime build $BUILD_NUMBER added to $INTERNAL_GROUP (internal only)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Build $BUILD_NUMBER added to $INTERNAL_GROUP (internal only)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "build_id=$(jq -r .id <<<"$BUILD")" >> "$GITHUB_OUTPUT"
@@ -645,7 +651,7 @@ jobs:
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release
-        if: ${{ !inputs.runtime }}
+        if: ${{ !inputs.runtime && !inputs.internal }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}

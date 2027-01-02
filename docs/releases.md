@@ -99,7 +99,14 @@ submits it for Beta App Review. The build number is the run's UTC minute
 (`YYYYMMDDHHMM`), so it keeps increasing past builds uploaded before this
 workflow existed. If the build is not processed after 30 minutes, the run fails
 and prints Apple's state for the upload. Once the build is processed, run the
-workflow again with `build` set to its number and the same `review` setting.
+workflow again with `build` set to its number and the same `review` and
+`internal` settings.
+
+To try a build on real devices before external testers get it, dispatch with
+`internal=true` and `review=false`. The build goes to the internal
+**Runtime Internal** group only, with no Beta App Review, no App Store
+submission and no GitHub Release. To send that same build out later, dispatch
+again with `build` set to its number and `internal` off.
 
 To see where the newest builds stand, run `ios-testflight-status.yml` from
 `main`. It is read-only and lists each build's processing and Beta App Review
