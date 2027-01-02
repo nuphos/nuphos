@@ -1,8 +1,5 @@
-import { ObjectId } from 'mongodb'
-
-import { config } from '@/config'
 import { agentConversations } from '@/lib/agent/db/shared'
-import { teams } from '@/lib/identity/shared'
+import { assertEntitled, entitlement } from '@/lib/entitlements'
 
 import type { MeetingMinutesUsage } from '@/lib/managed-connector-types'
 
@@ -54,66 +51,41 @@ export function meetingDurationSeconds(meeting: StoredMeeting | undefined): numb
 }
 
 /**
- * The team's optional monthly meeting minutes cap; 0 means uncapped (metered display only).
- */
-export async function meetingsMonthlyBudgetMinutes(teamId: string): Promise<number> {
-  const defaultCap = config.meetings.recall?.defaultMonthlyIncludedMinutes ?? 0
-
-  if (!ObjectId.isValid(teamId)) return defaultCap
-  const team = await teams().findOne(
-    { _id: new ObjectId(teamId) },
-    { projection: { meetingsMonthlyIncludedMinutes: 1 } },
-  )
-
-  return Math.max(0, Math.floor(team?.meetingsMonthlyIncludedMinutes ?? defaultCap))
-}
-
-/**
- * Current UTC month's meeting minutes used across all Recall.ai calls for `teamId`.
+ * Current UTC month's meeting minutes, rounded up, across all Recall.ai calls for `teamId`.
  * Uses the existing `{ teamId, lastActiveAt }` index on `agent_conversations`.
  */
+async function monthUsedMinutes(teamId: string, now: Date): Promise<number> {
+  const monthStart = monthStartOf(now)
+  const rows = await agentConversations()
+    .find(
+      {
+        teamId,
+        lastActiveAt: { $gte: monthStart },
+        createdAt: { $gte: monthStart },
+        'meeting.botId': { $exists: true },
+      },
+      { projection: { meeting: 1 } },
+    )
+    .toArray()
+
+  return Math.ceil(rows.reduce((sum, row) => sum + meetingDurationSeconds(row.meeting), 0) / 60)
+}
+
+/** This month's meeting minutes, and the limit where the team has one. */
 export async function meetingUsage(teamId: string, now = new Date()): Promise<MeetingMinutesUsage> {
   const period = periodOf(now)
-  const monthStart = monthStartOf(now)
-  const [includedMinutes, rows] = await Promise.all([
-    meetingsMonthlyBudgetMinutes(teamId),
-    agentConversations()
-      .find(
-        {
-          teamId,
-          lastActiveAt: { $gte: monthStart },
-          createdAt: { $gte: monthStart },
-          'meeting.botId': { $exists: true },
-        },
-        { projection: { meeting: 1 } },
-      )
-      .toArray(),
-  ])
-  const totalSeconds = rows.reduce((sum, row) => sum + meetingDurationSeconds(row.meeting), 0)
-  const usedMinutes = totalSeconds <= 0 ? 0 : Math.ceil(totalSeconds / 60)
+  const usedMinutes = await monthUsedMinutes(teamId, now)
+  const { limitSeconds } = await entitlement(teamId, 'meetings', usedMinutes * 60)
 
   return {
     period,
     usedMinutes,
-    ...(includedMinutes > 0 ? { includedMinutes } : {}),
+    ...(limitSeconds === undefined ? {} : { includedMinutes: Math.floor(limitSeconds / 60) }),
     resetsAt: resetsAt(period).toISOString(),
   }
 }
 
-/** Throws if the team has a configured monthly minutes cap and has reached it. */
-export async function assertWithinMonthlyMeetingQuota(
-  teamId: string,
-  now = new Date(),
-): Promise<void> {
-  const usage = await meetingUsage(teamId, now)
-
-  if (
-    usage.includedMinutes !== undefined &&
-    usage.includedMinutes > 0 &&
-    usage.usedMinutes >= usage.includedMinutes
-  ) {
-    throw new Error(
-      `This team has used its included ${String(usage.includedMinutes)} meeting minutes for ${usage.period}. It resets on ${usage.resetsAt.slice(0, 10)} UTC.`,
-    )
-  }
+/** Throws when the team may not send another bot into a meeting this month. */
+export async function assertMayJoinMeetings(teamId: string, now = new Date()): Promise<void> {
+  await assertEntitled(teamId, 'meetings', (await monthUsedMinutes(teamId, now)) * 60)
 }

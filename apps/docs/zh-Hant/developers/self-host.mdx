@@ -77,15 +77,23 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 
 ## 即時語音通話
 
-只要你的後端設定了 Gemini API 金鑰，桌面版、iOS App 和 Android App 就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從 App 直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。你可以限制每個團隊每月可通話的分鐘數。這個上限以最多五分鐘為一個區塊來計算分鐘數，詳見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。各份指南都列出了相關設定。
+只要你的後端設定了 Gemini API 金鑰，桌面版、iOS App 和 Android App 就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從 App 直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。各份指南都列出了相關設定。除非你[自行設定](#限制各團隊能使用的功能)，否則沒有每月上限。
 
-## 限制誰能使用語音輸入
+## 限制各團隊能使用的功能
 
-你伺服器上的每個團隊都能使用語音輸入。如果想自己決定，請執行一個小型 HTTP 服務，在後端的環境變數中把 `NUPHOS_ENTITLEMENTS_URL` 設為它的位址，然後重新啟動後端。使用 Helm 時，請透過 `backend.extraEnv` 設定。之後每次轉錄之前，以及 App 在錄音前確認時，後端都會詢問這個服務：
+你伺服器上的每個團隊都能使用語音輸入、即時語音通話和會議，而且沒有用量上限。如果想自己決定，請執行一個小型 HTTP 服務，在後端的環境變數中把 `NUPHOS_ENTITLEMENTS_URL` 設為它的位址，然後重新啟動後端。使用 Helm 時，請透過 `backend.extraEnv` 設定。之後在團隊使用其中一項之前，以及 App 顯示剩餘額度時，後端都會詢問這個服務：
 
 ```
-GET <url>/teams/<teamId>/allowed/voice-input
+GET <url>/teams/<teamId>/allowed/<feature>?usedSeconds=<seconds>
 ```
+
+| `<feature>` | 詢問時機 | `usedSeconds` |
+| --- | --- | --- |
+| `voice-input` | 每次轉錄之前 | 不傳送 |
+| `live-voice` | 通話開始之前，以及通話中每隔幾分鐘 | 團隊本月的通話時間，以最多五分鐘為一個區塊計算 |
+| `meetings` | Bot 加入會議之前 | 團隊本月的會議時間，進位到整分鐘 |
+
+每個月從 1 日 UTC 午夜開始。不想限制的功能，請回覆 `{ "allowed": true }`。
 
 請以狀態碼 200 回覆以下其中一種：
 
@@ -97,9 +105,11 @@ GET <url>/teams/<teamId>/allowed/voice-input
 { "allowed": false, "code": "not_included", "message": "Ask IT for voice input." }
 ```
 
-拒絕時，App 會收到 402 錯誤，內含你的 `code` 和 `message`。如果要讓 App 顯示語音輸入需要訂閱，請使用代碼 `subscription_required`。
+要限制團隊每月的使用時間，請在 `usedSeconds` 達到上限時拒絕。在任一種回覆中加上 `"limitSeconds": 36000`，App 就會顯示剩餘額度。通話最多可能超出上限五分鐘，已經開始的會議則不會中斷。
 
-後端最多等待三秒。服務沒有回應時，會沿用它上次對該團隊的答覆；後端啟動後還沒詢問過的團隊則可以使用。每次失敗都會記錄為 `entitlements.ask_failed`。後端不會傳送任何憑證，因此請把這個服務放在私有網路內。
+拒絕時，App 會收到 402 錯誤，內含你的 `code` 和 `message`。如果要讓 App 顯示這項功能需要訂閱，請使用代碼 `subscription_required`；要顯示本月語音分鐘數已用完，請使用 `voice_minutes_exhausted`。
+
+後端最多等待三秒。服務沒有回應時，會沿用它上次對該團隊的答覆；後端啟動後還沒詢問過的團隊則可以使用該功能。每次失敗都會記錄為 `entitlements.ask_failed`。後端不會傳送任何憑證，因此請把這個服務放在私有網路內。
 
 ## 透過 WebRTC 的遠端桌面
 
@@ -124,7 +134,7 @@ AWS、GCP 與其他雲端供應商必須信任*你自己*後端的身分，而�
 - 升級前備份你的資料與設定。重新啟動不等於備份，而且退回舊版映像檔不一定能復原資料庫的變更。
 - 升級後，從一個用戶端登入並執行一個簡短的任務來確認一切正常。
 - 除非你設定了 `NUPHOS_TELEMETRY_KEY`，否則不會向 Nuphos 回報健康狀態。Docker Compose 指南確切列出了會傳送哪些內容。
-- 除非你設定了 `OPENAI_API_KEY`，否則行動版 App 的語音輸入是關閉的。設定之後，錄音會由 OpenAI 使用 `gpt-transcribe` 轉成文字，除非你[加以限制](#限制誰能使用語音輸入)，否則你伺服器上的每個團隊都能使用語音輸入。若你把 `OPENAI_BASE_URL` 指向其他伺服器，該伺服器必須支援 `gpt-transcribe` 模型。
+- 除非你設定了 `OPENAI_API_KEY`，否則行動版 App 的語音輸入是關閉的。設定之後，錄音會由 OpenAI 使用 `gpt-transcribe` 轉成文字，除非你[加以限制](#限制各團隊能使用的功能)，否則你伺服器上的每個團隊都能使用語音輸入。若你把 `OPENAI_BASE_URL` 指向其他伺服器，該伺服器必須支援 `gpt-transcribe` 模型。
 - Claude Code 會在對話達到約 167,000 個 token 時壓縮內容。若想降低壓縮頻率，請在後端（而不是執行環境）設定 `CLAUDE_CODE_AUTO_COMPACT_WINDOW`。預設值是 `200000`，壓縮會在低於該值約 33,000 個 token 時開始。數值越高，每次請求送出的 token 越多，費用也越高。小於 `200000` 或不是整數的值會被忽略；超過模型本身的上下文上限則不會再有效果。
 
 ### 限定成員的連接器

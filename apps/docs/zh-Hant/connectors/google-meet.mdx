@@ -18,7 +18,7 @@ Google Meet 讓 Bot 可以加入即時視訊會議、讀取即時逐字稿、在
 團隊的 Google Meet 卡片與詳情頁會顯示當月（UTC 日曆月）已使用的會議分鐘數，以及重設日期（下個月 1 日 UTC）。
 
 - 時長以會議 Bot 實際進入通話到離場的時間計算；停在等候室未被允許進入的場次計為 0 分鐘。
-- 當伺服器或方案設定了每月內含分鐘上限時，詳情頁會顯示進度條與剩餘分鐘數，用完後會暫停新入會直到下個 UTC 月重設。
+- 當你的方案或[你自己的伺服器](/zh-Hant/developers/self-host#限制各團隊能使用的功能)設定了每月分鐘上限時，詳情頁會顯示進度條與剩餘分鐘數，用完後會暫停新入會直到下個 UTC 月重設。
 - 未設定月上限時，頁面上仍會顯示本月累計分鐘數供團隊掌握用量，並維持原有的每 24 小時入會次數保護。
 
 ## 依 Google 日曆自動加入會議
@@ -51,7 +51,6 @@ Google Meet 讓 Bot 可以加入即時視訊會議、讀取即時逐字稿、在
 | `RECALL_REGION` | Recall.ai 區域前綴，預設為 `us-west-2`。 |
 | `RECALL_TRANSCRIPT_PROVIDER` | 選用的 `transcript.provider` JSON（例如多語系串流語音辨識），未設定時預設為英文低延遲串流辨識。 |
 | `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | 單一團隊每 24 小時最多可派出入會的 Bot 次數，預設為 `20`。 |
-| `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | 選用的團隊每月內含會議分鐘上限（當團隊未個別覆寫時套用）。預設 `0` 表示不設硬上限，仍照常統計每月用量。 |
 
 若要使用行事曆自動入會，伺服器亦需設定 Composio 事件觸發器（`NUPHOS_COMPOSIO_API_KEY` 與 `NUPHOS_COMPOSIO_WEBHOOK_SECRET`）。
 

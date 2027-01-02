@@ -83,12 +83,9 @@ export default defineRailway(() => {
       }),
       // Optional: without a key, live voice calls in Desktop, iOS and Android are off.
       ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
-      ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
-        VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
-      }),
       // Optional: without a key, voice input in the mobile apps is off.
       ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
-      // Optional: a service that decides who may use voice input; without it, every team may.
+      // Optional: a service that decides who may use voice and meetings; without it, every team may.
       ...(optional('NUPHOS_ENTITLEMENTS_URL') && {
         NUPHOS_ENTITLEMENTS_URL: required('NUPHOS_ENTITLEMENTS_URL'),
       }),

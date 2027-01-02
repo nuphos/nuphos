@@ -32,7 +32,7 @@ resets (the first day of the next month, UTC).
 - Usage is measured from actual in-call time reported when each meeting bot
   leaves the call. Time spent waiting in a lobby without being admitted counts
   as zero.
-- When your server or plan sets an included monthly minutes limit, the detail
+- When your plan, or [your own server](/developers/self-host#limit-what-each-team-may-use), limits the monthly minutes, the detail
   page shows a progress bar and remaining minutes, and new joins stop once the
   limit is reached until the next UTC month.
 - When no monthly cap is configured, usage is displayed for visibility alongside
@@ -77,7 +77,6 @@ Google Meet stays unavailable until you configure Recall.ai on the backend.
 | `RECALL_REGION` | Recall.ai region host prefix. Defaults to `us-west-2`. |
 | `RECALL_TRANSCRIPT_PROVIDER` | Optional JSON for `transcript.provider` (for example, multilingual streaming speech recognition). Defaults to English low-latency streaming. |
 | `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | Maximum bots a team can send into calls in any rolling 24-hour window. Defaults to `20`. |
-| `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | Optional monthly meeting minutes cap per team when no team override is set. `0` (the default) leaves teams uncapped while still metering monthly usage. |
 
 Calendar auto-join additionally requires Composio email and calendar triggers to
 be configured on the server (`NUPHOS_COMPOSIO_API_KEY` and

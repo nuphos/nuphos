@@ -89,7 +89,6 @@ oidc:
 # sends recordings to OpenAI for transcription, billed to the key's account.
 voice:
   geminiApiKey: '' # GEMINI_API_KEY, or put it in secrets.existingSecret
-  monthlyMinutes: '' # VOICE_CALL_MONTHLY_MINUTES per team; empty is unlimited
   openaiApiKey: '' # OPENAI_API_KEY, or put it in secrets.existingSecret
 
 # Optional. With STUN or TURN servers set, a viewer and a computer connect peer

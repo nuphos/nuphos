@@ -27,10 +27,21 @@ type Call = {
 }
 
 const calls = new Map<string, Call>()
-let team: { voiceMinutesLimit?: number } = {}
-/** Use another call adds between a grant's two reads, as a call granted at the same moment would. */
-let racingMs = 0
-let reads = 0
+/** What the entitlements service answers, given the seconds the team has used. */
+let entitled: (usedSeconds: number) => object
+
+/** A service that allows this many minutes a month. */
+const monthly = (minutes: number) => (usedSeconds: number) => ({
+  limitSeconds: minutes * 60,
+  ...(usedSeconds < minutes * 60
+    ? { allowed: true }
+    : { allowed: false, code: 'voice_minutes_exhausted', message: 'Used up.' }),
+})
+const unsubscribed = () => ({
+  allowed: false,
+  code: 'subscription_required',
+  message: 'Subscribe first.',
+})
 
 const callsCollection = {
   insertOne(doc: Call) {
@@ -70,16 +81,13 @@ const callsCollection = {
         .filter((call) => call.teamId === $match.teamId && call.month === $match.month)
         .reduce((sum, call) => sum + call.chargedMs, 0)
 
-      return Promise.resolve([{ ms: ms + (reads++ > 0 ? racingMs : 0) }])
+      return Promise.resolve([{ ms }])
     },
   }),
 }
 
 useDb({
-  db: () => ({
-    collection: (name: string) =>
-      name === 'teams' ? { findOne: () => Promise.resolve({ ...team }) } : callsCollection,
-  }),
+  db: () => ({ collection: () => callsCollection }),
 })
 
 let sendable = true
@@ -116,6 +124,7 @@ app.onError(errorHandler)
 const realFetch = globalThis.fetch
 const realVoice = config.voice
 const realBillingUrl = config.box.billingUrl
+const realEntitlementsUrl = config.entitlementsUrl
 
 type MintRequest = {
   uses: number
@@ -133,9 +142,8 @@ let mintFails = false
 beforeEach(() => {
   setSystemTime(new Date(T0))
   calls.clear()
-  team = {}
-  racingMs = 0
-  reads = 0
+  entitled = () => ({ allowed: true })
+  config.entitlementsUrl = 'http://entitlements.test'
   sendable = true
   targetConversation = {}
   bots.clear()
@@ -151,6 +159,10 @@ beforeEach(() => {
   }
   config.box.billingUrl = undefined
   globalThis.fetch = ((url: string, init: RequestInit) => {
+    const ask = `http://entitlements.test/teams/${TEAM_ID}/allowed/live-voice?usedSeconds=`
+
+    if (url.startsWith(ask))
+      return Promise.resolve(Response.json(entitled(Number(url.slice(ask.length)))))
     minted.push({
       url,
       key: new Headers(init.headers).get('x-goog-api-key'),
@@ -170,6 +182,7 @@ afterEach(() => {
   globalThis.fetch = realFetch
   config.voice = realVoice
   config.box.billingUrl = realBillingUrl
+  config.entitlementsUrl = realEntitlementsUrl
 })
 
 const post = (path: string, body: unknown = {}) =>
@@ -233,26 +246,18 @@ describe('POST /teams/:teamId/voice-calls', () => {
     expect(calls.get(body.callId)?.chargedMs).toBe(5 * MINUTE)
   })
 
-  test('is unavailable without a Gemini key, and needs minutes from billing with a billing service', async () => {
+  test('is unavailable without a Gemini key, and passes on a refusal by the entitlements service', async () => {
     config.voice = { openaiBaseUrl: 'https://api.openai.com/v1' }
     expect((await start()).status).toBe(503)
 
     config.voice = realVoiceWithLive()
-    config.box.billingUrl = 'https://billing.example.com'
-    for (const without of [{}, { voiceMinutesLimit: 0 }]) {
-      team = without
-      const refused = await start()
+    entitled = unsubscribed
+    const refused = await start()
 
-      expect(refused.status).toBe(402)
-      expect(await code(refused)).toBe('subscription_required')
-    }
-
-    team = { voiceMinutesLimit: 45 }
-    expect((await start()).status).toBe(201)
-    team = {}
-    config.box.billingUrl = undefined
-    expect((await start()).status).toBe(201)
-    expect(calls.size).toBe(2)
+    expect(refused.status).toBe(402)
+    expect(await code(refused)).toBe('subscription_required')
+    expect(calls.size).toBe(0)
+    expect(minted).toHaveLength(0)
   })
 
   test('needs a conversation the caller can send to', async () => {
@@ -362,40 +367,36 @@ function realVoiceWithLive() {
 }
 
 describe('monthly limit', () => {
-  test('grants no more than the minutes left, then refuses', async () => {
-    team = { voiceMinutesLimit: 8 }
+  test('tells the service what was used before each stretch, and stops once it refuses', async () => {
+    entitled = monthly(8)
     const { callId, remainingSeconds } = await started()
 
     expect(remainingSeconds).toBe(3 * 60)
     later(4)
+    // Five minutes used so far, so the next stretch is granted whole.
     const renewed = await post(`/voice-calls/${callId}/renew`)
 
-    expect(await renewed.json()).toMatchObject({ expiresAt: iso(7), remainingSeconds: 0 })
-    later(3)
+    expect(await renewed.json()).toMatchObject({ expiresAt: iso(9), remainingSeconds: 0 })
+    later(4)
     const refused = await post(`/voice-calls/${callId}/renew`)
 
     expect(refused.status).toBe(402)
     expect(await code(refused)).toBe('voice_minutes_exhausted')
+    // The refused stretch charged nothing and left the running one as it was.
+    expect(calls.get(callId)).toMatchObject({
+      chargedMs: 10 * MINUTE,
+      leaseUntil: new Date(iso(9)),
+    })
     expect((await start()).status).toBe(402)
     expect(calls.size).toBe(1)
   })
 
-  test('falls back to the deployment default', async () => {
-    config.voice = { ...realVoiceWithLive() }
-    config.voice.live!.defaultMonthlyMinutes = 4
-    const { expiresAt, remainingSeconds } = await started()
+  test('calls started at the same moment cannot together pass the limit', async () => {
+    entitled = monthly(10)
+    const statuses = (await Promise.all([1, 2, 3, 4].map(() => start()))).map((res) => res.status)
 
-    expect(expiresAt).toBe(iso(4))
-    expect(remainingSeconds).toBe(0)
-  })
-
-  test('gives back what another call granted at the same moment took past the limit', async () => {
-    team = { voiceMinutesLimit: 10 }
-    racingMs = 8 * MINUTE
-    const { callId, expiresAt } = await started()
-
-    expect(expiresAt).toBe(iso(2))
-    expect(calls.get(callId)?.chargedMs).toBe(2 * MINUTE)
+    expect(statuses).toEqual([402, 402, 402, 402])
+    expect(calls.size).toBe(0)
   })
 })
 
@@ -464,7 +465,7 @@ describe('renew and end', () => {
 
 describe('GET /teams/:teamId/voice-usage', () => {
   test("reports this month's use, the limit and when it resets", async () => {
-    team = { voiceMinutesLimit: 45 }
+    entitled = monthly(45)
     config.box.billingUrl = 'https://billing.example.com'
     const { callId } = await started()
 
@@ -481,10 +482,15 @@ describe('GET /teams/:teamId/voice-usage', () => {
     })
   })
 
-  test('reports an unlimited team and a server without live voice', async () => {
+  test('reports an unlimited team, one without a plan and a server without live voice', async () => {
     expect(await (await app.request('/voice-usage')).json()).toMatchObject({
       available: true,
       subscribed: true,
+      limitSeconds: null,
+    })
+    entitled = unsubscribed
+    expect(await (await app.request('/voice-usage')).json()).toMatchObject({
+      subscribed: false,
       limitSeconds: null,
     })
     config.voice = { openaiBaseUrl: 'https://api.openai.com/v1' }

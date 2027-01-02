@@ -92,8 +92,6 @@ Order matters: $(VAR) references only see variables listed before them.
       name: {{ $secret }}
       key: GEMINI_API_KEY
       optional: true
-- name: VOICE_CALL_MONTHLY_MINUTES
-  value: {{ .Values.voice.monthlyMinutes | toString | quote }}
 # Optional: without a key, voice input in the mobile apps is off.
 - name: OPENAI_API_KEY
   valueFrom:

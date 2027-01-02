@@ -22,7 +22,7 @@ import {
   recallConfig,
   sendMeetingChat,
 } from './recall'
-import { assertWithinMonthlyMeetingQuota } from './usage'
+import { assertMayJoinMeetings } from './usage'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { ThreadActor } from '@/lib/agent/thread-bridge'
@@ -136,7 +136,7 @@ export async function joinMeeting(actor: ThreadActor, meetingUrl: string, brief?
   const bot = await speakingBot(await authorizeThreadActor(actor))
 
   await assertCanJoin(actor.teamId, url, recallConfig().botsPerTeamPerDay)
-  await assertWithinMonthlyMeetingQuota(actor.teamId)
+  await assertMayJoinMeetings(actor.teamId)
   const botName = bot.title || 'Nuphos agent'
   const botId = await createMeetingBot({
     meetingUrl: url.href,

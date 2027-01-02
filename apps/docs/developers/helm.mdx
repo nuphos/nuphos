@@ -600,7 +600,6 @@ These are the settings you're most likely to change. Each one is documented in
 | `backend.extraVolumes`, `backend.extraVolumeMounts` | `[]` | Extra files, such as a CA bundle for your database |
 | `backend.resources` | 250m CPU, 512Mi memory | Pod size. `nodeSelector`, `tolerations` and `affinity` place the pod. |
 | `voice.geminiApiKey` | none | The Gemini API key for live voice calls. Without it, live voice calls are off. With `secrets.existingSecret`, put `GEMINI_API_KEY` there instead. |
-| `voice.monthlyMinutes` | none, no limit | The voice minutes each team may use per month. See [Voice minutes](/billing#voice-minutes). |
 | `voice.openaiApiKey` | none | The OpenAI API key for voice input in the mobile apps. Without it, voice input is off. With `secrets.existingSecret`, put `OPENAI_API_KEY` there instead. |
 | `webrtc.stunUrls` | `[]` | STUN servers, such as `stun:turn.example.com:3478`. With these or a TURN relay, desktops connect to their viewers peer to peer over WebRTC, and stay on the WebSocket stream when it cannot connect. |
 | `webrtc.turnUrls` | `[]` | TURN relay addresses, such as `turn:turn.example.com:3478?transport=udp`. The chart runs no relay: run coturn on a host your viewers and computers can reach. |

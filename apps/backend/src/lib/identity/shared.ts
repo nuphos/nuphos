@@ -69,10 +69,6 @@ export type NuphosTeamDoc = {
   availableFaces?: string[]
   /** USD of Monid usage included each month; written only by the billing service. */
   monidMonthlyIncludedUsd?: number
-  /** Included meeting bot minutes per UTC month; unset falls back to the deployment default. */
-  meetingsMonthlyIncludedMinutes?: number
-  /** Minutes a month the team may spend in live voice calls; written only by the billing service. */
-  voiceMinutesLimit?: number
   /** Where the plan behind those limits is billed; written only by the billing service. */
   planSource?: 'stripe' | 'apple'
   /** Held while a Box starts in this team, so two starts cannot both pass its limit. */
