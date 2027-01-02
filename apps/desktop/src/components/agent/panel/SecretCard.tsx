@@ -1,4 +1,4 @@
-import { Lock, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useContext, useState } from 'react'
 
 import { t } from '../../../i18n'
@@ -10,6 +10,9 @@ import { AgentQuote } from './ConnectCardRows'
 import { DecisionAnswersContext } from './decisionAnswers'
 import { DismissReason } from './DismissReason'
 import { secretSaveFailure } from './secretCardModel'
+import { SecretBlocked, SecretDone } from './SecretCardStates'
+import { SecretVaultSave } from './SecretVaultSave'
+import { useSecretVault } from './useSecretVault'
 
 import type { CardAnswerState } from './replyTarget'
 import type { SecretField } from './secretCardModel'
@@ -19,8 +22,9 @@ import type { SecretField } from './secretCardModel'
  * runtime, and only the file's path is sent as the reply. With `fields` it
  * asks for a website form's details together, one file each, and names the
  * site they are entered on. A connector's value is sealed, and only its handle
- * is sent. Dismiss declines it instead: the agent is told no value is coming,
- * and nothing is sent. Once saved, dismissed or closed, the card is one line.
+ * is sent. A single secret can be kept in the person's Vault too. Dismiss declines
+ * it instead: the agent is told no value is coming, and nothing is sent. Once
+ * saved, dismissed or closed, the card is one line.
  */
 export function SecretCard({
   toolCallId,
@@ -53,12 +57,15 @@ export function SecretCard({
   const setValue = (next: string, index = 0) =>
     setValues((current) => current.map((old, at) => (at === index ? next : old)))
   const complete = values.every(Boolean)
-  const [phase, setPhase] = useState<'idle' | 'saving' | 'sent' | 'outdated' | 'error'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'sent' | 'outdated' | 'error' | 'vault'>(
+    'idle',
+  )
   const interactive = Boolean(ctx?.saveSecret) && state === 'open'
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
   const [asking, setAsking] = useState(false)
+  const vault = useSecretVault(name)
   const submit = async () => {
-    if (!ctx?.saveSecret || !complete || dismissed !== 'no') return
+    if (!ctx?.saveSecret || !complete || !vault.ready || dismissed !== 'no') return
     setPhase('saving')
     try {
       // One after another: a failure leaves nothing sent, and a retry writes every field again.
@@ -69,6 +76,15 @@ export function SecretCard({
           name: field.name,
           path: await ctx.saveSecret(field.name, values[index] ?? ''),
         })
+      if (vault.on) {
+        const kept = await vault.save(value).then(
+          () => true,
+          () => false,
+        )
+
+        // Nothing is sent yet, so the value stays to try again or to send without the Vault.
+        if (!kept) return setPhase('vault')
+      }
       setValues((current) => current.map(() => ''))
       setPhase('sent')
       ctx.send(
@@ -101,6 +117,7 @@ export function SecretCard({
         name={fields && site ? site : name}
         saved={saved}
         forConnector={forConnector}
+        inVault={phase === 'sent' && vault.on}
       />
     )
   // A runtime too old for an inline value refuses it by design: the card names
@@ -212,11 +229,28 @@ export function SecretCard({
             <Button
               type="submit"
               size="sm"
-              disabled={!interactive || !value || phase === 'saving' || dismissed === 'sending'}
+              disabled={
+                !interactive ||
+                !value ||
+                !vault.ready ||
+                phase === 'saving' ||
+                dismissed === 'sending'
+              }
             >
               {phase === 'saving' ? t('Saving…') : t('Send securely')}
             </Button>
           </form>
+        )}
+        {/* A connector keeps its own sealed copy, and a website's form details are not one secret. */}
+        {!outdated && !fields && !forConnector && interactive && vault.offered && (
+          <SecretVaultSave vault={vault} disabled={phase === 'saving'} />
+        )}
+        {phase === 'vault' && vault.on && (
+          <div className="mt-1.5 text-[12px] text-status-danger">
+            {t(
+              'Could not save it to your Vault, so nothing was sent. Try again, or untick the box to send it without saving.',
+            )}
+          </div>
         )}
         {phase === 'error' && (
           <div className="mt-1.5 text-[12px] text-status-danger">
@@ -256,45 +290,4 @@ export function SecretCard({
       </div>
     </div>
   )
-}
-
-/** A saved or closed request: one line, no field. */
-function SecretDone({
-  toolCallId,
-  name,
-  saved,
-  forConnector,
-}: {
-  toolCallId: string
-  name: string
-  saved: boolean
-  forConnector?: true
-}) {
-  let line = t('This request is closed. Ask for the secret again in the chat.')
-
-  if (saved) line = forConnector ? t('Sealed for the connector.') : t('Saved on the runtime.')
-
-  return (
-    <div data-tool-call-id={toolCallId} className="text-[12px] text-tertiary">
-      <Lock className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />
-      <span className="mr-1.5 font-mono">{name}</span>
-      {line}
-    </div>
-  )
-}
-
-/** Why the value can't be sent right now, and what makes it possible. */
-function SecretBlocked({ state }: { state: CardAnswerState | 'notOwner' }) {
-  const why = {
-    open: null,
-    notOwner: t('Only the owner of this conversation can provide this secret.'),
-    offline: t(
-      "The runtime isn't reachable. Wake or reconnect the computer it runs on to send this.",
-    ),
-    loading: null,
-    // A closed request shows as one line instead.
-    closed: null,
-  }[state]
-
-  return why && <div className="mt-1.5 text-[11.5px] text-tertiary">{why}</div>
 }
