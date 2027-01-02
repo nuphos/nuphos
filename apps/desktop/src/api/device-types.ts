@@ -260,7 +260,6 @@ export type BoxUsageHistory = {
   points: { at: string; usedVcpus: number; limitVcpus: number | null }[]
 }
 
-/** The billing service's read-only summary for the Billing section. */
 /** A plan the billing service sells, in the app's language, smallest first. */
 export type BoxPlan = {
   name: string
@@ -271,6 +270,7 @@ export type BoxPlan = {
   perks: string[]
 }
 
+/** The billing service's read-only summary for the Billing section. */
 export type BillingSummary = {
   plan: {
     vcpus: number

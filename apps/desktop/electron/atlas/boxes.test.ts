@@ -46,7 +46,8 @@ mock.module('../account-request.ts', {
     stillCurrent: () => {},
   },
 })
-const { boxBillingPage, boxBillingSummary, boxPlans, listAgentDevices } = await import('./boxes.ts')
+const { boxBillingPage, boxBillingSummary, boxPlans } = await import('./billing.ts')
+const { listAgentDevices } = await import('./boxes.ts')
 
 test('default and explicit false device lists do not request metrics', async () => {
   assert.equal(await listAgentDevices(), list)

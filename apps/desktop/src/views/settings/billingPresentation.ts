@@ -42,6 +42,11 @@ export function boxRows(usage: BoxUsage, devices: AgentDevice[]): BoxRow[] {
   return rows
 }
 
+export const changePlanText = (admin: string | null) =>
+  admin
+    ? t('Only {name} can change the plan.', { name: admin })
+    : t('Only team administrators can change the plan.')
+
 /** Whether running computers use all of the plan's vCPU. A team without a plan (0) has no limit to reach. */
 export const atVcpuLimit = (used: number | null, limit: number | null) =>
   used !== null && limit !== null && limit > 0 && used >= limit

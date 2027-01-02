@@ -1,7 +1,5 @@
+import { boxBillingPage, boxBillingSummary, boxPlans } from '../atlas/billing.ts'
 import {
-  boxBillingPage,
-  boxPlans,
-  boxBillingSummary,
   boxJoinToken,
   openSessionDesktop,
   createBox,

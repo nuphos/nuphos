@@ -20,6 +20,15 @@ const HOW_IT_WORKS = [
   { icon: Settings2, text: t('Change or cancel anytime in the billing portal.') },
 ]
 
+/** Where the plans go until they are read, with a retry once that failed. */
+export function PlansUnread({ sold: { failed, reload } }: { sold: BoxPlans }) {
+  return failed ? (
+    <LoadFailed message={BILLING_UNREACHABLE} onRetry={reload} />
+  ) : (
+    <p className="text-[13px] text-tertiary">{t('Loading…')}</p>
+  )
+}
+
 /**
  * The Box plans with price and size, and a Checkout per plan when `billing` is given. With the
  * team's `current` plan and the vCPU it `needs` running, plans too small are dimmed and the
@@ -36,14 +45,9 @@ export function PlanCards({
   current?: number | null
   needs?: number
 }) {
-  const { plans, failed, reload } = sold
+  const { plans } = sold
 
-  if (!plans)
-    return failed ? (
-      <LoadFailed message={BILLING_UNREACHABLE} onRetry={reload} />
-    ) : (
-      <p className="text-[13px] text-tertiary">{t('Loading…')}</p>
-    )
+  if (!plans) return <PlansUnread sold={sold} />
   if (plans.length === 0) return null
   const fits = planFits(plans, current, needs)
 
