@@ -59,7 +59,8 @@ if [ "$count" -eq 0 ]; then
   echo "No files to push" >&2; exit 1
 fi
 
-# 2. Create the download transfer group (presigned PUT URLs come back).
+# 2. Create the download transfer group (presigned PUT URLs come back). Not
+#    sent again: each create counts toward the team's hourly volume limit.
 create_body="$(echo "$manifest_json" | python3 -c '
 import json, sys
 files = json.load(sys.stdin)
@@ -68,7 +69,7 @@ out = {"direction": "download",
                   "size": f["size"], "contentType": f["contentType"]} for f in files]}
 json.dump(out, sys.stdout)')"
 
-create_resp="$(printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL -X POST -H @- \
+create_resp="$(printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL --max-time 20 -X POST -H @- \
   -H "Content-Type: application/json" -d "$create_body" "${api}")"
 group_id="$(echo "$create_resp" | python3 -c 'import json,sys; print(json.load(sys.stdin)["groupId"])')"
 
@@ -87,7 +88,10 @@ for f in created.get("files", []):
     headers = []
     if m.get("contentType"):
         headers = ["-H", f"Content-Type: {m['contentType']}"]
-    rc = subprocess.run(["curl", "-fsSL", "-X", "PUT", *headers,
+    # Limits silence, not total time: a large file may take as long as it needs.
+    rc = subprocess.run(["curl", "-fsSL", "--connect-timeout", "10",
+                         "--speed-limit", "1", "--speed-time", "30", "--retry", "2",
+                         "-X", "PUT", *headers,
                          "--upload-file", m["localPath"], f["uploadUrl"]]).returncode
     if rc == 0:
         ok += 1; print(f"  pushed {f['relPath']}")
