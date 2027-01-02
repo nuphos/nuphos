@@ -1,40 +1,14 @@
-New: Sign Claude Code or Codex in with an API key, right from your iPhone or iPad.
+New: Vault asks you to confirm each of your other devices once by comparing its fingerprint. New items tell you which devices they are not shared with yet.
 
-New: Give Claude Code, Codex or OpenCode on your computer a custom endpoint, and test the connection before you save it.
-
-New: Add a Custom ACP runtime to a computer you own, after you allow it on that computer.
-
-New: Rename a runtime on a computer.
-
-New: The Inbox now lists messages that mention you, and a tap opens the chat at that message.
-
-New: Links to Computers & runtimes and to a cloud computer's screen now open in the app.
+New: A device that waits for the team key shows a code. An administrator types it to approve the device.
 
 New: Tap a Markdown file in a chat to read it without leaving the app.
-
-Improved: When several tasks ask you to take over the same computer screen, the Inbox now shows one card instead of one for each task.
-
-Improved: A running command under Background tasks now shows what it prints while it runs.
-
-Improved: Turning off "Send usage data" now also applies to usage analytics on Nuphos servers for your account.
-
-Improved: A paused Trigger now says why it was paused.
 
 Improved: What's New now reads in the app's language.
 
 Improved: The task list is more compact, and a row stays in place when its state changes.
 
 Improved: A Bot's card now shows the Antigravity usage of the model it uses.
-
-Fix: The call button in a chat with a Bot no longer stays hidden when the server answers slowly or the first try fails.
-
-Fix: A link to a Board now opens that Board.
-
-Fix: Links in the text of a question now open.
-
-Fix: A sent file that has expired now says so. If a file could not be read for another reason, you can try again.
-
-Fix: The app now shows the AI data notice in more places when your account has to review it, instead of only an error.
 
 Fix: A question that asks for your own account, such as Gmail, now lets you sign in again when the account needs reconnecting.
 
