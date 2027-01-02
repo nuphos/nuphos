@@ -59,6 +59,7 @@ export const WorkspaceTabPane = memo(
     openInChat,
     onOpenAgentChat,
     updateTab,
+    closeTab,
     onFilterChange,
     enterScopeInTab,
     enterCluster,
@@ -95,6 +96,7 @@ export const WorkspaceTabPane = memo(
       },
       [tabId, updateTab],
     )
+    const onBrowserClose = useCallback(() => closeTab(tabId), [closeTab, tabId])
     // Bound here rather than at the call site: a closure built per tab in the
     // workspace's render is a new identity every time, and the memo would never
     // hold.
@@ -190,6 +192,7 @@ export const WorkspaceTabPane = memo(
                             filter={tab.filter}
                             browserUrl={tab.browserUrl}
                             onBrowserNavigate={onBrowserNavigate}
+                            onBrowserClose={onBrowserClose}
                             onFilterChange={onFilterChange}
                             refreshKey={tab.refreshKey}
                             kubeconfigContext={tab.kubeconfigContext}

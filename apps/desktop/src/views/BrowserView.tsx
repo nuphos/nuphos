@@ -16,6 +16,7 @@ import { BrowserLoadingProgress } from '../components/BrowserLoadingProgress'
 import { toast } from '../components/ui/toast'
 import { Tooltip } from '../components/ui/tooltip'
 import { useCurrentUser } from '../hooks/useCurrentUser'
+import { useStableCallback } from '../hooks/useStableCallback'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
 import { BROWSER_HOME_URL, normalizeBrowserUrl } from '../lib/browserUrl'
@@ -34,29 +35,25 @@ export function BrowserView({
   teamId,
   url,
   onNavigate,
+  onClose,
   onComment,
 }: {
   teamId: string
   url?: string
   onNavigate?: (url: string) => void
+  /** The page closed itself with `window.close()`. */
+  onClose?: () => void
   /** Receives a page comment for the agent composer, with its screenshot. */
   onComment?: (text: string, filePaths: string[]) => void
 }) {
   const [initialUrl] = useState(() => normalizeBrowserUrl(url ?? BROWSER_HOME_URL))
   const lastUrl = useRef(initialUrl)
-  const onNavigateRef = useRef(onNavigate)
-
-  useEffect(() => {
-    onNavigateRef.current = onNavigate
-  }, [onNavigate])
+  const navigated = useStableCallback((next: string) => onNavigate?.(next))
+  const closed = useStableCallback(() => onClose?.())
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<WebviewTag | null>(null)
   const { isActive, tabId } = useWorkspaceTab()
-  const activeRef = useRef(isActive)
-
-  useEffect(() => {
-    activeRef.current = isActive
-  }, [isActive])
+  const onScreen = useStableCallback(() => isActive)
   const userId = useCurrentUser()?.id
   const previewRef = useRef<ReturnType<typeof localPreviewRecorder> | null>(null)
   const [address, setAddress] = useState(initialUrl)
@@ -91,7 +88,7 @@ export function BrowserView({
       if (/^https?:\/\//i.test(currentUrl)) {
         lastUrl.current = currentUrl
         setAddress(currentUrl)
-        onNavigateRef.current?.(currentUrl)
+        navigated(currentUrl)
       }
       setNav({ back: view.canGoBack(), forward: view.canGoForward() })
     }
@@ -103,7 +100,7 @@ export function BrowserView({
     const onInPage = (event: Electron.DidNavigateInPageEvent) => {
       if (!event.isMainFrame) return
       sync()
-      void preview.navigatedInPage(activeRef.current)
+      void preview.navigatedInPage(onScreen())
     }
     let unregister: (() => void) | undefined
     const onReady = () => {
@@ -140,9 +137,10 @@ export function BrowserView({
     view.addEventListener('did-stop-loading', onStop)
     view.addEventListener('did-fail-load', onFail)
     view.addEventListener('page-title-updated', onTitle)
+    view.addEventListener('close', closed)
     host.appendChild(view)
     viewRef.current = view
-    if (activeRef.current) focusOpenedPage(view, document)
+    if (onScreen()) focusOpenedPage(view, document)
 
     return () => {
       unregister?.()
@@ -155,10 +153,11 @@ export function BrowserView({
       view.removeEventListener('did-stop-loading', onStop)
       view.removeEventListener('did-fail-load', onFail)
       view.removeEventListener('page-title-updated', onTitle)
+      view.removeEventListener('close', closed)
       view.remove()
       viewRef.current = null
     }
-  }, [initialUrl, resetComments, tabId, teamId, userId])
+  }, [closed, initialUrl, navigated, onScreen, resetComments, tabId, teamId, userId])
 
   useEffect(() => {
     if (isActive && ready && !loading && !error) void previewRef.current?.capture()

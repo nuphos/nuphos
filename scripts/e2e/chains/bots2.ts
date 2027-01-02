@@ -6,6 +6,7 @@ import { botPersonaLimitScenarios } from '../bot-persona-limit-scenarios.ts'
 import { botPersonalConnectScenarios } from '../bot-personal-connect-scenarios.ts'
 import { botUnreadScenarios } from '../bot-unread-scenarios.ts'
 import { browserCommentScenario } from '../browser-comment-scenario.ts'
+import { browserSelfCloseScenario } from '../browser-self-close-scenario.ts'
 import { chain } from '../chain.ts'
 import { chatArtifactScenarios } from '../chat-artifact-scenarios.ts'
 import { channelAwayScenarios } from '../channel-away-scenarios.ts'
@@ -31,5 +32,6 @@ chain('bots2', [
   ...botPersonaLimitScenarios,
   botBrowserScenario,
   browserCommentScenario,
+  browserSelfCloseScenario,
   runEndTraceScenario,
 ])
