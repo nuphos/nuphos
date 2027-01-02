@@ -36,6 +36,7 @@ export type ScopeContentProps = {
   filter: string
   browserUrl?: string
   onBrowserNavigate?: (url: string) => void
+  onBrowserClose?: () => void
   onFilterChange: (filter: string) => void
   refreshKey: number
   /** Per-tab kubeconfig context; null when no cluster has been selected.

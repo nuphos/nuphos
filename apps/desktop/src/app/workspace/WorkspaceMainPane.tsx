@@ -59,6 +59,7 @@ export function WorkspaceMainPane({
     scope,
     setAgentSessionTitle,
     updateTab,
+    closeTab,
     accounts,
     enterScopeInTab,
     copyLink,
@@ -193,6 +194,7 @@ export function WorkspaceMainPane({
                           openInChat={stableOpenInChat}
                           onOpenAgentChat={stableOpenAgentChatWithPrompt}
                           updateTab={updateTab}
+                          closeTab={closeTab}
                           onFilterChange={setActiveFilter}
                           enterScopeInTab={enterScopeInTab}
                           enterCluster={stableEnterCluster}

@@ -57,6 +57,7 @@ export type WorkspaceTabPaneProps = {
   /** Open a fresh agent chat and auto-send the given prompt. */
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   updateTab: UpdateWorkspaceTab
+  closeTab: (tabId: string) => void
   onFilterChange: (filter: string) => void
   enterScopeInTab: (tabId: string, next: Scope, defaultActive?: string) => void
   enterCluster: (params: KubernetesClusterSelection & { tabId?: string }) => void
