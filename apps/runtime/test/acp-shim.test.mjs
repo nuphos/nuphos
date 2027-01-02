@@ -2011,6 +2011,63 @@ test('antigravity takes one prompt at a time per session', async () => {
   )
 })
 
+// Writes the transcript `agy` keeps, then never answers the prompt until it is cancelled.
+const EMPTY_REPLIES_AGENT = `
+const fs = require('node:fs')
+const { join } = require('node:path')
+const logs = join(process.env.NUPHOS_AGENT_HOME, '.gemini', 'antigravity-cli', 'brain', 's1', '.system_generated', 'logs')
+const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n')
+let open
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/cancel') return reply(open, { stopReason: 'cancelled' })
+  if (m.method !== 'session/prompt') return reply(m.id, { sessionId: 's1', configOptions: [] })
+  open = m.id
+  fs.mkdirSync(logs, { recursive: true })
+  const steps = JSON.parse(m.params.prompt.at(-1).text)
+  fs.appendFileSync(join(logs, 'transcript.jsonl'), steps.map((step) => JSON.stringify(step) + '\\n').join(''))
+  if (steps.at(-1).content) reply(m.id, { stopReason: 'end_turn' })
+  else setTimeout(() => reply(m.id, { stopReason: 'end_turn' }), 600)
+})
+`
+
+test('antigravity ends a turn whose model only sends empty replies', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = (...steps) =>
+        call('session/prompt', {
+          sessionId: 's1',
+          prompt: [
+            { type: 'text', text: JSON.stringify([{ type: 'USER_INPUT' }, ...steps.flat()]) },
+          ],
+        })
+      const empty = (count) =>
+        Array.from({ length: count }, () => [
+          { type: 'PLANNER_RESPONSE', thinking: 'Considering the request.' },
+          {
+            type: 'ERROR_MESSAGE',
+            error:
+              'model output error: model output must contain either output text or tool calls, these cannot both be empty, please try again',
+          },
+        ]).flat()
+
+      assert.deepEqual((await prompt(empty(5))).error, {
+        code: -32603,
+        message:
+          'Internal error: The model sent 5 empty replies in a row. Try again, or switch to another model.',
+      })
+      // The last turn's empty replies, fewer of them, and ones it got past do not end a turn.
+      const calls = { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command' }] }
+      for (const steps of [[], empty(4), [...empty(5), calls], [...empty(4), calls, ...empty(4)]])
+        assert.equal((await prompt(steps)).result?.stopReason, 'end_turn')
+    },
+    EMPTY_REPLIES_AGENT,
+  )
+})
+
 test('antigravity signals idle before answering a prompt', async () => {
   await withShim(
     'antigravity',

@@ -28,7 +28,7 @@ import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { providerEnv, refuseSchedule } from './antigravity-provider.mjs'
+import { emptyReplies, providerEnv, refuseSchedule } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
   copilotHeldCalls,
@@ -244,6 +244,7 @@ export const PROVIDERS = {
     // Forward OpenAB `_session/steering` as an overlapping `session/prompt`, swallowing the
     // superseded prompt response as injection acknowledgement and handing the turn id forward.
     promptSteering: true,
+    stuck: (env, sessionId) => emptyReplies(env.NUPHOS_AGENT_HOME, sessionId),
   },
   opencode: {
     name: 'OpenCode',
@@ -1584,7 +1585,7 @@ export function runShim({
               id: replyId,
               error: {
                 code: -32603,
-                message: `Internal error: The model provider refused the request: ${failure}`,
+                message: `Internal error: ${spec.stuck ? '' : 'The model provider refused the request: '}${failure}`,
               },
             }
           : reply,
@@ -1706,6 +1707,21 @@ export function runShim({
       clearInterval(timer)
       refused.set(id, why)
       forgetting.add(id)
+      send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
+    }, refusalPollMs)
+    timer.unref?.()
+  }
+  // Ends a turn its agent would never end (spec.stuck). The agent may still be sending, so
+  // unlike a refusal this does not wait for silence.
+  const watchStuck = (sessionId) => {
+    const turn = turns.get(sessionId)
+    const timer = setInterval(() => {
+      if (turns.get(sessionId) !== turn) return clearInterval(timer)
+      // A message being added to the turn gives the model something new to answer.
+      const why = !turn.pending && spec.stuck(agentEnvironment, sessionId)
+      if (!why) return
+      clearInterval(timer)
+      refused.set(turn.agentId, why)
       send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } })
     }, refusalPollMs)
     timer.unref?.()
@@ -2265,6 +2281,7 @@ export function runShim({
       watchRefusal(message.id, sessionId)
       followEvents(sessionId)
     }
+    if (spec.stuck) watchStuck(sessionId)
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
