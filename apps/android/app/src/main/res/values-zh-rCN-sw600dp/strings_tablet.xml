@@ -15,6 +15,7 @@
     <string name="vault_waiting_note">请从已在保险库中的设备批准这台平板。</string>
     <string name="vault_key_lost">这台平板上的密钥已无法使用。请移除这台平板后重新设置。</string>
     <string name="vault_backend_old">你的 Nuphos 服务器暂不支持从平板新增项目。请更新服务器，或稍后再试。</string>
+    <string name="vault_compare_first">尚未在这台平板上确认 %1$s。请先在设备列表中批准它，再重新保存。</string>
     <string name="onboarding_computer_detail">用我们提供的免费电脑，或你自己的 Mac 或 PC。平板锁屏后它们也会继续工作，你可以随时打开 Dock 看看它们在做什么。</string>
     <string name="onboarding_claim_instabox_body">InstaBox 负责运行这些电脑。你的 Nuphos 电脑就是其中一台，所以 Bot 把文件和工具放在同一个地方，平板锁屏后也会继续工作。</string>
 </resources>

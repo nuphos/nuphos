@@ -7,6 +7,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import ai.nuphos.android.data.VaultDevice
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.security.KeyStore
@@ -16,8 +17,38 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.resume
 
-/** This device's Vault identity: the id the backend gave it and its public key, which are not secret. */
-class VaultDeviceId(val deviceId: String, val publicKey: String)
+/**
+ * This device's Vault identity: the id the backend gave it and its public key, which are not secret, and the
+ * public key of every other device whose fingerprint was compared here, by device id.
+ */
+class VaultDeviceId(val deviceId: String, val publicKey: String, val trusted: Map<String, String> = emptyMap()) {
+    /** [devices] with this one under the key it holds, and one whose key was not compared here as waiting. */
+    fun compared(devices: List<VaultDevice>) = devices.map {
+        when (it.id) {
+            deviceId -> it.copy(publicKey = publicKey)
+            else -> if (trusted[it.id] == it.publicKey) it else it.copy(state = "pending")
+        }
+    }
+
+    /** The devices compared here that are no longer in [devices]: one that comes back has to be compared again. */
+    fun gone(devices: List<VaultDevice>) = trusted.keys.filter { id -> devices.none { it.id == id } }
+
+    companion object {
+        private const val SEALED_LINES = 3
+
+        /** Reads what [VaultKeys] keeps: id, public key, sealed private key, then "id key" of each trusted device. */
+        fun parse(lines: List<String>) = VaultDeviceId(lines[0], lines[1],
+            lines.drop(SEALED_LINES).map { it.split(' ') }.filter { it.size == 2 }.associate { it[0] to it[1] })
+
+        /** [lines] with [publicKey] trusted for [deviceId], or the device dropped when it is null. */
+        fun trust(lines: List<String>, deviceId: String, publicKey: String?): List<String> {
+            // Both come from the backend: neither may start a line or a field of its own.
+            require((deviceId + publicKey.orEmpty()).none { it.isWhitespace() })
+            val kept = parse(lines).trusted - deviceId + listOfNotNull(publicKey?.let { deviceId to it })
+            return lines.take(SEALED_LINES) + kept.map { "${it.key} ${it.value}" }
+        }
+    }
+}
 
 /**
  * Keeps this device's X25519 private key. The key is sealed under an AES key that lives in the Android
@@ -36,7 +67,7 @@ class VaultKeys(private val context: Context, userId: String) {
 
     fun available() = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
-    fun device(): VaultDeviceId? = runCatching { file.readLines().let { VaultDeviceId(it[0], it[1]) } }.getOrNull()
+    fun device(): VaultDeviceId? = runCatching { VaultDeviceId.parse(file.readLines()) }.getOrNull()
 
     /** Seals [privateKey] without storing it, so a failure comes before anything is added to the backend. */
     fun seal(privateKey: ByteArray): ByteArray {
@@ -55,6 +86,14 @@ class VaultKeys(private val context: Context, userId: String) {
 
     fun store(deviceId: String, publicKey: String, sealed: ByteArray) {
         file.writeText("$deviceId\n$publicKey\n${VaultCrypto.b64(sealed)}\n")
+    }
+
+    /** Keeps [publicKey] as the one compared for [deviceId]; null forgets the device. */
+    fun trust(deviceId: String, publicKey: String?) {
+        // Written beside and moved over: this file holds the only copy of the private key.
+        val next = File(file.path + ".new")
+        next.writeText(VaultDeviceId.trust(file.readLines(), deviceId, publicKey).joinToString("\n", postfix = "\n"))
+        check(next.renameTo(file))
     }
 
     /** The private key, after [authenticate] within the last [UNLOCK_SECONDS]; throws if that has lapsed. */

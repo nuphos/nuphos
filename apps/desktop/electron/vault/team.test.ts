@@ -6,6 +6,7 @@ import { TEAM, backend, mockBackend, on, reset } from './team-backend.test-helpe
 import { deviceCode } from './team-key.ts'
 
 mockBackend()
+const { loadDevice, saveDevice } = await import('./device-record.ts')
 const vault = await import('./vault.ts')
 const team = await import('./team.ts')
 const change = await import('./team-changes.ts')
@@ -209,9 +210,9 @@ test('a team key from an older app gets one new version, which devices take with
 
   unlink()
   // As after the update: nothing is remembered yet.
-  const { deviceId, privateKey } = (await vault.loadDevice()) ?? { deviceId: '', privateKey: '' }
+  const { deviceId, privateKey } = (await loadDevice()) ?? { deviceId: '', privateKey: '' }
 
-  await vault.saveDevice({ deviceId, privateKey })
+  await saveDevice({ deviceId, privateKey })
   const before = await team.teamStatus(TEAM)
 
   assert.equal(before.unlinked, true)

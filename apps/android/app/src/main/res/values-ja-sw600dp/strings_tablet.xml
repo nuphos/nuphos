@@ -15,6 +15,7 @@
     <string name="vault_waiting_note">すでに Vault にあるデバイスから、このタブレットを承認してください。</string>
     <string name="vault_key_lost">このタブレットの鍵は使えなくなりました。このタブレットを削除して、もう一度設定してください。</string>
     <string name="vault_backend_old">お使いの Nuphos サーバーはまだこのタブレットからの項目追加に対応していません。サーバーを更新するか、しばらくしてからもう一度お試しください。</string>
+    <string name="vault_compare_first">%1$s はこのタブレットでまだ確認されていません。デバイス一覧で承認してから、もう一度保存してください。</string>
     <string name="onboarding_computer_detail">こちらが用意する無料のコンピュータか、お使いの Mac または PC。どちらでも、タブレットがロックされていても作業は続き、Dock を開けばいつでも様子を見られます。</string>
     <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、タブレットがロックされても作業を続けます。</string>
 </resources>

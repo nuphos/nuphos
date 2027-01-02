@@ -52,7 +52,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::{Arc, Mutex};
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -61,7 +61,7 @@ mod tests {
     use super::*;
 
     /// A server that gives one canned answer per request, and the requests it got.
-    async fn server(answers: Vec<(u16, &'static str)>) -> (Api, Arc<Mutex<Vec<String>>>) {
+    pub(crate) async fn server(answers: Vec<(u16, &'static str)>) -> (Api, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let api = Api::new(format!("http://{}", listener.local_addr().unwrap()), "token".into());
         let requests = Arc::new(Mutex::new(Vec::new()));

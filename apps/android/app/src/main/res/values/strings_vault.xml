@@ -37,4 +37,6 @@
     <string name="vault_too_large">Up to 64 KiB.</string>
     <string name="vault_key_lost">Your key on this phone is no longer usable. Remove this phone and set it up again.</string>
     <string name="vault_backend_old">Your Nuphos server doesn’t support adding items from this phone yet. Update it or try again later.</string>
+    <string name="vault_compare_first">%1$s isn’t confirmed on this phone yet. Approve it in the device list, then save again.</string>
+    <string name="vault_left_out">This item won’t be shared with %1$s. To include a device, approve it before you save. This app can’t add one later.</string>
 </resources>

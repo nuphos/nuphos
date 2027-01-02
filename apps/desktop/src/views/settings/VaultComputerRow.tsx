@@ -43,7 +43,7 @@ export function VaultComputerRow({
       <Checkbox
         aria-label={device.name}
         checked={checked}
-        disabled={isPending || last || disabled}
+        disabled={(isPending && !checked) || last || disabled}
         onCheckedChange={onToggle}
       />
       <span className="min-w-0 flex-1">

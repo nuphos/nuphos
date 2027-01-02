@@ -15,6 +15,7 @@
     <string name="vault_waiting_note">Approve this tablet from a device already in your vault.</string>
     <string name="vault_key_lost">Your key on this tablet is no longer usable. Remove this tablet and set it up again.</string>
     <string name="vault_backend_old">Your Nuphos server doesn’t support adding items from this tablet yet. Update it or try again later.</string>
+    <string name="vault_compare_first">%1$s isn’t confirmed on this tablet yet. Approve it in the device list, then save again.</string>
     <string name="onboarding_computer_detail">A free computer from us, or your own Mac or PC. Either way they keep working when your tablet is locked, and you can open the Dock anytime to see what they’re doing.</string>
     <string name="onboarding_claim_instabox_body">InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your tablet is locked.</string>
 </resources>

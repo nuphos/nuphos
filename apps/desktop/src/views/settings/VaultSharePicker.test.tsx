@@ -101,6 +101,15 @@ test('ticking a computer saves the new ids, and a pending one cannot be picked',
   await unmount()
 })
 
+test('a pending computer an item is shared with can be taken off', async () => {
+  const { body, box, calls, unmount } = await open(['mac', 'new'])
+
+  assert.match(body.textContent, /2 of 3 selected · 1 waiting/)
+  await act(async () => box('New Mac').click())
+  assert.deepEqual(calls, [['mac']])
+  await unmount()
+})
+
 test('the last computer picked cannot be removed', async () => {
   const { body, box, calls, unmount } = await open(['studio'])
 

@@ -5,7 +5,8 @@
 import { call } from '../atlas/client.ts'
 
 import { open } from './crypto.ts'
-import { checkName, fail, itemKey, loadDevice } from './vault.ts'
+import { fail, loadDevice } from './device-record.ts'
+import { checkName, itemKey } from './vault.ts'
 
 import type { Item } from './vault.ts'
 

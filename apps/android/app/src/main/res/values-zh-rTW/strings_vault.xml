@@ -36,4 +36,6 @@
     <string name="vault_too_large">最多 64 KiB。</string>
     <string name="vault_key_lost">這支手機上的金鑰已無法使用。請移除這支手機後重新設定。</string>
     <string name="vault_backend_old">你的 Nuphos 伺服器還不支援從手機新增項目。請更新伺服器，或稍後再試。</string>
+    <string name="vault_compare_first">尚未在這支手機上確認 %1$s。請先在裝置清單中核准它，再重新儲存。</string>
+    <string name="vault_left_out">這個項目不會分享給 %1$s。若要包含某台裝置，請在儲存前核准它。這個 App 之後無法再加入。</string>
 </resources>

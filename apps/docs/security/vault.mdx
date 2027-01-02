@@ -72,8 +72,8 @@ public key, five groups of four characters such as `1A2B-3C4D-5E6F-7A8B-9C0D`.
 
 1. On the new device, add it to your vault. It shows its fingerprint and waits
    for approval. For a remote computer, Desktop shows the fingerprint when you
-   add it. That fingerprint comes through Nuphos. For your most sensitive
-   computers, run `nuphos vault enroll` on them over your own SSH instead.
+   add it. That fingerprint comes through Nuphos. To compare the one the
+   computer itself holds, run `nuphos vault fingerprint` on it over your own SSH.
 2. On a device already in your vault, find the waiting device and start the
    approval. It shows the fingerprint of the key Nuphos has for that device.
 3. Approve only if the two fingerprints match. A mismatch means the key Nuphos
@@ -90,6 +90,11 @@ value to Nuphos.
 The fingerprint a device shows for itself comes from the private key it holds,
 not from what Nuphos returns. On Desktop, approval is tied to the fingerprint
 you saw: if the device's key changed since you compared it, nothing is approved.
+
+Each app and CLI keeps the keys you confirmed on it, and shares items only with
+those. A device you approved on another one shows **Waiting for approval** here
+until you compare its fingerprint on this device too. Once a device leaves your
+vault, compare it again if it comes back.
 
 ### Remove a device
 
@@ -183,9 +188,11 @@ and its **Items** list appears.
 - **Devices** lists every device with its fingerprint, with **Approve** for a
   waiting one and **Remove**.
 - **Items** shows each item and who it is **Shared with**. A new item saved on
-  a phone is shared with every enrolled device except computers added with
-  **Add to Vault…** or `nuphos agent --join`. **Edit** keeps an item's current
-  recipients. Change who an item is shared with in Desktop.
+  a phone is shared with that phone and the devices approved on it, except
+  computers added with **Add to Vault…** or `nuphos agent --join`. Before you
+  save, the app names the devices it leaves out. Approve them on the phone first:
+  it can't add them later. **Edit** keeps an item's current recipients. Change
+  who an item is shared with in Desktop, on a computer that can open it.
 - **Copy** puts a value on the clipboard and removes it after 1 minute on iOS
   and 45 seconds on Android. On iOS, the copied value stays on that iPhone.
 
@@ -224,6 +231,7 @@ works only while the iPhone has the key.
 ```bash
 nuphos vault enroll [--name NAME]      # add this device; the name defaults to the hostname
 nuphos vault devices                   # list devices with their state and fingerprint
+nuphos vault fingerprint               # on a remote computer: print the fingerprint of its key
 nuphos vault approve DEVICE_ID         # approve a waiting device after checking its fingerprint
 nuphos vault remove-device DEVICE_ID   # remove a device from your vault
 
@@ -235,10 +243,16 @@ nuphos vault rm NAME                   # delete an item
 ```
 
 - `enroll` on a new device prints the command to run on an enrolled device and
-  the fingerprint to compare.
+  the fingerprint to compare. Run it again to see the fingerprint of a device
+  already in your vault.
+- `fingerprint` runs on a remote computer added from Desktop or with
+  `nuphos agent --join`, without signing in. Pass `--user ID` if another person
+  than its owner added it.
 - `approve` shows the waiting device's fingerprint and asks you to confirm it.
   Without a terminal it refuses unless you pass `--yes`, which skips the
-  confirmation.
+  confirmation. `devices` lists a device approved elsewhere as `unconfirmed`
+  until you run `approve` for it here, and `set` needs every device the item is
+  shared with to be confirmed.
 - `set` reads the value from stdin so it stays out of your shell history.
   A new item is shared only with the CLI device saving it. Updating an
   existing item keeps its current recipients. Use Desktop to change sharing.

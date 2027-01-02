@@ -27,12 +27,18 @@ final class VaultStore {
     private let token: String
     private let userId: String
     private let loadMeta: (String) -> VaultDeviceKey.Meta?
+    private let saveMeta: (VaultDeviceKey.Meta, String) throws -> Void
 
-    /// `loadMeta` is where this phone's key is looked up; tests that have no Keychain pass their own.
-    init(token: String, userId: String, loadMeta: @escaping (String) -> VaultDeviceKey.Meta? = VaultDeviceKey.meta(for:)) {
+    /// `loadMeta` and `saveMeta` are where this phone's key is kept; tests that have no Keychain pass their own.
+    init(
+        token: String, userId: String,
+        loadMeta: @escaping (String) -> VaultDeviceKey.Meta? = VaultDeviceKey.meta(for:),
+        saveMeta: @escaping (VaultDeviceKey.Meta, String) throws -> Void = { try VaultDeviceKey.save($0, for: $1) }
+    ) {
         self.token = token
         self.userId = userId
         self.loadMeta = loadMeta
+        self.saveMeta = saveMeta
     }
 
     var thisDevice: VaultAPI.Device? { devices.first { $0.id == mine?.deviceId } }
@@ -48,6 +54,13 @@ final class VaultStore {
         ids.map { id in devices.first { $0.id == id }?.name ?? String(localized: "Removed device") }.joined(separator: ", ")
     }
 
+    /// The devices a new item would go to if they were approved on this phone, as the editor names them.
+    var leftOut: [VaultAPI.Device] { Self.leftOut(devices) }
+
+    private static func leftOut(_ compared: [VaultAPI.Device]) -> [VaultAPI.Device] {
+        compared.filter { $0.state == .pending && $0.computer != true }
+    }
+
     func load() async {
         do {
             async let remote = VaultAPI.devices(token: token)
@@ -59,12 +72,37 @@ final class VaultStore {
                 VaultDeviceKey.delete(for: userId)
                 self.mine = nil
             }
+            // A phone still waiting can confirm no one: it lists the others as the backend does.
+            if canOpenItems { devices = compared(devices) }
+            // A device that left the vault has to be compared again if it comes back.
+            for id in (mine?.trusted ?? [:]).keys where !devices.contains(where: { $0.id == id }) { try trust(id, nil) }
             phase = .loaded
         } catch {
             // A cancelled request throws URLError(.cancelled), not CancellationError (#3620).
             guard !Task.isCancelled else { return }
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// The devices with this phone under the key it holds, and one whose key was not compared here as waiting.
+    private func compared(_ devices: [VaultAPI.Device]) -> [VaultAPI.Device] {
+        devices.map { device in
+            var device = device
+            if let mine, device.id == mine.deviceId {
+                device.publicKey = mine.publicKey.base64EncodedString()
+            } else if mine?.trusted?[device.id] != device.publicKey {
+                device.state = .pending
+            }
+            return device
+        }
+    }
+
+    /// Keeps the key compared for a device; nil forgets the device.
+    private func trust(_ deviceId: String, _ publicKey: String?) throws {
+        guard var meta = mine else { return }
+        meta.trusted = (meta.trusted ?? [:]).merging([deviceId: publicKey ?? ""]) { $1 }.filter { !$0.value.isEmpty }
+        try saveMeta(meta, userId)
+        mine = meta
     }
 
     /// Adds this phone. The first device is trusted on first use; a later one waits for approval.
@@ -85,12 +123,14 @@ final class VaultStore {
 
     /// Only the key whose fingerprint the person compared: one swapped in since then is refused.
     func approve(_ device: VaultAPI.Device, confirmed: String) async throws {
-        let current = try await VaultAPI.devices(token: token).first { $0.id == device.id }
-        guard current?.state == .pending else { throw Failure(String(localized: "That device is no longer waiting for approval.")) }
-        guard VaultFormat.fingerprint(Data(base64Encoded: current?.publicKey ?? "") ?? Data()) == confirmed else {
+        guard let current = try await VaultAPI.devices(token: token).first(where: { $0.id == device.id }) else {
+            throw Failure(String(localized: "That device is no longer waiting for approval."))
+        }
+        guard VaultFormat.fingerprint(Data(base64Encoded: current.publicKey) ?? Data()) == confirmed else {
             throw Failure(String(localized: "That device’s key changed since you compared it. Nothing was approved."))
         }
-        try await VaultAPI.approve(token: token, deviceId: device.id)
+        if current.state == .pending { try await VaultAPI.approve(token: token, deviceId: device.id) }
+        try trust(device.id, current.publicKey)
         await load()
     }
 
@@ -100,6 +140,8 @@ final class VaultStore {
         if device.id == mine?.deviceId {
             VaultDeviceKey.delete(for: userId)
             mine = nil
+        } else {
+            try trust(device.id, nil)
         }
         await load()
     }
@@ -133,7 +175,7 @@ final class VaultStore {
 
     /// Saves under a new item key. An edit passes the devices the item is already shared with and
     /// keeps them; a new item (`sharedWith` nil) goes to every enrolled device that is not a computer
-    /// (#5088). `seen` is nil for a new item.
+    /// (#5088). Each gets it under the key compared on this phone. `seen` is nil for a new item.
     func save(_ name: String, value: String, sharedWith: [String]?, seen: String?) async throws {
         try checked(name)
         guard canOpenItems else { throw Failure(String(localized: "Approve this device from a device already in your Vault first.")) }
@@ -147,8 +189,21 @@ final class VaultStore {
         guard sharedWith != nil || devices.contains(where: { $0.computer != nil }) else {
             throw Failure(String(localized: "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates."))
         }
-        let keys = try devices.filter {
-            $0.state == .enrolled && (sharedWith?.contains($0.id) ?? ($0.computer != true))
+        let listed = compared(devices)
+        // Only devices the editor named may be left out: show the list as it is now, and let the person save again.
+        if sharedWith == nil, !Set(Self.leftOut(listed).map(\.id)).isSubset(of: leftOut.map(\.id)) {
+            await load()
+            throw Failure(String(localized: "Your devices changed. Check who this item is shared with, then save again."))
+        }
+        let compared = listed.filter { $0.state == .enrolled }
+        // An edit never leaves out a device that has the item without saying so.
+        if let left = devices.first(where: { device in
+            device.state == .enrolled && sharedWith?.contains(device.id) == true && !compared.contains { $0.id == device.id }
+        }) {
+            throw Failure(String(localized: "\(left.name) isn’t confirmed on this device yet. Approve it under Devices, then save again."))
+        }
+        let keys = try compared.filter {
+            sharedWith?.contains($0.id) ?? ($0.computer != true)
         }.map {
             VaultAPI.Key(deviceId: $0.id, wrapped: try VaultFormat.wrap(itemKey, name: name, to: Data(base64Encoded: $0.publicKey) ?? Data()))
         }

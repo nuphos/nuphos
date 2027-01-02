@@ -36,4 +36,6 @@
     <string name="vault_too_large">Hasta 64 KiB.</string>
     <string name="vault_key_lost">La clave de este teléfono ya no se puede usar. Quita este teléfono y vuelve a configurarlo.</string>
     <string name="vault_backend_old">Tu servidor de Nuphos aún no admite añadir elementos desde este teléfono. Actualízalo o inténtalo de nuevo más tarde.</string>
+    <string name="vault_compare_first">%1$s aún no está confirmado en este teléfono. Apruébalo en la lista de dispositivos y vuelve a guardar.</string>
+    <string name="vault_left_out">Este elemento no se compartirá con %1$s. Para incluir un dispositivo, apruébalo antes de guardar. Esta app no puede añadirlo después.</string>
 </resources>

@@ -36,4 +36,6 @@
     <string name="vault_too_large">最大 64 KiB。</string>
     <string name="vault_key_lost">このスマートフォンの鍵は使えなくなりました。このスマートフォンを削除して、もう一度設定してください。</string>
     <string name="vault_backend_old">お使いの Nuphos サーバーはまだこのスマートフォンからの項目追加に対応していません。サーバーを更新するか、しばらくしてからもう一度お試しください。</string>
+    <string name="vault_compare_first">%1$s はこのスマートフォンでまだ確認されていません。デバイス一覧で承認してから、もう一度保存してください。</string>
+    <string name="vault_left_out">この項目は次のデバイスと共有されません: %1$s。含めるには、保存する前に承認してください。このアプリではあとから追加できません。</string>
 </resources>

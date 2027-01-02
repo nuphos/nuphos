@@ -28,7 +28,7 @@ function Summary({ names }: { names: string[] }) {
 /**
  * Picks the computers an item is shared with: a summary that opens a searchable list.
  * The list keeps the order it opened with, so a ticked row does not jump. A pending
- * computer is listed last and cannot be picked; the last picked one cannot be removed.
+ * computer is listed last and can only be taken off; the last picked one cannot be removed.
  * `readOnly` lists who has an item this computer cannot open, and so cannot share.
  */
 export function VaultSharePicker({
@@ -163,7 +163,8 @@ export function VaultSharePicker({
                 <p className="text-[12px] text-tertiary">
                   {t('{picked} of {total} selected', {
                     picked: chosen.length,
-                    total: enrolled.length,
+                    total: devices.filter((d) => d.state === 'enrolled' || chosen.includes(d.id))
+                      .length,
                   })}
                   {pending.length > 0 && ` · ${t('{count} waiting', { count: pending.length })}`}
                 </p>
