@@ -803,6 +803,14 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         stream.startCapture { [weak self] error in
             if let error { self?.stream(stream, didStopWithError: error) }
         }
+        // A capture can start and never deliver a frame, with no error to log (#6471).
+        queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self else { return }
+            lock.lock()
+            let silent = stream === self.stream && latest == nil
+            lock.unlock()
+            if silent { os_log(.error, "capture started, but no frame after 5 s (screen locked: %{public}d, display asleep: %{public}d)", screenIsLocked(), CGDisplayIsAsleep(display.displayID) != 0) }
+        }
     }
 
     /// The capture did not start, or macOS stopped it: no picture comes any more, so the viewer is
@@ -979,6 +987,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     private func finish() {
         stream?.stopCapture { _ in }
         lock.lock()
+        stream = nil
         cursorWatch?.cancel()
         cursorWatch = nil
         let window = fitted
