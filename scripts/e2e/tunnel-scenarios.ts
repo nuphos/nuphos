@@ -10,7 +10,7 @@ import { forgetComputer } from './computer-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { proxyTo } from './tcp-proxy.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { addAccount, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -27,8 +27,7 @@ const RELEASE = join(artifacts, 'tunnel-release')
 /** Adds Claude Code to `label` as a person does (the installer is the fixture's), and starts a Task there. */
 export async function newTaskOn(page: Page, label: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${label}` }).click()
-  await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
+  await addAccount(page, label, 'Claude Code')
   await page.getByRole('button', { name: 'Continue' }).click()
   // Claude Code offers its account, an API key or a Vault token first.
   await page

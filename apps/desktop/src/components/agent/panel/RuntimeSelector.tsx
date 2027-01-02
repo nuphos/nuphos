@@ -131,6 +131,8 @@ export function RuntimeSelector({
   const [internalOpen, setInternalOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const addable = teamId && onSelect && !selectDisabled
+  // An open conversation stays where it is: picking is what moves it.
+  const added = sessionId ? undefined : onSelect
   const open = menuOpen ?? internalOpen
   const setOpen = (next: boolean) => {
     setInternalOpen(next)
@@ -204,7 +206,7 @@ export function RuntimeSelector({
     <>
       {dialogs}
       {adding && teamId && (
-        <AddAccountDialog teamId={teamId} onClose={() => setAdding(false)} onAdded={onSelect} />
+        <AddAccountDialog teamId={teamId} onClose={() => setAdding(false)} onAdded={added} />
       )}
       <RuntimeMoveConfirm confirm={confirm} />
       <Menu open={open} onOpenChange={setOpen}>

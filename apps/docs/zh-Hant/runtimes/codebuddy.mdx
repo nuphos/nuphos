@@ -46,7 +46,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
     開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **CodeBuddy**（或**登入 CodeBuddy**），或打開卡片上的執行環境清單，選取 CodeBuddy 並選擇**登入**。
+    在卡片上選擇**新增帳號**，選取 **CodeBuddy**（如果沒有顯示，請展開**更多執行環境**），再選擇**繼續**。對於未登入的帳號，也可以打開卡片上的執行環境清單，選取 CodeBuddy 並選擇**登入**。
   </Step>
   <Step title="在瀏覽器核准存取">
     開啟 Nuphos 顯示的 CodeBuddy 登入連結並在瀏覽器中核准存取，Nuphos 會自動偵測完成狀態。
@@ -57,7 +57,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
 
 ### 沿用終端機登入
 
-只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`codebuddy` 就已經登入，Nuphos 才會自行沿用終端機的登入。之後用 **+** 加入的執行環境一開始是未登入的。要在第一次設定之後沿用終端機的登入（包括移除過 CodeBuddy 或在 Nuphos 中登出之後），如果卡片上還有 CodeBuddy 執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。登入檔案在 macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
+只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`codebuddy` 就已經登入，Nuphos 才會自行沿用終端機的登入。之後用**新增帳號**加入的執行環境一開始是未登入的。要在第一次設定之後沿用終端機的登入（包括移除過 CodeBuddy 或在 Nuphos 中登出之後），如果卡片上還有 CodeBuddy 執行環境就先移除，再用**新增帳號**加入，然後選擇**使用這台電腦的登入**。登入檔案在 macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
 
 ## 模型、用量與限制
 
@@ -79,7 +79,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
     如果你的 shell 啟動超過 10 秒，Nuphos 就不會再等。請簡化啟動設定檔，或改用**尋找…**。
   </Accordion>
   <Accordion title="終端機已經登入，但 Nuphos 仍要求登入">
-    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用 **+** 加入 CodeBuddy，或在終端機只用 API 金鑰，出現這個要求是正常的。如果終端機已用帳號登入，也可以移除 CodeBuddy，用 **+** 加回來，然後選擇**使用這台電腦的登入**。
+    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用**新增帳號**加入 CodeBuddy，或在終端機只用 API 金鑰，出現這個要求是正常的。如果終端機已用帳號登入，也可以移除 CodeBuddy，用**新增帳號**加回來，然後選擇**使用這台電腦的登入**。
   </Accordion>
   <Accordion title="Windows 電腦上沒有顯示 CodeBuddy 選項">
     Nuphos 目前僅在 macOS 與 Linux 支援將 CodeBuddy 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 CodeBuddy。

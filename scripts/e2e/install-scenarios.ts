@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { client, joinAsAdmin, must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { addAccount, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -64,8 +64,7 @@ export const installScenarios: Scenario[] = [
 
       try {
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${label}` }).click()
-        await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
+        await addAccount(page, label, 'Claude Code')
         await shot(page, 'remote-1-settings')
         await page.getByRole('button', { name: 'Continue' }).click()
         await page.getByText('Installing Claude Code', { exact: true }).waitFor({ timeout: 60_000 })
@@ -131,12 +130,11 @@ export const installScenarios: Scenario[] = [
   {
     // On the computer itself: its own Claude Code, added with the same + as any other computer
     // (#3848), which installs it there. Last, since the app's computer has Claude Code from here on.
-    name: 'this computer without Claude Code installs it from its New runtime, then signs it in',
+    name: 'this computer without Claude Code installs it from Add account, then signs it in',
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 880 })
       await openComputers(page)
-      await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-      await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
+      await addAccount(page, hostname(), 'Claude Code')
       await shot(page, 'local-1-new-runtime')
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByText('Installing Claude Code', { exact: true }).waitFor({ timeout: 60_000 })
@@ -176,7 +174,7 @@ export const installScenarios: Scenario[] = [
           return version === null ? here === null : here?.version === version && here.ready
         })
 
-      // The runtime New runtime added before has a sign-in of its own; this computer's own Claude
+      // The runtime added before has a sign-in of its own; this computer's own Claude
       // Code signs in the way its runtime details do, so the turns below are not refused.
       await page.evaluate(() => window.api.localRuntimeStartClaudeLogin())
       await until('the sign-in to take a code', () =>
@@ -266,9 +264,8 @@ export const installScenarios: Scenario[] = [
 
       try {
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${label}` }).click()
         // Antigravity asks for its name like any runtime: Continue adds it, which starts its install.
-        await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await addAccount(page, label, 'Antigravity')
         await page.getByRole('button', { name: 'Continue' }).click()
         await page.getByText('Installing Antigravity', { exact: true }).waitFor({ timeout: 60_000 })
         await page.getByText('antigravity.google', { exact: true }).waitFor({ timeout: 10_000 })

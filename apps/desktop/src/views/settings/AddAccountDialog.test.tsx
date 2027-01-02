@@ -36,13 +36,24 @@ mock.module('./BoxAgentSetup', () => ({
     picker: ReactNode
     blocked: boolean
     device: AgentDevice
+    onStart: () => void
     onHandoff?: () => void
   }) =>
     createElement(
       'div',
       { 'data-device': props.device.deviceId, 'data-blocked': String(props.blocked) },
       props.picker,
-      createElement('button', { id: 'continue', onClick: () => props.onHandoff?.() }, 'Continue'),
+      createElement(
+        'button',
+        {
+          id: 'continue',
+          onClick: () => {
+            props.onStart()
+            props.onHandoff?.()
+          },
+        },
+        'Continue',
+      ),
     ),
 }))
 
@@ -80,18 +91,25 @@ const agent = (id: string, deviceId: string, provider: string, signedIn: boolean
     local: { deviceId, signedIn },
   }) as unknown as RuntimeInstance
 
-async function open(deviceId?: string) {
+async function open(deviceId?: string, onAdded?: (runtimeId: string) => void) {
   const container = document.createElement('div')
 
   document.body.append(container)
   const root = createRoot(container)
 
-  await act(async () =>
-    root.render(createElement(AddAccountDialog, { teamId: 't1', deviceId, onClose: () => {} })),
-  )
+  // A new callback each time, so React renders the dialog again as a poll does.
+  const render = () =>
+    act(async () =>
+      root.render(
+        createElement(AddAccountDialog, { teamId: 't1', deviceId, onClose: () => {}, onAdded }),
+      ),
+    )
+
+  await render()
   const buttons = () => [...container.querySelectorAll('button')]
 
   return {
+    refresh: render,
     text: () => container.textContent ?? '',
     step: () => container.querySelector<HTMLElement>('[data-device]')!.dataset,
     press: async (name: string) => {
@@ -149,6 +167,36 @@ test('a signed-out account is signed in rather than added again; a signed-in one
   await view.press('Claude Code')
   await view.press('Continue')
   assert.equal(view.text(), 'sign in out')
+  await view.close()
+})
+
+test('what was chosen at Continue holds while the lists change under it', async () => {
+  devices = [computer('here'), computer('other')]
+  instances = [agent('out', 'other', 'claude-code', false)]
+  const view = await open('other')
+
+  await view.press('Continue')
+  // The catalog reports the sign-in first, then the computer leaves the list, then all do.
+  instances = [agent('out', 'other', 'claude-code', true)]
+  await view.refresh()
+  assert.equal(view.text(), 'sign in out')
+  devices = []
+  await view.refresh()
+  assert.equal(view.text(), 'sign in out')
+  await view.close()
+})
+
+test('a computer being set up stays chosen when it leaves the list', async () => {
+  devices = [computer('here'), computer('other')]
+  instances = []
+  const view = await open('other')
+
+  await view.press('Continue')
+  for (const next of [[computer('here')], []]) {
+    devices = next
+    await view.refresh()
+    assert.equal(view.step().device, 'other')
+  }
   await view.close()
 })
 

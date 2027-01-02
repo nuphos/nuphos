@@ -224,7 +224,7 @@ export function ComputerDetailDialog({
                 : t('{n} accounts', { n: String(agents.length) })}
             </span>
           )}
-          <AddAccountButton text busy={busy} onClick={onAdd} />
+          <AddAccountButton text computer={device.label} busy={busy} onClick={onAdd} />
         </div>
       </div>
       {agents.length === 0 ? (

@@ -19,7 +19,7 @@ import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-
 import { moveFromPhone } from './phone-provider.ts'
 import { artifacts, home, scratch, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
-import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
+import { addAccount, escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
 import type { Stack } from './stack.ts'
@@ -59,8 +59,7 @@ export async function add(
   computer = hostname(),
 ) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${computer}` }).click()
-  await page.getByRole('menuitem', { name: agent, exact: true }).click()
+  await addAccount(page, computer, agent)
   await page.getByLabel('Runtime name').fill(label)
   await fill()
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -154,9 +153,9 @@ export const agentProviderScenarios: Scenario[] = [
         await openComputers(page)
         const computer = (
           (await page
-            .getByRole('button', { name: `New runtime on ${hostname()}` })
+            .getByRole('button', { name: `Add account on ${hostname()}` })
             .getAttribute('aria-label')) ?? ''
-        ).replace('New runtime on ', '')
+        ).replace('Add account on ', '')
 
         await page.keyboard.press('Escape')
         await add(page, 'Codex', 'Acme Azure', async () => {

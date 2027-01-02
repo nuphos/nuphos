@@ -11,7 +11,7 @@ import { LAPTOP, laptopOnline } from './laptop-fixture.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import { newTaskOn } from './tunnel-scenarios.ts'
-import { openComputers, send } from './ui.ts'
+import { addAccount, openComputers, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -46,8 +46,7 @@ export const computerUpdateScenarios: Scenario[] = [
 
       try {
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${LAPTOP}` }).click()
-        await page.getByRole('menuitem', { name: /^Cursor/ }).click()
+        await addAccount(page, LAPTOP, 'Cursor')
         await page.getByRole('button', { name: 'Continue' }).click()
         await page
           .getByRole('region', { name: 'Notifications' })

@@ -16,7 +16,7 @@ Antigravity is Google's coding agent CLI (`agy`). Once you connect it as a [runt
 ## Requirements and installation
 
 - **Antigravity CLI:** `agy` **1.5.26 or newer** (run `agy update` to upgrade an existing install).
-- **Nuphos host version (for adding extra runtimes with `+`):** Nuphos Desktop **0.157.1 or newer**, or Nuphos CLI **0.37.3 or newer**.
+- **Nuphos host version (for adding extra accounts):** Nuphos Desktop **0.157.1 or newer**, or Nuphos CLI **0.37.3 or newer**.
 
 If you install `agy` yourself on your computer or server, run:
 
@@ -63,7 +63,7 @@ The **Google account** flow runs `agy acp --login`, which only allows `accounts.
 
 <Steps>
   <Step title="Open the Antigravity sign-in">
-    In the Nuphos desktop app, open **Settings** → **Computers**, find the computer card, and either click **+** → **Sign in to Antigravity** (or **Antigravity** if not added yet) or open the card's runtimes list, select Antigravity and click **Sign in**.
+    In the Nuphos desktop app, open **Settings** → **Computers**, find the computer card, and either click **Add account**, pick **Antigravity** under **More runtimes** and click **Continue**, or open the card's runtimes list, select Antigravity and click **Sign in**.
   </Step>
   <Step title="Open Google in your browser">
     Choose **Google account**, then click **Open Google**. Nuphos does not open the browser automatically until you click this button.
@@ -193,7 +193,7 @@ Set `GOOGLE_CLOUD_QUOTA_PROJECT=<PROJECT_ID>` if your quota project differs from
 
 ### Terminal sign-in reuse vs. isolated storage
 
-- **macOS and Windows:** Your computer's default Antigravity runtime shares the OS keyring with `agy` in your terminal, so an existing terminal sign-in is reused automatically and signing in with another account updates both. Extra Antigravity runtimes added with **+** store their sign-in in separate files and start signed out.
+- **macOS and Windows:** Your computer's default Antigravity runtime shares the OS keyring with `agy` in your terminal, so an existing terminal sign-in is reused automatically and signing in with another account updates both. Extra Antigravity runtimes added with **Add account** store their sign-in in separate files and start signed out.
 - **Linux:** Nuphos does not pass `DBUS_SESSION_BUS_ADDRESS` to the runtime, so **no** Linux computer shares terminal `agy` sign-in — every Antigravity runtime on Linux uses isolated file storage and starts signed out. However, configuring Desktop **Custom provider** on Linux **does** require an unlocked OS keyring (GNOME Keyring or KWallet) to store API keys.
 
 ### Signing in from iPhone, iPad, or Android

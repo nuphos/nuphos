@@ -160,10 +160,12 @@ export function MachineLine({
 
 /** Opens Add account on this computer. */
 export function AddAccountButton({
+  computer,
   busy,
   onClick,
   text = false,
 }: {
+  computer: string
   busy: boolean
   onClick: () => void
   /** A link instead of a button on the desk. */
@@ -172,6 +174,7 @@ export function AddAccountButton({
   return (
     <button
       type="button"
+      aria-label={t('Add account on {computer}', { computer })}
       disabled={busy}
       onClick={onClick}
       className={

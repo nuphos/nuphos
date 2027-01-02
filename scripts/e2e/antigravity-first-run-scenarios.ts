@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { shots } from './custom-provider-scenarios.ts'
 import { home } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
-import { escapeRuntimeSettings, openComputers } from './ui.ts'
+import { addAccount, escapeRuntimeSettings, openComputers } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -25,8 +25,7 @@ export const antigravityFirstRunScenarios: Scenario[] = [
       try {
         ;({ deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh()))
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
-        await page.getByRole('menuitem', { name: 'Antigravity', exact: true }).click()
+        await addAccount(page, hostname(), 'Antigravity')
         await page.getByLabel('Runtime name').fill(label)
         await page.getByRole('combobox', { name: 'Provider' }).click()
         const options = await page.getByRole('option').allTextContents()

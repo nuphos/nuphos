@@ -7,7 +7,7 @@ import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
-import { inboxBadge, newTask, openComputers, pickAgent, pickInRow, send } from './ui.ts'
+import { addAccount, inboxBadge, newTask, openComputers, pickAgent, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -63,8 +63,7 @@ export const computerCardSameScreenScenario: Scenario = {
 
     try {
       await openComputers(page)
-      await page.getByRole('button', { name: `New runtime on ${LABEL}` }).click()
-      await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
+      await addAccount(page, LABEL, 'Claude Code')
       await page.getByRole('button', { name: 'Continue' }).click()
       await page
         .getByRole('button', { name: /^Claude account with subscription/u })

@@ -1,4 +1,4 @@
-import { ChevronDown, Circle, CircleDot, Loader2, Play } from 'lucide-react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -17,30 +17,21 @@ import { isThisComputer } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
 import { AddAgentDialog } from './AddAgentDialog'
-import { Choice } from './AddAgentChoice'
+import { Choice, ComputerOption } from './AddAgentChoice'
 import { newAgentAction } from './agentPresentation'
 import { BoxAgentSetup } from './BoxAgentSetup'
 import { hereFirst } from './boxDeskShelfModel'
 import { openBoxPaywall } from './boxPaywallStore'
-import {
-  BOX_BADGE,
-  BOX_METRICS_POLL_MS,
-  boxActions,
-  boxAgents,
-  boxPollMs,
-  boxState,
-  isOwner,
-} from './boxPresentation'
+import { BOX_METRICS_POLL_MS, boxAgents, boxPollMs, boxState, isOwner } from './boxPresentation'
 import { boxRestarts } from './boxRestartStore'
-import { outdatedNotice } from './computerOutdated'
 import { CustomAgentDialog } from './CustomAgentDialog'
 import { PreviewTag } from './PreviewTag'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { useAgentDevices } from './useAgentDevices'
-import { useComputerOwner } from './useComputerOwner'
 
 import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
+import type { RuntimeInstance } from '../../types/runtime'
 
 /** Offered up front; the rest are behind "More runtimes". */
 const MAIN: readonly LocalAgentProvider[] = ['claude-code', 'codex']
@@ -73,12 +64,14 @@ export function AddAccountDialog({
   const [provider, setProvider] = useState<LocalAgentProvider>('claude-code')
   const [more, setMore] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
-  // Set by Continue when no new account is made: a signed-out one signs in, or Custom ACP.
-  const [handoff, setHandoff] = useState<'signIn' | 'custom' | null>(null)
+  // Set by Continue when no new account is made: the signed-out one to sign in, or Custom ACP.
+  const [handoff, setHandoff] = useState<RuntimeInstance | 'custom' | null>(null)
+  // The computer as it was at Continue, so a refreshed list cannot change it mid-setup.
+  const [started, setStarted] = useState<AgentDevice | null>(null)
   // Stays on Add computer once there, so the computer it makes does not swap the dialog away.
   const [noComputer, setNoComputer] = useState(false)
 
-  if (!noComputer && devices.list?.devices.length === 0) setNoComputer(true)
+  if (!noComputer && !started && devices.list?.devices.length === 0) setNoComputer(true)
   if (noComputer)
     return <AddAgentDialog teamId={teamId} onClose={onClose} onAdded={(id) => onAdded?.(id)} />
 
@@ -87,6 +80,7 @@ export function AddAccountDialog({
   const computers = hereFirst(devices.list?.devices ?? [], isHere)
   const usable = (device: AgentDevice) => boxState(device) === 'running' && !device.outdated
   const device =
+    started ??
     computers.find((next) => keyOf(next) === picked) ??
     computers.find((next) => next.deviceId === deviceId) ??
     computers.find(usable) ??
@@ -133,12 +127,12 @@ export function AddAccountDialog({
     return (
       <CustomAgentDialog other={here ? undefined : { device, teamId }} onClose={() => done(null)} />
     )
-  if (handoff === 'signIn' && idle)
+  if (handoff)
     return (
       <RuntimeLoginDialog
         teamId={teamId}
-        instance={idle}
-        onClose={(connected) => done(connected ? idle.id : null)}
+        instance={handoff}
+        onClose={(connected) => done(connected ? handoff.id : null)}
       />
     )
 
@@ -172,10 +166,8 @@ export function AddAccountDialog({
       provider={provider}
       agents={agents}
       blocked={!usable(device) || !providers.includes(provider)}
-      onStart={() => setPicked(keyOf(device))}
-      {...(provider === 'custom' || idle
-        ? { onHandoff: () => setHandoff(idle ? 'signIn' : 'custom') }
-        : {})}
+      onStart={() => setStarted(device)}
+      {...(provider === 'custom' || idle ? { onHandoff: () => setHandoff(idle ?? 'custom') } : {})}
       onDone={done}
       picker={
         <>
@@ -228,8 +220,11 @@ export function AddAccountDialog({
                 teamId={teamId}
                 device={next}
                 here={isHere(next)}
-                selected={next === device}
-                onSelect={() => setPicked(keyOf(next))}
+                selected={keyOf(next) === keyOf(device)}
+                onSelect={() => {
+                  setStarted(null)
+                  setPicked(keyOf(next))
+                }}
                 onResume={() => void resume(next)}
               />
             ))}
@@ -243,57 +238,5 @@ export function AddAccountDialog({
         </>
       }
     />
-  )
-}
-
-function ComputerOption({
-  teamId,
-  device,
-  here,
-  selected,
-  onSelect,
-  onResume,
-}: {
-  teamId: string
-  device: AgentDevice
-  here: boolean
-  selected: boolean
-  onSelect: () => void
-  onResume: () => void
-}) {
-  const owner = useComputerOwner(teamId, device)
-  const state = boxState(device)
-  const outdated = outdatedNotice(device, here)
-  const ready = state === 'running' && !outdated
-  const resumable = device.box !== undefined && boxActions(state).resume
-  let status = [
-    BOX_BADGE[state].label,
-    here && t('This computer'),
-    owner?.name && t('Shared by {name}', { name: owner.name }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  if (outdated) status = `${outdated.text} · ${outdated.hint}`
-  else if (!device.box && !ready) status = t('Offline · open Nuphos on it')
-  const Mark = selected ? CircleDot : Circle
-
-  return (
-    <div className="flex items-center gap-2">
-      <Choice
-        icon={<Mark aria-hidden className="h-4 w-4" />}
-        title={device.label}
-        description={status}
-        selected={selected}
-        disabled={!ready}
-        onClick={onSelect}
-      />
-      {resumable && (
-        <Button size="sm" type="button" variant="secondary" onClick={onResume}>
-          <Play className="h-3 w-3" />
-          {t('Resume')}
-        </Button>
-      )}
-    </div>
   )
 }

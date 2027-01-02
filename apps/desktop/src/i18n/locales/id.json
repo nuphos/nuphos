@@ -264,6 +264,7 @@
   "Add a voice for this language in Settings > Time & language > Speech.": "Tambahkan suara untuk bahasa ini di Pengaturan > Waktu & bahasa > Ucapan.",
   "Add a voice for this language in System Settings > Accessibility > Spoken Content.": "Tambahkan suara untuk bahasa ini di Pengaturan Sistem > Aksesibilitas > Konten Lisan.",
   "Add account": "Tambah akun",
+  "Add account on {computer}": "Tambahkan akun di {computer}",
   "Add account…": "Tambah akun…",
   "Add an Uptime API token to view incidents.": "Tambahkan token API Uptime untuk melihat insiden.",
   "Add an Uptime API token to view monitors.": "Tambahkan token API Uptime untuk melihat monitor.",

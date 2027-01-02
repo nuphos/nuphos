@@ -9,6 +9,7 @@ import { heldMisfit } from './computer-card-fit.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
 import {
+  addAccount,
   newTask,
   openComputers,
   pickAgent,
@@ -54,8 +55,7 @@ const pointers = () =>
 /** Adds the fixture agent as Claude Code on the computer, then opens a Task there. */
 async function newTaskOn(page: Page, label: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${label}` }).click()
-  await page.getByRole('menuitem', { name: 'Claude Code', exact: true }).click()
+  await addAccount(page, label, 'Claude Code')
   await page.getByRole('button', { name: 'Continue' }).click()
   // Claude Code offers its account, an API key or a Vault token first.
   await page

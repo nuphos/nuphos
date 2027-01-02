@@ -264,6 +264,7 @@
   "Add a voice for this language in Settings > Time & language > Speech.": "เพิ่มเสียงของภาษานี้ได้ที่การตั้งค่า > เวลาและภาษา > เสียงพูด",
   "Add a voice for this language in System Settings > Accessibility > Spoken Content.": "เพิ่มเสียงของภาษานี้ได้ที่การตั้งค่าระบบ > การช่วยการเข้าถึง > เนื้อหาที่พูด",
   "Add account": "เพิ่มบัญชี",
+  "Add account on {computer}": "เพิ่มบัญชีใน {computer}",
   "Add account…": "เพิ่มบัญชี…",
   "Add an Uptime API token to view incidents.": "เพิ่มโทเค็น Uptime API เพื่อดูเหตุขัดข้อง",
   "Add an Uptime API token to view monitors.": "เพิ่มโทเค็น Uptime API เพื่อดูตัวตรวจสอบ",

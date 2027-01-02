@@ -21,7 +21,7 @@ import { threadRuntimeScenarios } from './thread-runtime-scenarios.ts'
 import { transferLimitScenarios } from './transfer-limit-scenarios.ts'
 import { transferRefundScenarios } from './transfer-refund-scenarios.ts'
 import { vaultAgentScenarios } from './vault-agent-scenarios.ts'
-import { newTask, openComputers, send } from './ui.ts'
+import { addAccount, newTask, openComputers, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -239,17 +239,15 @@ export const computerScenarios: Scenario[] = [
       host.send(JSON.stringify({ t: 'status', status: { agentInstances: true, agents: {} } }))
       try {
         await openComputers(page)
-        await page.getByRole('button', { name: `New runtime on ${label}` }).click()
-        await page.getByRole('menu').waitFor()
-        // The menu fades in.
+        await addAccount(page, label, 'Codex')
+        // The dialog fades in.
         await page.waitForTimeout(500)
         await page.screenshot({ path: join(artifacts, 'add-runtime-no-agents.png') })
-        const codex = page.getByRole('menuitem', { name: 'Codex', exact: true })
 
-        if (!(await codex.count()) || (await codex.isDisabled()))
+        if (await page.getByRole('button', { name: 'Continue' }).isDisabled())
           throw new Error('Adding Codex is not offered')
         if (await page.getByText('Update the computer host').count())
-          throw new Error('The menu blames the computer host')
+          throw new Error('The dialog blames the computer host')
         await page.keyboard.press('Escape')
         await page.getByText('Back to app', { exact: true }).click()
       } finally {

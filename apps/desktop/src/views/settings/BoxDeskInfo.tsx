@@ -101,7 +101,7 @@ export function DeskAgents({
       )}
       {plus && (
         <li className="shrink-0">
-          <AddAccountButton busy={busy} onClick={onAdd} />
+          <AddAccountButton computer={device.label} busy={busy} onClick={onAdd} />
         </li>
       )}
     </ul>
