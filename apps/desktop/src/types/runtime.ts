@@ -120,6 +120,10 @@ export type RuntimeQuotaWindow = {
   label: string
   usedPercent: number
   resetsAt: string | null
+  /** How long the window runs: 168 is a week. Older backends leave it and `scope` out. */
+  hours?: number
+  /** The model or model family it is metered for, when not the whole account. */
+  scope?: string
   /** A window measured in money, as a Box's free credit is: what is left, in US dollars. */
   remainingUsd?: number
   /** What that money window started at. Older backends leave it out. */

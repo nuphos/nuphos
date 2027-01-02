@@ -10,7 +10,7 @@ import {
 import {
   isSubscriptionRequired,
   markVoiceUnsubscribed,
-  planAllowsVoice,
+  voiceAllowed,
 } from '../../components/agent/panel/voiceSubscription'
 import { loadSidebarChats } from '../../components/sidebar/load-sidebar-chats'
 import { askableBots } from './askableBots'
@@ -214,7 +214,7 @@ export function usePointQuestion() {
     void listBots(chosen.id, isLive).then((listed) => {
       if (isLive()) setBots(listed)
     })
-    const voice = await planAllowsVoice(chosen.id)
+    const voice = await voiceAllowed(chosen.id)
 
     if (!isLive()) return
     if (voice) await listen(chosen.id, next.id)

@@ -143,7 +143,7 @@ function body({ id, data }) {
   try {
     if (o.kind === 'scalar') return scalar(o)
     if (o.kind === 'table') return table(o, id)
-    if (o.kind === 'chart' && o.data.length) return chart(o, id)
+    if (o.kind === 'chart') return o.data.length ? chart(o, id) : '<div class="muted">No data.</div>'
   } catch (e) {}
   return '<pre class="scroll">' + esc(JSON.stringify(o, null, 2)) + '</pre>'
 }

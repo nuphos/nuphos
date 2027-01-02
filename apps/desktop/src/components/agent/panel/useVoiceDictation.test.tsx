@@ -17,13 +17,15 @@ let transcribe: () => Promise<{ text: string; language: string | null }> = async
   language: null,
 })
 
-// The team's plan as the backend reports it: billing on, no subscription, unless a test changes it.
+// Whether the backend would transcribe for the team: no subscription, unless a test changes it.
 let subscribed = false
 
 mock.module('../../../api', () => ({
   api: {
     voiceTranscribe: () => transcribe(),
-    boxUsage: async () => ({ billingUrl: 'https://billing.example', subscribed }),
+    voiceAccess: async () => {
+      if (!subscribed) throw subscriptionRequired
+    },
   },
 }))
 // The viewer's role in the team: an administrator unless a test says otherwise.
@@ -165,7 +167,7 @@ test('a team that has subscribed since may record again', async () => {
   })
   assert.equal(toasts.length, 1)
 
-  // A teammate subscribes: the next press reads the plan and records instead of refusing.
+  // A teammate subscribes: the next press asks again and records instead of refusing.
   subscribed = true
   await act(() => probe.voice?.start())
   assert.equal(microphoneOpens, opens + 1)

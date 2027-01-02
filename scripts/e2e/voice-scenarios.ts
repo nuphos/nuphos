@@ -65,7 +65,7 @@ export const voiceScenarios: Scenario[] = [
         .getByText("Your team's computer plan, billed monthly.")
         .waitFor({ state: 'hidden' })
 
-      // Now the app knows: the next press reads the plan and says so before any recording starts.
+      // Now the app knows: the next press asks the backend and says so before any recording starts.
       await page.getByRole('button', { name: 'Voice input' }).last().click()
       await notice.first().waitFor()
       if ((await page.getByRole('group', { name: 'Recording voice input' }).count()) > 0)

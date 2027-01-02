@@ -16,6 +16,9 @@ object BotAvatars {
     /** Only the first 28 are derived from an ID, so appending a character never changes an Agent's face. */
     const val DEFAULT_COUNT = 28
 
+    /** A character's size on its disc, the same on every surface (Desktop's artworkScale). */
+    const val ARTWORK_SCALE = 1 / 1.18f
+
     /**
      * The faces, by name without `.svg`, a team can pick from [pickable], plus [keep] (the face a Bot already wears).
      * A null list, one that couldn't be read, offers every bundled face.

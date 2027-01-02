@@ -65,7 +65,7 @@ fun AgentAvatar(sessionId: String, runtime: String?, size: Dp = 36.dp, showBadge
             val photo = SenderAvatar.trusted(face)
             var photoShown by remember(photo) { mutableStateOf(false) }
             if (!photoShown) AsyncImage(model = "file:///android_asset/bot-avatars/${BotAvatars.named(face) ?: BotAvatars.file(sessionId)}",
-                imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size / 1.18f))
+                imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size * BotAvatars.ARTWORK_SCALE))
             if (photo != null) AsyncImage(model = photo, imageLoader = loader, contentDescription = null,
                 contentScale = ContentScale.Crop, onSuccess = { photoShown = true },
                 modifier = Modifier.size(size).clip(CircleShape).alpha(if (photoShown) 1f else 0f).testTag("agent-photo-avatar"))
@@ -106,7 +106,7 @@ fun BotPhotoPreview(face: String, photoUrl: String?, background: String?, size: 
             AsyncImage(model = photoUrl, imageLoader = agentImageLoader(), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            BotFace("$face.svg", size * 0.82f)
+            BotFace("$face.svg", size * BotAvatars.ARTWORK_SCALE)
         }
     }
 }

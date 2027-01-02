@@ -238,6 +238,22 @@ test('outside the app, ⌘/Ctrl with = − 0 reach the viewer as keys and zoom t
   assert.equal(level(), '100%')
 })
 
+// A scrollbar in Fit would shrink the size Fit is measured from, and the image would flicker (#9666).
+test('the image scrolls only while zoomed in, never in Fit', async () => {
+  const { popup, key } = await open()
+  const overflow = () =>
+    popup
+      .querySelector('img')
+      ?.closest('.overscroll-contain')
+      ?.className.match(/overflow-\w+/)?.[0]
+
+  assert.equal(overflow(), 'overflow-hidden')
+  await key({ key: '+' })
+  assert.equal(overflow(), 'overflow-auto')
+  await key({ key: '0' })
+  assert.equal(overflow(), 'overflow-hidden')
+})
+
 test('the bar stays faded and inert while the image grows in, then comes alive', async () => {
   const { popup } = await open()
   const bar = popup.querySelector('[role="group"][aria-label="Viewer controls"]')?.parentElement

@@ -49,6 +49,23 @@ final class NotificationAvatarUITests: XCTestCase {
         XCTAssertEqual(pixel, [255, 255, 255, 255])
     }
 
+    /// The notification image leaves the same margin around a character as the app does.
+    /// Napoleon's hat is the widest artwork: drawn edge to edge, it reaches into this margin.
+    func testFaceIsInsetOnItsDisc() throws {
+        let png = try XCTUnwrap(BotAvatars.notificationPNG(avatar: "14-napoleon", provider: nil))
+        let image = try XCTUnwrap(UIImage(data: png)?.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // A column 12/120 in from the left, across the middle half of the disc.
+        for y in height / 4 ..< height * 3 / 4 {
+            let offset = (y * width + width * 12 / 120) * 4
+            XCTAssertEqual(Array(pixels[offset ..< offset + 4]), [255, 255, 255, 255], "Artwork in the margin at row \(y)")
+        }
+    }
+
     func testChosenFaceAndEveryKnownProviderUseTheActualSharedBitmapRenderer() throws {
         let plain = try XCTUnwrap(BotAvatars.notificationPNG(avatar: "07-ada", provider: nil))
         XCTAssertEqual(plain, BotAvatars.notificationPNG(avatar: "07-ada", provider: "future-provider"))
