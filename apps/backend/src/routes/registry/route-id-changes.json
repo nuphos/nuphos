@@ -1,4 +1,9 @@
 {
+  "admin.agent.stats.list": "GET /admin/agent/stats",
+  "admin.finops.summary.list": "GET /admin/finops/summary",
+  "admin.finops.teams.users.list": "GET /admin/finops/teams/:teamId/users",
+  "admin.finops.teams.users.sessions.list": "GET /admin/finops/teams/:teamId/users/:userId/sessions",
+  "admin.overview.list": "GET /admin/overview",
   "teams.signInRegions.list": "GET /teams/:teamId/sign-in-regions",
   "agentSessions.teams.zeaburProviders.credentials.list": "GET /agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/credentials",
   "agentSessions.teams.zeaburProviders.projects.list": "GET /agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/projects",
