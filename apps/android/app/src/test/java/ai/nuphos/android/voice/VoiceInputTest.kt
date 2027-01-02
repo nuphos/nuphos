@@ -144,10 +144,15 @@ class VoiceInputTest {
         input.awaitingPermission(); current = false; input.permissionResult(true)
         assertEquals(0, starts); assertEquals(VoiceInput.Phase.Idle, input.phase)
     }
-    @Test fun simplifiedIsKeptOnlyWhenTheFirstChineseLanguageListedIsSimplified() {
-        fun keeps(tags: String) = keepsSimplified(tags.split(",").map(java.util.Locale::forLanguageTag))
-        for (tags in listOf("zh-Hans", "zh-Hans-HK", "zh-CN", "en-US,zh-Hans-US", "zh-Hans-CN,zh-Hant-TW")) assertTrue(tags, keeps(tags))
-        for (tags in listOf("zh-Hant", "zh-Hant-CN", "zh-TW", "zh-HK", "en-US", "en-US,zh-Hant-TW,zh-Hans-CN")) assertFalse(tags, keeps(tags))
+    @Test fun theFirstChineseLanguageListedDecidesTheScript() {
+        fun converts(tags: String, region: String) = wantsTraditional(tags.split(",").map(java.util.Locale::forLanguageTag), region)
+        for (tags in listOf("zh-Hans", "zh-Hans-HK", "zh-CN", "en-US,zh-Hans-US", "zh-Hans-CN,zh-Hant-TW")) assertFalse(tags, converts(tags, "TW"))
+        for (tags in listOf("zh-Hant", "zh-Hant-CN", "zh-TW", "zh-HK", "zh-MO", "en-US,zh-Hant-TW,zh-Hans-CN")) assertTrue(tags, converts(tags, "US"))
+    }
+    @Test fun withNoChineseLanguageTheRegionDecides() {
+        fun converts(tags: String, region: String) = wantsTraditional(tags.split(",").map(java.util.Locale::forLanguageTag), region)
+        for (region in listOf("TW", "HK", "MO")) assertTrue(region, converts("en-$region", region))
+        for (region in listOf("US", "CN", "SG", "JP", "")) assertFalse(region, converts("en-US", region))
     }
     @Test fun appendPreservesDraftWhitespaceAndIgnoresEmptyTranscription() {
         assertEquals("hello world", appendDictation("hello", " world "))

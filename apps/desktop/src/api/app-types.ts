@@ -184,6 +184,8 @@ export type WindowMacPermissionsApi = {
   appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
   /** Asks macOS for that grant, which adds Nuphos to its list, and opens the list in System Settings. */
   appAskMacPermission(permission: MacPermission | 'microphone'): Promise<void>
+  // The OS region (TW, US…), which renderer locales do not carry.
+  appRegion(): Promise<string>
   /** Quits and reopens Nuphos, which macOS needs before a new Screen Recording grant applies. */
   appRelaunch(): Promise<void>
   /** Point and Ask's switch, shortcut and the grants it needs (macOS 14 or later). */

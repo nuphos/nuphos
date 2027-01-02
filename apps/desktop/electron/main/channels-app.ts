@@ -271,3 +271,5 @@ export const appChannels = {
 ipcMain.on('app:apiUrlSync', (event) => {
   event.returnValue = apiUrl()
 })
+
+ipcMain.handle('app:region', () => app.getLocaleCountryCode())

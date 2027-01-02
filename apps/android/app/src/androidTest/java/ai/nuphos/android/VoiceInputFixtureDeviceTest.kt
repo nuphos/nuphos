@@ -147,7 +147,7 @@ class VoiceInputFixtureDeviceTest {
         capture("02-transcribing-fixture")
         compose.runOnIdle { transport.reply.complete(Transcript("语音输入测试", "chinese")) }
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Ask Nuphos anything").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Existing draft 語音輸入測試")
+        compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Existing draft 语音输入测试")
         assertEquals(1, transport.uploads); assertEquals(0, sends); assertFalse(takeFile!!.exists())
         capture("03-draft-result-fixture")
     }
