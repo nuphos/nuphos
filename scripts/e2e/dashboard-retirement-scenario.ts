@@ -87,7 +87,7 @@ export const dashboardRetirementScenario: Scenario = {
     await shot(page, '9b-converted')
     await page.getByRole('button', { name: 'Open board', exact: true }).click()
     await page.getByRole('button', { name: 'Refresh data', exact: true }).waitFor()
-    await page.frameLocator('iframe').locator('section h2', { hasText: 'Spend' }).waitFor()
+    await page.frameLocator('iframe').locator('.band', { hasText: 'Spend' }).waitFor()
     await shot(page, '9c-board')
   },
 }
