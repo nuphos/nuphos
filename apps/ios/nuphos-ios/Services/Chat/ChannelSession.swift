@@ -164,6 +164,18 @@ final class ChannelSession {
         if !found() { tail = Self.usualTail }
     }
 
+    /// Posts a search found before the ones read stay above them, until a read no longer reaches them.
+    private var showsOlder = false
+
+    /// Puts `older`, posts up to or into the ones read, above them, so the chat can go to one.
+    func showOlder(_ older: [ChannelPost]) {
+        let read = Set(stored.map(\.id))
+        let missing = older.prefix { !read.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        stored = missing + stored
+        showsOlder = true
+    }
+
     private var readsStarted = 0
     private var lastApplied = 0
 
@@ -209,7 +221,10 @@ final class ChannelSession {
     }
 
     private func apply(_ detail: AgentConversationDetail, agents listed: [ChannelAgent]) {
-        stored = detail.messages.compactMap(ChannelPost.init)
+        let read = detail.messages.compactMap(ChannelPost.init)
+        let older = showsOlder ? stored.firstIndex { $0.id == read.first?.id } ?? 0 : 0
+        showsOlder = older > 0
+        stored = stored[..<older] + read
         sending = ChannelPost.stillSending(stored: stored, sending: sending)
         sendingUploads = sendingUploads.filter { id, _ in sending.contains { $0.id == id } }
         hasEarlier = (detail.messagesFirstIndex ?? 0) > 0

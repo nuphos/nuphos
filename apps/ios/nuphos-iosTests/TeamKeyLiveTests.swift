@@ -87,6 +87,13 @@ private struct Stack: Decodable {
         await chat.refresh(force: true)
         #expect(chat.posts.map(\.text) == ["The studio is booked for Friday.", "Thanks, I will bring the drafts."])
         print("LIVE this phone answers: \(chat.posts.last?.text ?? "nothing")")
+        // Search reads the same chat back from the server and matches what this phone opened.
+        let search = ChannelSearch(token: stack.token, teamId: stack.teamId, channelId: stack.chat)
+        await search.read()
+        await search.match("STUDIO is")
+        #expect(search.complete && !search.unreadable)
+        #expect(search.hits.map(\.id) == [chat.posts.first?.id])
+        print("LIVE this phone finds: \(search.hits.count) for “STUDIO is”")
 
         // A turn too: it reaches the agent on this person's computer, whose streamed reply reads as words here.
         let task = ChatSession.fresh(token: stack.token, teamId: stack.teamId)

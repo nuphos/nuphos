@@ -46,6 +46,13 @@ struct ChannelMentionsTests {
         #expect(MentionExcerpt("@ all", viewerName: "").mention == nil)
     }
 
+    @Test func anExcerptIsNoLongerThanItsRowShows() throws {
+        let line = "Launch " + String(repeating: "x", count: 5_000)
+        let excerpt = MentionExcerpt(line, around: try #require(line.range(of: "launch", options: .caseInsensitive)))
+        #expect(excerpt.text.count == 306)
+        #expect(excerpt.mention.map { String(excerpt.text[$0]) } == "Launch")
+    }
+
     @Test func anExcerptFindsTheViewersWholeNameInAnyCase() {
         func found(_ message: String) -> String? {
             let excerpt = MentionExcerpt(message, viewerName: "Ana")

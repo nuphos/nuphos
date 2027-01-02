@@ -456,6 +456,16 @@ class TeamKeyFixtureDeviceTest {
         awaitText("The studio is booked for Friday.")
         say("Thanks, I will bring the drafts.")
         shot("live-chat")
+        // Search reads the same chat back from the server and matches what this phone opened.
+        compose.onNodeWithTag("chat-more").performClick()
+        compose.onNodeWithTag("chat-search").performClick()
+        awaitTag("chat-search-sheet")
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("chat-search-sheet"))).performTextInput("STUDIO is")
+        awaitTag("chat-search-hit")
+        compose.onAllNodesWithTag("chat-search-hit").assertCountEquals(1)
+        shot("live-search")
+        compose.onNodeWithTag("chat-search-hit").performClick()
+        await("the search to close") { compose.onAllNodesWithTag("chat-search-sheet").fetchSemanticsNodes().isEmpty() }
         // A Task on the computer the stack put online. Its agent gets the words, the backend never does.
         runBlocking { store.loadCredentialOptions() }
         compose.runOnUiThread { task = store.newSession() }

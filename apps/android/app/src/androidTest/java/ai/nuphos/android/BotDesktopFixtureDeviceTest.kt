@@ -705,8 +705,9 @@ class BotDesktopFixtureDeviceTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         assertTrue(compose.onAllNodes(button).fetchSemanticsNodes().isEmpty())
-        // Nowhere to open a Task: no Task item either, so no ⋯ at all.
-        compose.onNodeWithTag("chat-more").assertDoesNotExist()
+        // Nowhere to open a Task: no Task item either, so the ⋯ has only the search.
+        compose.onNodeWithTag("chat-more").performClick()
+        compose.onNodeWithTag("chat-search").assertExists()
         compose.onNodeWithTag("chat-bot-task").assertDoesNotExist()
         // Nothing dispatched: nothing under the name.
         compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertDoesNotExist()

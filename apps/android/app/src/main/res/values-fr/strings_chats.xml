@@ -28,6 +28,12 @@
     <string name="chats_empty_title">Aucun Bot pour l’instant</string>
     <string name="chats_empty_body">Un Bot est un coéquipier avec qui vous discutez et à qui vous confiez du travail. Touchez + pour créer le premier.</string>
     <string name="chats_more_actions">Plus d’actions</string>
+    <string name="chats_search">Rechercher</string>
+    <string name="chats_search_placeholder">Rechercher dans la conversation</string>
+    <string name="chats_search_loading">Chargement des messages précédents…</string>
+    <string name="chats_search_failed">Impossible de charger les messages précédents</string>
+    <string name="chats_search_none">Aucun résultat</string>
+    <string name="chats_search_unreadable">Certains messages n’ont pas pu être déchiffrés et n’ont donc pas été inclus dans la recherche.</string>
     <string name="chats_is_typing">%1$s écrit</string>
     <string name="chats_is_thinking">%1$s réfléchit</string>
     <string name="chats_working_two">%1$s et %2$s travaillent…</string>

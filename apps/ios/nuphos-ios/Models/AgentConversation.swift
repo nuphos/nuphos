@@ -394,6 +394,21 @@ private struct LossyMessage: Decodable {
     }
 }
 
+/// A page of a conversation's messages, oldest first, read back from its newest.
+struct EarlierMessages: Decodable, Sendable {
+    let messages: [ChatMessage]
+    /// Where the page before this one ends; 0 when there is none.
+    let firstIndex: Int
+
+    private enum CodingKeys: String, CodingKey { case messages, firstIndex }
+
+    init(from decoder: Decoder) throws {
+        let page = try decoder.container(keyedBy: CodingKeys.self)
+        messages = try page.decode([LossyMessage].self, forKey: .messages).compactMap(\.message)
+        firstIndex = try page.decode(Int.self, forKey: .firstIndex)
+    }
+}
+
 /// `GET /agent/conversations/:id?tail=` — the transcript tail plus what a
 /// client needs to attach to a reply still in flight.
 struct AgentConversationDetail: Decodable, Sendable {
