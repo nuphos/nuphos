@@ -22,7 +22,7 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 import type { BoardRunner } from '@/models/boards'
 import type { Context } from 'hono'
 
-export const MAX_RUNNERS = 20
+export const MAX_RUNNERS = 25
 
 const WRITE_ROLES: NuphosTeamRole[] = ['ADMINISTRATOR', 'EDITOR']
 
