@@ -9,7 +9,8 @@ const UI = 'iOS UI tests (simulator)'
 
 /** `pass`, `fail`, or `wait` while an approval's run has not yet decided whether the suite runs. */
 export function verdict(jobs) {
-  const ui = jobs.filter((job) => job.name === UI)
+  // A matrix job's name carries its part: "iOS UI tests (simulator) (1)".
+  const ui = jobs.filter((job) => job.name?.startsWith(UI))
   const scope = jobs.filter((job) => job.name === SCOPE)
   const passed = ui.find((job) => job.conclusion === 'success')
 

@@ -4,9 +4,9 @@
 # `gh workflow run ios-ui.yml --ref <branch> -f tests='nuphos-iosUITests/SomeTests'`
 # to run only some tests), and when a pull request that changes iOS navigation,
 # lists or the toolbar is approved. A pull request runs only the smoke suites and the
-# suites whose files it adds or changes (scripts/ios-ui-pr-tests.mjs), in about 15 minutes
-# rather than the full suite's three hours. They run serially, one suite after another
-# on one simulator, on the newest iOS the runner has. A failed test fails the job,
+# suites whose files it adds or changes (scripts/ios-ui-pr-tests.mjs), in about 15 minutes.
+# The full suite takes over five hours on one Mac, so it is split across five. On each, suites
+# run one after another on one simulator, on the newest iOS the runner has. A failed test fails the job,
 # except on a pull request, where only a test that passed on main's latest nightly
 # run does. The transcript's scroll script runs after the tests, in about a minute, and any
 # failed case fails the job. A failed nightly run opens or updates an issue that lists the failed tests.
@@ -47,6 +47,8 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.files.outputs.run }}
+      # Five Macs for the full suite, one for some tests.
+      parts: ${{ (github.event_name == 'pull_request_review' || inputs.tests != '') && '[1]' || '[1,2,3,4,5]' }}
     steps:
       # Where #3343, #2708 and #3004 changed navigation, lists, selection and the toolbar.
       - id: files
@@ -69,12 +71,14 @@ jobs:
     needs: scope
     if: needs.scope.outputs.run == 'true'
     runs-on: xcode-27
-    # The full suite takes about five hours, so a nightly run gets the 360 minutes where a
-    # hosted job stops. A pull request's smoke set took 45 minutes with the build, so it
-    # has room for the tests it changes.
-    timeout-minutes: ${{ github.event_name == 'pull_request_review' && 90 || 360 }}
-    outputs:
-      scroll: ${{ steps.scroll.outcome }}
+    strategy:
+      # One part's failure leaves the others to finish.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.scope.outputs.parts) }}
+    # A fifth of the suite takes about 80 minutes with the build. A pull request's smoke set took
+    # 45 minutes, so it has room for the tests it changes.
+    timeout-minutes: ${{ github.event_name == 'pull_request_review' && 90 || 180 }}
     permissions:
       contents: read
       # To download main's latest nightly results on a pull request.
@@ -113,12 +117,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           TESTS: ${{ inputs.tests || steps.pick.outputs.tests }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
         run: |
           set -uo pipefail
           only=(-only-testing:nuphos-iosUITests)
           if [ -n "${TESTS:-}" ]; then
             [[ "$TESTS" =~ ^[A-Za-z0-9_/\ -]+$ ]] || { echo "::error::tests must be -only-testing identifiers"; exit 1; }
             only=(); for t in $TESTS; do only+=("-only-testing:$t"); done
+          elif [ "$PARTS" -gt 1 ]; then
+            skip=$(node ../../scripts/ios-ui-pr-tests.mjs --skip "$PART" "$PARTS") || exit 1
+            for t in $skip; do only+=("-skip-testing:$t"); done
           fi
           type=$(xcrun simctl list devicetypes | sed -n 's/^iPhone 17 Pro (\(.*\))$/\1/p' | head -1)
           # The newest iOS the runner has for that iPhone, named rather than left to the default.
@@ -193,15 +202,20 @@ jobs:
       # In the app the tests installed, also when one of them failed.
       - name: Run the transcript scroll script
         id: scroll
-        if: ${{ !cancelled() && steps.tests.outputs.udid }}
+        if: ${{ !cancelled() && steps.tests.outputs.udid && matrix.part == 1 }}
         env:
           UDID: ${{ steps.tests.outputs.udid }}
         run: bash apps/ios/tests/scroll-simulator.sh "$UDID"
+      - name: Note a failed scroll script for the report
+        if: ${{ !cancelled() && steps.scroll.outcome == 'failure' }}
+        run: touch "$RUNNER_TEMP/scroll-failed"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: ios-ui-results${{ (inputs.tests != '' || github.event_name == 'pull_request_review') && '-partial' || '' }}
-          path: ${{ runner.temp }}/tests.json
+          name: ios-ui-results${{ (inputs.tests != '' || github.event_name == 'pull_request_review') && '-partial' || format('-part-{0}', matrix.part) }}
+          path: |
+            ${{ runner.temp }}/tests.json
+            ${{ runner.temp }}/scroll-failed
           retention-days: 7
       # The full result bundle, with screen recordings, xcodebuild's and the app's logs, when
       # something failed or the run timed out, so a slow run shows where the time went, and after
@@ -209,35 +223,59 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure() || cancelled() || inputs.tests != ''
         with:
-          name: ios-ui-xcresult
+          name: ios-ui-xcresult-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/ui.xcresult
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
           retention-days: 7
 
-  report:
-    name: Report a failed nightly run
-    needs: ui
-    if: failure() && inputs.nightly
+  # Joins the parts of a full run into `ios-ui-results`, and reports a nightly run that failed,
+  # ran out of time or was cancelled.
+  results:
+    name: Full suite results
+    needs: [scope, ui]
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.tests == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      actions: read
       issues: write
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        continue-on-error: true
+        with:
+          pattern: ios-ui-results-part-*
+          path: parts
+      - name: Join the parts
+        id: join
+        env:
+          PARTS: ${{ needs.scope.outputs.parts }}
+        run: |
+          found=$(find parts -name tests.json 2>/dev/null | sort)
+          count=$(grep -c . <<< "$found" || true)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          [ "$count" != 0 ] && jq -s '{testNodes: [.[].testNodes[]]}' $found > tests.json
+          # Only a whole suite is a baseline for pull requests.
+          if [ "$count" = "$(jq length <<< "${PARTS:-[]}")" ]; then echo whole=true >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: steps.join.outputs.whole
         with:
           name: ios-ui-results
+          path: tests.json
+          retention-days: 7
       - name: Open or update the issue
+        if: inputs.nightly && needs.ui.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SCROLL: ${{ needs.ui.outputs.scroll }}
+          RESULT: ${{ needs.ui.result }}
+          COUNT: ${{ steps.join.outputs.count }}
         run: |
           title='Nightly iOS UI tests failed on main'
           failed=$(jq -r '[.. | objects | select(.nodeType == "Test Case" and .result == "Failed") | "- `\(.nodeIdentifier // .name)`"] | join("\n")' tests.json 2>/dev/null)
-          if [ "$SCROLL" = failure ]; then failed+=$'\n- `apps/ios/tests/scroll-simulator.sh`'; fi
-          body=$(printf 'The nightly iOS UI test run failed on `main`: %s\n\nFailed tests:\n%s\n' "$RUN" "${failed:-(none listed; see the run)}")
+          if find parts -name scroll-failed 2>/dev/null | grep -q .; then failed+=$'\n- `apps/ios/tests/scroll-simulator.sh`'; fi
+          body=$(printf 'The nightly iOS UI test run failed on `main`: %s\n\nIt ended as %s, with results from %s of 5 parts.\n\nFailed tests:\n%s\n' "$RUN" "$RESULT" "${COUNT:-0}" "${failed:-(none listed; see the run)}")
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
           if [ -n "$number" ]; then gh issue comment "$number" --body "$body"; else gh issue create --title "$title" --label bug --body "$body"; fi

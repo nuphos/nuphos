@@ -1,7 +1,7 @@
-// The iOS UI tests a pull request's approval runs: the smoke suites (sign-in, home, a chat, the
-// composer, settings) and the suites of the test files it adds or changes, each named for its file.
-// Reads the changed paths on stdin and prints `-only-testing` identifiers; nightly runs them all.
-import { existsSync, readFileSync } from 'node:fs'
+// The iOS UI suites a pull request's approval runs: the smoke suites and those whose files it adds or
+// changes. Reads the changed paths on stdin and prints `-only-testing` identifiers. The nightly full
+// run is split into parts: `--skip <part> <parts>` prints the suites one part leaves to the others.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export const SMOKE = [
@@ -24,9 +24,37 @@ export function prTests(files, exists) {
   return [...new Set([...SMOKE, ...changed])].map((suite) => `nuphos-iosUITests/${suite}`)
 }
 
+/** The suites part `part` of `parts` skips, balanced by test count. Unlisted classes run in all. */
+export function otherParts(suites, part, parts) {
+  const sizes = Array.from({ length: parts }, () => 0)
+
+  return [...suites]
+    .sort(([a, m], [b, n]) => n - m || a.localeCompare(b))
+    .flatMap(([suite, count]) => {
+      const to = sizes.indexOf(Math.min(...sizes))
+
+      sizes[to] += count
+
+      return to === part - 1 ? [] : [`nuphos-iosUITests/${suite}`]
+    })
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const files = readFileSync(0, 'utf8').split('\n').filter(Boolean)
   const root = new URL('../', import.meta.url)
 
-  console.log(prTests(files, (file) => existsSync(new URL(file, root))).join(' '))
+  if (process.argv[2] === '--skip') {
+    const dir = new URL('apps/ios/UITests/', root)
+    const suites = readdirSync(dir)
+      .filter((file) => file.endsWith('UITests.swift'))
+      .map((file) => [
+        file.slice(0, -'.swift'.length),
+        readFileSync(new URL(file, dir), 'utf8').match(/\bfunc test\w+\(/g)?.length ?? 0,
+      ])
+
+    console.log(otherParts(suites, Number(process.argv[3]), Number(process.argv[4])).join(' '))
+  } else {
+    const files = readFileSync(0, 'utf8').split('\n').filter(Boolean)
+
+    console.log(prTests(files, (file) => existsSync(new URL(file, root))).join(' '))
+  }
 }
