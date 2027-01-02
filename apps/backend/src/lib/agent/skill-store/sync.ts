@@ -12,7 +12,10 @@ import { watchSync } from './watch'
 
 import type { SkillS3Object } from './skills-s3'
 
-const MANIFEST_FILE = '.manifest.json'
+// Names the tree readers use and what is in it. Replacing this file publishes a sync.
+const MANIFEST_FILE = '.current.json'
+const VERSION_PREFIX = '.v-'
+const REPLACED_TREE_GRACE_MS = 10 * 60_000 // lets readers of a replaced tree finish
 
 type ManifestEntry = {
   etag: string
@@ -22,9 +25,12 @@ type ManifestEntry = {
 
 type ScopeManifest = {
   scope: string
+  version: string
   syncedAt: string
   objects: Record<string, ManifestEntry>
 }
+
+export type ScopeCache = { dir: string; revision: string | null }
 
 export type SkillSyncResult = {
   scope: string
@@ -55,26 +61,38 @@ function manifestPath(scopeDir: string): string {
   return safeJoinUnder(scopeDir, MANIFEST_FILE)
 }
 
-export async function readScopeManifest(scope: string): Promise<ScopeManifest | null> {
+/**
+ * The tree a scope's readers use now, and the sync that made it. A tree is never written
+ * once published, so read this once and take every file from `dir`.
+ */
+export async function readScopeCache(scope: string): Promise<ScopeCache> {
   const normalized = normalizeSkillScope(scope)
   const scopeDir = getScopeCacheDir(normalized)
+  const manifest = await readManifest(scopeDir, normalized)
 
-  return readManifest(scopeDir, normalized)
+  return {
+    dir: manifest ? safeJoinUnder(scopeDir, manifest.version) : scopeDir,
+    revision: manifest?.syncedAt ?? null,
+  }
 }
 
 /** Revision token for merge cache invalidation; null when scope was never synced. */
 export async function getScopeSyncRevision(scope: string): Promise<string | null> {
-  const manifest = await readScopeManifest(scope)
-
-  return manifest?.syncedAt ?? null
+  return (await readScopeCache(scope)).revision
 }
 
 async function readManifest(scopeDir: string, scope: string): Promise<ScopeManifest | null> {
   try {
     const raw = await fs.readFile(manifestPath(scopeDir), 'utf8')
-    const parsed = JSON.parse(raw) as ScopeManifest
+    const parsed = JSON.parse(raw) as ScopeManifest | null
 
-    if (parsed.scope !== scope || !parsed.objects || typeof parsed.objects !== 'object') {
+    // An unusable manifest counts as never synced, so the next sync rebuilds the scope.
+    if (
+      parsed?.scope !== scope ||
+      !/^\.(v-\w+)?$/u.test(parsed.version) ||
+      !parsed.objects ||
+      typeof parsed.objects !== 'object'
+    ) {
       return null
     }
 
@@ -88,7 +106,8 @@ async function readManifest(scopeDir: string, scope: string): Promise<ScopeManif
 
 async function writeManifest(scopeDir: string, manifest: ScopeManifest): Promise<void> {
   await fs.mkdir(scopeDir, { recursive: true })
-  const tmp = safeJoinUnder(scopeDir, `${MANIFEST_FILE}.tmp`)
+  // In its own version directory: processes sharing a cache never write the same file.
+  const tmp = safeJoinUnder(scopeDir, path.join(manifest.version, MANIFEST_FILE))
   const dest = manifestPath(scopeDir)
 
   await fs.writeFile(tmp, JSON.stringify(manifest, null, 2), 'utf8')
@@ -107,49 +126,29 @@ function needsDownload(
   return prior.etag !== obj.etag || prior.size !== obj.size
 }
 
-/** Remove cached skill directories that are completely empty (ghost dirs left after S3 delete). */
-async function isEmptyDirTree(dir: string): Promise<boolean> {
-  let entries: import('node:fs').Dirent[]
+/** Removes the trees under `root` that were replaced longer than the grace period ago. */
+export async function removeReplacedTrees(root: string, keep: string, prefix = ''): Promise<void> {
+  const cutoff = Date.now() - REPLACED_TREE_GRACE_MS
 
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true })
-  } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true
-    throw err
+  for (const name of await fs.readdir(root)) {
+    const dir = safeJoinUnder(root, name)
+
+    if (dir === keep || !name.startsWith(prefix)) continue
+    const stat = await fs.stat(dir).catch(() => null)
+
+    if (stat && stat.mtimeMs < cutoff) await fs.rm(dir, { recursive: true, force: true })
   }
-  for (const entry of entries) {
-    const child = path.join(dir, entry.name)
-
-    if (entry.isFile()) return false
-    if (entry.isDirectory() && !(await isEmptyDirTree(child))) return false
-  }
-
-  return true
 }
 
-export async function pruneInvalidCachedSkillDirs(scopeDir: string): Promise<number> {
-  const skillsRoot = safeJoinUnder(scopeDir, 'skills')
-  let entries: import('node:fs').Dirent[]
-
+async function copyCached(source: string, dest: string): Promise<boolean> {
   try {
-    entries = await fs.readdir(skillsRoot, { withFileTypes: true })
+    await fs.copyFile(source, dest)
+
+    return true
   } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 0
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false
     throw err
   }
-
-  let pruned = 0
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const skillDir = safeJoinUnder(skillsRoot, entry.name)
-
-    if (!(await isEmptyDirTree(skillDir))) continue
-    await fs.rm(skillDir, { recursive: true, force: true })
-    pruned += 1
-  }
-
-  return pruned
 }
 
 /** How many skill objects a sync fetches at once. One at a time, a cold cache took 15–30s. */
@@ -195,10 +194,7 @@ async function runSync(normalized: string, signal: AbortSignal): Promise<SkillSy
   let skipped = 0
   let totalBytes = 0
   const nextObjects: Record<string, ManifestEntry> = {}
-
-  const toFetch: { obj: SkillS3Object; relPath: string }[] = []
-
-  for (const obj of remoteObjects) {
+  const toSync = remoteObjects.map((obj) => {
     const relPath = s3KeyToCacheRelativePath(normalized, obj.key)
 
     nextObjects[relPath] = {
@@ -207,90 +203,73 @@ async function runSync(normalized: string, signal: AbortSignal): Promise<SkillSy
       lastModified: obj.lastModified?.toISOString() ?? null,
     }
 
-    if (!needsDownload(relPath, obj, previous)) {
-      skipped += 1
-      totalBytes += obj.size
-      continue
-    }
-    toFetch.push({ obj, relPath })
-  }
-
-  // Every body first: a request answered from the cache must not find half a new version.
-  const fetched: { relPath: string; body: Buffer }[] = []
-
-  await mapPool(toFetch, DOWNLOAD_CONCURRENCY, async ({ obj, relPath }) => {
-    fetched.push({ relPath, body: await s3.getObjectBody(obj.key, { signal }) })
+    return { obj, relPath, changed: needsDownload(relPath, obj, previous) }
   })
+  const deleted = Object.keys(previous?.objects ?? {}).filter(
+    (relPath) => !Object.hasOwn(nextObjects, relPath),
+  ).length
+  const previousDir = previous ? safeJoinUnder(scopeDir, previous.version) : null
 
-  for (const { relPath, body } of fetched) {
-    const dest = safeJoinUnder(scopeDir, relPath)
-
-    await fs.mkdir(path.dirname(dest), { recursive: true })
-    const tmp = `${dest}.tmp`
-
-    await fs.writeFile(tmp, body)
-    await fs.rename(tmp, dest)
-    downloaded += 1
-    totalBytes += body.byteLength
-  }
-
-  let deleted = 0
-
-  if (previous) {
-    for (const relPath of Object.keys(previous.objects)) {
-      if (Object.hasOwn(nextObjects, relPath)) continue
-      const stale = safeJoinUnder(scopeDir, relPath)
-
-      try {
-        await fs.unlink(stale)
-        deleted += 1
-      } catch (err: unknown) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
-      }
-    }
-  }
-
-  const pruned = await pruneInvalidCachedSkillDirs(scopeDir)
-
-  if (previous && downloaded === 0 && deleted === 0 && pruned === 0) {
+  if (previousDir && deleted === 0 && toSync.every((entry) => !entry.changed)) {
     return {
       scope: normalized,
-      cacheDir: scopeDir,
+      cacheDir: previousDir,
       downloaded,
       deleted,
-      skipped,
-      totalBytes,
+      skipped: toSync.length,
+      totalBytes: remoteObjects.reduce((total, obj) => total + obj.size, 0),
     }
   }
 
-  if (previous && downloaded === 0 && deleted === 0 && pruned > 0) {
-    await writeManifest(scopeDir, {
-      ...previous,
-      syncedAt: new Date().toISOString(),
+  // Build the whole version beside the one being read: a reader never sees half of a sync.
+  await fs.mkdir(scopeDir, { recursive: true })
+  const staging = await fs.mkdtemp(path.join(scopeDir, VERSION_PREFIX))
+  let published = false
+
+  try {
+    await mapPool(toSync, DOWNLOAD_CONCURRENCY, async ({ obj, relPath, changed }) => {
+      const dest = safeJoinUnder(staging, relPath)
+
+      await fs.mkdir(path.dirname(dest), { recursive: true })
+      // A cached file that has gone missing is fetched again.
+      if (
+        !changed &&
+        previousDir &&
+        (await copyCached(safeJoinUnder(previousDir, relPath), dest))
+      ) {
+        skipped += 1
+        totalBytes += obj.size
+
+        return
+      }
+      const body = await s3.getObjectBody(obj.key, { signal })
+
+      await fs.writeFile(dest, body)
+      downloaded += 1
+      totalBytes += body.byteLength
     })
-
-    return {
+    await writeManifest(scopeDir, {
       scope: normalized,
-      cacheDir: scopeDir,
-      downloaded,
-      deleted: deleted + pruned,
-      skipped,
-      totalBytes,
-    }
+      version: path.basename(staging),
+      syncedAt: new Date().toISOString(),
+      objects: nextObjects,
+    })
+    published = true
+  } finally {
+    if (!published) await fs.rm(staging, { recursive: true, force: true })
   }
 
-  await writeManifest(scopeDir, {
-    scope: normalized,
-    syncedAt: new Date().toISOString(),
-    objects: nextObjects,
-  })
+  try {
+    const now = new Date()
 
-  return {
-    scope: normalized,
-    cacheDir: scopeDir,
-    downloaded,
-    deleted,
-    skipped,
-    totalBytes,
+    // The grace period starts when a tree is replaced, not when it was built.
+    if (previousDir) await fs.utimes(previousDir, now, now)
+    // Also takes what a killed process left. A build in another process sharing this cache
+    // is far younger than the grace period.
+    await removeReplacedTrees(scopeDir, staging, VERSION_PREFIX)
+  } catch (err: unknown) {
+    console.warn(`[skills] cleanup of old ${normalized} versions failed`, err)
   }
+
+  return { scope: normalized, cacheDir: staging, downloaded, deleted, skipped, totalBytes }
 }
