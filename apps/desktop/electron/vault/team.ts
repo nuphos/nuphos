@@ -5,10 +5,11 @@
 import { call } from '../atlas/client.ts'
 
 import { fingerprint, publicKeyFromPrivate } from './crypto.ts'
+import { fail, loadDevice } from './device-record.ts'
 import { deviceCode, unwrapTeamKey } from './team-key.ts'
 import { accept, ownSecret } from './team-memory.ts'
 import { holderOf, sameProof } from './team-proof.ts'
-import { enrolledKey, fail, loadDevice } from './vault.ts'
+import { enrolledKey } from './vault.ts'
 
 import type { TeamKeyBackup, TeamKeyRecipient, TeamKeyStatus } from '../../src/types/vault'
 import type { Confirm, TeamKeys } from './team-proof.ts'

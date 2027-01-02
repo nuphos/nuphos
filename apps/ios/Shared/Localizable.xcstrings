@@ -1756,6 +1756,58 @@
         }
       }
     },
+    "%@ isn’t confirmed on this device yet. Approve it under Devices, then save again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aún no está confirmado en este dispositivo. Apruébalo en Dispositivos y vuelve a guardar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas encore confirmé sur cet appareil. Approuvez-le dans Appareils, puis enregistrez à nouveau."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ belum dikonfirmasi di perangkat ini. Setujui di Perangkat, lalu simpan lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はこのデバイスでまだ確認されていません。「デバイス」で承認してから、もう一度保存してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서 아직 확인하지 않은 기기입니다: %@. 기기 목록에서 승인한 후 다시 저장하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ยืนยัน %@ บนอุปกรณ์เครื่องนี้ โปรดอนุมัติในส่วนอุปกรณ์ แล้วบันทึกอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未在此设备上确认 %@。请先在“设备”中批准它，再重新保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未在這台裝置上確認 %@。請先在「裝置」中核准它，再重新儲存。"
+          }
+        }
+      }
+    },
     "%@ loses access to %@." : {
       "localizations" : {
         "es" : {
@@ -4171,6 +4223,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒"
+          }
+        }
+      }
+    },
+    "This item won’t be shared with %@. To include a device, approve it before you save. This app can’t add one later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este elemento no se compartirá con %@. Para incluir un dispositivo, apruébalo antes de guardar. Esta app no puede añadirlo después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet élément ne sera pas partagé avec %@. Pour inclure un appareil, approuvez-le avant d’enregistrer. Cette app ne peut pas l’ajouter ensuite."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item ini tidak akan dibagikan ke %@. Untuk menyertakan perangkat, setujui sebelum menyimpan. Aplikasi ini tidak dapat menambahkannya nanti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この項目は次のデバイスと共有されません: %@。含めるには、保存する前に承認してください。このアプリではあとから追加できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 항목은 다음 기기와 공유되지 않습니다: %@. 포함하려면 저장하기 전에 승인하세요. 이 앱에서는 나중에 추가할 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการนี้จะไม่แชร์กับ %@ หากต้องการรวมอุปกรณ์ใด ให้อนุมัติก่อนบันทึก แอปนี้เพิ่มอุปกรณ์ภายหลังไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此项目不会分享给 %@。如需包含某台设备，请在保存前批准它。此应用之后无法再添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此項目不會分享給 %@。若要包含某台裝置，請在儲存前核准它。這個 App 之後無法再加入。"
+          }
+        }
+      }
+    },
+    "Your devices changed. Check who this item is shared with, then save again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus dispositivos cambiaron. Comprueba con quién se comparte este elemento y vuelve a guardar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos appareils ont changé. Vérifiez avec qui cet élément est partagé, puis enregistrez à nouveau."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perangkat Anda berubah. Periksa dengan siapa item ini dibagikan, lalu simpan lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスの一覧が変わりました。この項目の共有先を確認してから、もう一度保存してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기기 목록이 변경되었습니다. 이 항목을 공유할 기기를 확인한 후 다시 저장하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการอุปกรณ์เปลี่ยนไป โปรดตรวจสอบว่ารายการนี้แชร์กับอุปกรณ์ใด แล้วบันทึกอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的设备列表已更改。请确认此项目会分享给哪些设备，再重新保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的裝置清單已變更。請確認此項目會分享給哪些裝置，再重新儲存。"
           }
         }
       }

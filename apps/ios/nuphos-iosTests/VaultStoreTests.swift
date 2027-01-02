@@ -49,11 +49,45 @@ enum VaultStoreTests {
         }
         Backend.devices = #"{"devices":[\#(device("phone", phone, "enrolled")),\#(device("mac", other, "enrolled")),\#(device("box", other, "enrolled", computer: true)),\#(device("new", other, "pending"))]}"#
         // A CI simulator's test host has no Keychain entitlement, so the phone's key is handed in.
-        let meta = VaultDeviceKey.Meta(deviceId: "phone", publicKey: phone.publicKey.rawRepresentation)
-        let store = VaultStore(token: "test", userId: userId, loadMeta: { _ in meta })
+        var meta = VaultDeviceKey.Meta(deviceId: "phone", publicKey: phone.publicKey.rawRepresentation)
+        let store = VaultStore(token: "test", userId: userId, loadMeta: { _ in meta }, saveMeta: { kept, _ in meta = kept })
         await store.load()
 
         func sentTo() -> [String] { ((Backend.put?["keys"] as? [[String: String]]) ?? []).compactMap { $0["deviceId"] }.sorted() }
+
+        // A device whose key was not compared here waits: a new item leaves it out, an edit of an item it has is refused.
+        func waiting() -> [String] { store.devices.filter { $0.state == .pending }.map(\.id) }
+        #expect(waiting() == ["mac", "box", "new"])
+        // The editor names those a new item leaves out, never the computer.
+        #expect(store.leftOut.map(\.id) == ["mac", "new"])
+        try await store.save("github-token", value: "ghp_example", sharedWith: nil, seen: nil)
+        #expect(sentTo() == ["phone"])
+        Backend.put = nil
+        await #expect(throws: VaultStore.Failure.self) {
+            try await store.save("github-token", value: "x", sharedWith: ["phone", "mac"], seen: "x")
+        }
+        #expect(Backend.put == nil)
+
+        // Comparing its fingerprint keeps the key, and only that key: another one under the same id waits again.
+        let mac = try #require(store.devices.first { $0.id == "mac" })
+        await #expect(throws: VaultStore.Failure.self) { try await store.approve(mac, confirmed: store.fingerprint(of: store.devices[0])) }
+        #expect(meta.trusted == nil)
+        try await store.approve(mac, confirmed: store.fingerprint(of: mac))
+        #expect(waiting() == ["box", "new"])
+        let listed = Backend.devices
+        Backend.devices = #"{"devices":[\#(device("phone", other, "enrolled")),\#(device("mac", phone, "enrolled"))]}"#
+        // The editor did not name that one as left out: nothing is saved until the person saw it.
+        #expect(store.leftOut.map(\.id) == ["new"])
+        Backend.put = nil
+        await #expect(throws: VaultStore.Failure.self) { try await store.save("github-token", value: "x", sharedWith: nil, seen: nil) }
+        #expect(Backend.put == nil)
+        #expect(waiting() == ["mac"])
+        try await store.save("github-token", value: "x", sharedWith: nil, seen: nil)
+        #expect(sentTo() == ["phone"])
+        let own = try #require((Backend.put?["keys"] as? [[String: String]])?.first?["wrapped"])
+        #expect(throws: Never.self) { try VaultFormat.unwrap(own, name: "github-token", with: phone) }
+        Backend.devices = listed
+        await store.load()
 
         try await store.save("github-token", value: "ghp_example", sharedWith: nil, seen: nil)
         #expect(sentTo() == ["mac", "phone"])
@@ -84,6 +118,14 @@ enum VaultStoreTests {
         #expect(store.refusal("mine") == nil)
         #expect(store.refusal("theirs") == String(localized: "This item is not shared with this device."))
         #expect(store.refusal("not-listed") == nil)
+        // The list no longer has the computer compared earlier: its key is forgotten.
+        #expect(meta.trusted == [:])
+
+        // Removing a device forgets its key.
+        try await store.approve(store.devices[1], confirmed: store.fingerprint(of: store.devices[1]))
+        #expect(meta.trusted?["box"] != nil)
+        try await store.remove(store.devices[1])
+        #expect(meta.trusted?["box"] == nil)
 
         #expect(throws: VaultStore.Failure.self) { try store.checked("-bad") }
         print("Vault store passed")

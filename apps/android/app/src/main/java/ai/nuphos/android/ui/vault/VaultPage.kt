@@ -102,6 +102,7 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
 
     fun message(e: Exception) = when {
         e is OutdatedBackend -> resources.getString(R.string.vault_backend_old)
+        e is UncomparedDevice -> resources.getString(R.string.vault_compare_first, e.device)
         e is NuphosApi.Failure.Http && e.code == 409 -> resources.getString(R.string.vault_changed)
         else -> resources.getString(R.string.vault_failed)
     }
@@ -123,7 +124,11 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
             val devices = api.devices()
             // A device removed elsewhere has nothing left to protect: drop its key.
             if (me != null && devices.none { it.id == me?.deviceId }) { keys.forget(); me = null }
-            snapshot = Snapshot(devices, if (devices.any { it.id == me?.deviceId && it.enrolled }) api.items() else emptyList())
+            me?.gone(devices)?.forEach { keys.trust(it, null) }
+            me = keys.device()
+            val member = me?.takeIf { mine -> devices.any { it.id == mine.deviceId && it.enrolled } }
+            // A phone still waiting can confirm no one: it lists the others as the backend does.
+            snapshot = if (member == null) Snapshot(devices, emptyList()) else Snapshot(member.compared(devices), api.items())
             failed = false
         } catch (e: CancellationException) { throw e
         } catch (e: NuphosApi.Failure.Unauthorized) { onDismiss(); auth.signOut(e.message)
@@ -216,12 +221,15 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
                             is Ask.Approve -> {
                                 // Only the key whose fingerprint was just shown: one swapped in since is refused.
                                 val current = api.devices().firstOrNull { it.id == pending.device.id }
-                                if (current?.publicKey != pending.device.publicKey || current.enrolled) throw NuphosApi.Failure.Http(409, null)
-                                api.approve(pending.device.id)
+                                if (current?.publicKey != pending.device.publicKey) throw NuphosApi.Failure.Http(409, null)
+                                if (!current.enrolled) api.approve(current.id)
+                                keys.trust(current.id, current.publicKey)
+                                me = keys.device()
                             }
                             is Ask.Remove -> {
                                 api.removeDevice(pending.device.id)
                                 if (pending.device.id == me?.deviceId) { keys.forget(); me = null }
+                                else if (me != null) { keys.trust(pending.device.id, null); me = keys.device() }
                             }
                             is Ask.Delete -> { api.delete(pending.name); if (revealed?.name == pending.name) revealed = null }
                         }
@@ -236,6 +244,7 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
     draft?.let { current ->
         DraftDialog(
             draft = current,
+            leftOut = leftOut(snapshot?.devices.orEmpty()),
             busy = busy,
             onChange = { draft = it },
             onDismiss = { draft = null },
@@ -245,8 +254,14 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
                     val devices = api.devices()
                     // An older backend does not say which devices are computers: sharing blind could reach one.
                     if (current.seen == null && devices.all { it.computer == null }) throw OutdatedBackend()
+                    // Only devices the dialog named may be left out: show the list as it is now, and let the person save again.
+                    val named = leftOut(snapshot?.devices.orEmpty()).map { it.id }
+                    if (current.seen == null && leftOut(checkNotNull(me).compared(devices)).any { it.id !in named }) {
+                        refresh()
+                        throw NuphosApi.Failure.Http(409, null)
+                    }
                     val existing = snapshot?.items?.firstOrNull { it.name == current.name }?.deviceIds.orEmpty()
-                    val targets = vaultTargets(devices, current.seen == null, existing)
+                    val targets = vaultTargets(devices, checkNotNull(me), current.seen == null, existing)
                     val (ciphertext, wrapped) = VaultCrypto.sealFor(
                         current.name, current.value.encodeToByteArray(), targets.associate { it.id to VaultCrypto.fromB64(it.publicKey) })
                     api.put(current.name, ciphertext, wrapped.map { VaultKey(it.key, it.value) }, current.seen)
@@ -260,6 +275,9 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
 
 private class OutdatedBackend : Exception()
 
+/** An item is shared with [device], whose key was never compared on this phone. */
+internal class UncomparedDevice(val device: String) : Exception()
+
 /** Keeps a dialog out of screenshots and the recents thumbnail; call it inside the dialog's content. */
 @Composable
 private fun SecureWindow() {
@@ -270,9 +288,20 @@ private fun SecureWindow() {
     }
 }
 
-/** The enrolled devices an item is wrapped for: everything but computers when it is new, else who already had it. */
-internal fun vaultTargets(devices: List<VaultDevice>, isNew: Boolean, existing: List<String>) =
-    devices.filter { it.enrolled && (if (isNew) it.computer != true else it.id in existing) }
+/**
+ * The enrolled devices an item is wrapped for, each under the key compared on this phone: everything but computers
+ * when it is new, else who already had it. An edit never leaves one of those out without saying so.
+ */
+internal fun vaultTargets(devices: List<VaultDevice>, me: VaultDeviceId, isNew: Boolean, existing: List<String>): List<VaultDevice> {
+    val compared = me.compared(devices).filter { it.enrolled }
+    if (isNew) return compared.filter { it.computer != true }
+    devices.firstOrNull { it.enrolled && it.id in existing && compared.none { kept -> kept.id == it.id } }
+        ?.let { throw UncomparedDevice(it.name) }
+    return compared.filter { it.id in existing }
+}
+
+/** The devices of a [VaultDeviceId.compared] list that a new item would go to if they were approved on this phone. */
+internal fun leftOut(compared: List<VaultDevice>) = compared.filter { !it.enrolled && it.computer != true }
 
 internal fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
@@ -420,7 +449,7 @@ private fun ItemRow(
 }
 
 @Composable
-private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, onDismiss: () -> Unit, onSave: () -> Unit) {
+private fun DraftDialog(draft: Draft, leftOut: List<VaultDevice>, busy: Boolean, onChange: (Draft) -> Unit, onDismiss: () -> Unit, onSave: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     val nameOk = VaultCrypto.validName(draft.name)
     val tooLong = draft.value.encodeToByteArray().size > VaultCrypto.MAX_VALUE
@@ -451,6 +480,9 @@ private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, 
                     modifier = Modifier.heightIn(min = 96.dp),
                 )
                 NuphosTextButton(onClick = { visible = !visible }) { Text(stringResource(if (visible) R.string.vault_hide else R.string.vault_show)) }
+                if (draft.seen == null && leftOut.isNotEmpty()) {
+                    Text(stringResource(R.string.vault_left_out, leftOut.joinToString(", ") { it.name }), style = MaterialTheme.typography.bodySmall)
+                }
             }
         },
         confirmButton = { NuphosDialogButton(onClick = onSave, enabled = nameOk && draft.value.isNotEmpty() && !tooLong && !busy) { Text(stringResource(R.string.vault_save)) } },

@@ -15,6 +15,7 @@
     <string name="vault_waiting_note">Setujui tablet ini dari perangkat yang sudah ada di vault Anda.</string>
     <string name="vault_key_lost">Kunci di tablet ini tidak bisa dipakai lagi. Hapus tablet ini lalu siapkan lagi.</string>
     <string name="vault_backend_old">Server Nuphos Anda belum mendukung penambahan item dari tablet ini. Perbarui server atau coba lagi nanti.</string>
+    <string name="vault_compare_first">%1$s belum dikonfirmasi di tablet ini. Setujui di daftar perangkat, lalu simpan lagi.</string>
     <string name="onboarding_computer_detail">Komputer gratis dari kami, atau Mac maupun PC Anda sendiri. Keduanya tetap bekerja saat tablet terkunci, dan Anda bisa membuka Dock kapan saja untuk melihat yang mereka kerjakan.</string>
     <string name="onboarding_claim_instabox_body">InstaBox menjalankan komputer. Komputer Nuphos Anda adalah salah satunya, jadi Bot menyimpan file dan alat di satu tempat dan tetap bekerja saat tablet terkunci.</string>
 </resources>

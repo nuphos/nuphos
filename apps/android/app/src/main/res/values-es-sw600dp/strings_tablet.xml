@@ -15,6 +15,7 @@
     <string name="vault_waiting_note">Aprueba esta tableta desde un dispositivo que ya esté en tu caja fuerte.</string>
     <string name="vault_key_lost">La clave de esta tableta ya no se puede usar. Quita esta tableta y vuelve a configurarla.</string>
     <string name="vault_backend_old">Tu servidor de Nuphos aún no admite añadir elementos desde esta tableta. Actualízalo o inténtalo de nuevo más tarde.</string>
+    <string name="vault_compare_first">%1$s aún no está confirmado en esta tableta. Apruébalo en la lista de dispositivos y vuelve a guardar.</string>
     <string name="onboarding_computer_detail">Un ordenador gratis nuestro, o tu propio Mac o PC. En ambos casos siguen trabajando cuando la tableta está bloqueada, y puedes abrir el Dock cuando quieras para ver qué hacen.</string>
     <string name="onboarding_claim_instabox_body">InstaBox pone en marcha ordenadores. Tu ordenador de Nuphos es uno de ellos, así que tus Bots guardan archivos y herramientas en un solo lugar y siguen trabajando cuando la tableta está bloqueada.</string>
 </resources>

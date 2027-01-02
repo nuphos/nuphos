@@ -4,16 +4,9 @@
 // asked for.
 
 import { randomBytes } from 'node:crypto'
-import fs from 'node:fs/promises'
 import os from 'node:os'
-import path from 'node:path'
 
-import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
-import { buildAtlasError } from '../atlas/error.ts'
-import { keychainFor, secureStorageEnabled } from '../auth/token-store.ts'
-import { readYaml, writeYaml } from '../auth/yaml-file.ts'
-import { DESKTOP_CONFIG_PATH } from '../cli-config-path.ts'
 
 import {
   MAX_VALUE,
@@ -26,8 +19,8 @@ import {
   validName,
   wrap,
 } from './crypto.ts'
+import { changeDevice, fail, forgetDevice, loadDevice, saveDevice } from './device-record.ts'
 
-import type { TeamMemory } from './team-memory.ts'
 import type { VaultDevice, VaultItemSummary, VaultStatus } from '../../src/types/vault'
 
 type RemoteDevice = {
@@ -37,59 +30,6 @@ type RemoteDevice = {
   state: 'pending' | 'enrolled'
 }
 export type Item = { ciphertext: string; keys: { deviceId: string; wrapped: string }[] }
-export type Device = {
-  deviceId: string
-  privateKey: string
-  /** What it remembers of each team's key. */
-  teams?: Record<string, TeamMemory>
-}
-
-/** This app's own item: the CLI's is `ai.nuphos.vault.device`, so neither asks for the other's. */
-const keychain = keychainFor('ai.nuphos.desktop.vault')
-
-/** A failure worth showing as written: the toast shows only errors with a code. */
-export const fail = (message: string) => buildAtlasError(message, 'vault_desktop')
-
-async function account() {
-  const { api, userId } = await signedIn()
-
-  if (!userId) throw fail('Sign in again to use the vault.')
-
-  return {
-    item: `${userId}@${api}`,
-    file: path.join(path.dirname(DESKTOP_CONFIG_PATH), `vault-${userId}.yaml`),
-  }
-}
-
-// Where the packaged app keeps the session token, it keeps the key; a dev
-// build keeps it in a file only this user can read.
-export async function loadDevice(): Promise<Device | null> {
-  const { item, file } = await account()
-
-  if (secureStorageEnabled()) {
-    const stored = await keychain.get(item)
-
-    return stored ? (JSON.parse(stored) as Device) : null
-  }
-  const stored = await readYaml<Partial<Device>>(file)
-
-  return stored?.deviceId && stored.privateKey ? (stored as Device) : null
-}
-
-export async function saveDevice(device: Device): Promise<void> {
-  const { item, file } = await account()
-
-  if (secureStorageEnabled()) await keychain.set(item, JSON.stringify(device))
-  else await writeYaml(file, device)
-}
-
-async function forgetDevice(): Promise<void> {
-  const { item, file } = await account()
-
-  if (secureStorageEnabled()) await keychain.delete(item).catch(() => null)
-  else await fs.rm(file, { force: true })
-}
-
 const devices = async () =>
   (await call<{ devices: RemoteDevice[] }>('GET', '/vault/devices')).devices
 const item = async (name: string) =>
@@ -106,12 +46,20 @@ export function checkName(name: string): string {
 
 /** This device as the vault knows it, or null when it is not in the vault. */
 async function thisDevice(remote: RemoteDevice[]) {
-  const device = await loadDevice()
+  let device = await loadDevice()
   const known = remote.find((d) => d.id === device?.deviceId)
 
-  return device && known
-    ? { ...device, privateKey: Buffer.from(device.privateKey, 'base64'), state: known.state }
-    : null
+  if (!device || !known) return null
+  const gone = (id: string) => !remote.some((d) => d.id === id)
+
+  // A device that left the vault has to be compared again if it comes back.
+  if (Object.keys(device.trusted ?? {}).some(gone))
+    device = await changeDevice(device.deviceId, (now) => ({
+      ...now,
+      trusted: Object.fromEntries(Object.entries(now.trusted ?? {}).filter(([id]) => !gone(id))),
+    }))
+
+  return { ...device, privateKey: Buffer.from(device.privateKey, 'base64'), state: known.state }
 }
 
 export async function enrolledKey() {
@@ -131,9 +79,33 @@ export function itemKey(name: string, found: Item, mine: { deviceId: string; pri
   return unwrap(wrapped.wrapped, name, mine.privateKey)
 }
 
+type Mine = NonNullable<Awaited<ReturnType<typeof thisDevice>>>
+
+/** The key to seal to `d` with: this device's own, or the one the person compared here. */
+function trustedKey(mine: Mine, d: RemoteDevice): Buffer | null {
+  if (d.id === mine.deviceId) return publicKeyFromPrivate(mine.privateKey)
+
+  return mine.trusted?.[d.id] === d.publicKey ? Buffer.from(d.publicKey, 'base64') : null
+}
+
 /** Wraps `key` for each of `deviceIds` that is enrolled, reusing the wraps `kept` has. */
-async function wrapFor(name: string, key: () => Buffer, deviceIds: string[], kept: Item['keys']) {
-  const fresh = (d: RemoteDevice) => wrap(key(), name, Buffer.from(d.publicKey, 'base64'))
+async function wrapFor(
+  name: string,
+  key: () => Buffer,
+  mine: Mine,
+  deviceIds: string[],
+  kept: Item['keys'],
+) {
+  const fresh = (d: RemoteDevice) => {
+    const to = trustedKey(mine, d)
+
+    if (!to)
+      throw fail(
+        `Compare the fingerprint of ${d.name} first: approve it under Devices in Settings → Vault.`,
+      )
+
+    return wrap(key(), name, to)
+  }
 
   return (await devices())
     .filter((d) => d.state === 'enrolled' && deviceIds.includes(d.id))
@@ -149,7 +121,8 @@ export async function status(): Promise<VaultStatus> {
     devices: remote.map((d): VaultDevice => ({
       id: d.id,
       name: d.name,
-      state: d.state,
+      // One enrolled elsewhere waits here too, until its key was compared on this device.
+      state: mine?.state !== 'enrolled' || trustedKey(mine, d) ? d.state : 'pending',
       // This device's print comes from the key it holds, never from what
       // the backend returned, so a swapped key cannot show a matching one.
       fingerprint: fingerprint(
@@ -220,19 +193,25 @@ async function addThisDevice(): Promise<VaultStatus> {
 }
 
 /**
- * Approves a pending device, only with the key whose fingerprint the person compared: one
- * swapped in since then is refused. It wraps nothing: the device gets items as they are
- * shared with it (nuphos/nuphos#5088).
+ * Trusts the key whose fingerprint the person compared, and approves the device if it is
+ * pending: a key swapped in since then is refused. It wraps nothing: the device gets items
+ * as they are shared with it (nuphos/nuphos#5088).
  */
 export async function approve(deviceId: string, confirmed: string): Promise<void> {
+  const mine = await enrolledKey()
   const target = (await devices()).find((d) => d.id === deviceId)
 
-  if (target?.state !== 'pending') throw fail('That device is no longer waiting for approval.')
+  if (!target) throw fail('That device is no longer waiting for approval.')
   if (fingerprint(Buffer.from(target.publicKey, 'base64')) !== confirmed)
     throw fail('That device’s key changed since you compared it. Nothing was approved.')
-  await call('POST', `/vault/devices/${encodeURIComponent(deviceId)}/approve`, undefined, {
-    retry: false,
-  })
+  if (target.state === 'pending')
+    await call('POST', `/vault/devices/${encodeURIComponent(deviceId)}/approve`, undefined, {
+      retry: false,
+    })
+  await changeDevice(mine.deviceId, (now) => ({
+    ...now,
+    trusted: { ...now.trusted, [deviceId]: target.publicKey },
+  }))
 }
 
 /** Items are not re-keyed: a removed device that kept a copy of a key can still open that copy. */
@@ -240,7 +219,15 @@ export async function removeDevice(deviceId: string): Promise<void> {
   await call('DELETE', `/vault/devices/${encodeURIComponent(deviceId)}`, undefined, {
     retry: false,
   })
-  if ((await loadDevice())?.deviceId === deviceId) await forgetDevice()
+  const mine = await loadDevice()
+
+  if (mine?.deviceId === deviceId) await forgetDevice()
+  else if (mine?.trusted?.[deviceId])
+    await changeDevice(mine.deviceId, (now) => {
+      const { [deviceId]: _, ...trusted } = now.trusted ?? {}
+
+      return { ...now, trusted }
+    })
 }
 
 export async function items(): Promise<VaultItemSummary[]> {
@@ -262,14 +249,14 @@ export async function setItem(
   seen: string | null,
 ): Promise<void> {
   checkName(name)
-  await enrolledKey()
+  const mine = await enrolledKey()
   const plain = Buffer.from(value, 'utf-8')
 
   if (plain.length > MAX_VALUE)
     throw fail(`A vault item holds at most ${String(MAX_VALUE / 1024)} KiB.`)
   const key = randomBytes(32)
 
-  await putItem(name, seal(key, name, plain), await wrapFor(name, () => key, ids, []), seen)
+  await putItem(name, seal(key, name, plain), await wrapFor(name, () => key, mine, ids, []), seen)
 }
 
 /** `seen` is the item's `updatedAt` as last read, null for a new one: a changed item is refused. */
@@ -280,7 +267,7 @@ const putItem = (name: string, ciphertext: string, keys: Item['keys'], seen: str
 export async function shareItem(name: string, ids: string[], seen: string): Promise<void> {
   const mine = await enrolledKey()
   const found = await item(checkName(name))
-  const keys = await wrapFor(name, () => itemKey(name, found, mine), ids, found.keys)
+  const keys = await wrapFor(name, () => itemKey(name, found, mine), mine, ids, found.keys)
 
   await putItem(name, found.ciphertext, keys, seen)
 }

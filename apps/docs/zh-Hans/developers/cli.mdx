@@ -219,6 +219,7 @@ nuphos agent --allow-custom-acp on   # 改用 off 可再次关闭
 | --- | --- |
 | `nuphos vault enroll` | 把这台机器加入你的[保险库](/zh-Hans/security/vault)。第一台会立即加入，之后的机器需要等待批准。`--name` 设置列表中显示的名称 |
 | `nuphos vault devices` | 列出你保险库中的手机和电脑及其指纹。`*` 标示这一台 |
+| `nuphos vault fingerprint` | 在已加入保险库的远程电脑上运行：打印批准它时要比对的指纹。`--user` 指定它在谁的保险库中，默认是电脑的所有者 |
 | `nuphos vault approve <id>` | 在你核对指纹之后，让一台等待中的手机或电脑读取你的保险库 |
 | `nuphos vault remove-device <id>` | 移除一台手机或电脑。条目不会重新加密，所以请更换它能读取的所有机密 |
 | `nuphos vault set <name>` | 保存一个条目。值从 stdin 读取。新条目只能在这台机器上读取。为已有条目设置新值时，会保留原本可读取它的对象 |

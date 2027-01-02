@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 
 import { call } from '../atlas/client.ts'
 
+import { fail, loadDevice } from './device-record.ts'
 import { newRecoveryCode, recoveryKeys, secretIn, unwrapTeamKey, wrapTeamKey } from './team-key.ts'
 import { ownSecret, remember } from './team-memory.ts'
 import { acceptedOf, confirmOf, confirms, holderOf, linkOf } from './team-proof.ts'
@@ -20,7 +21,6 @@ import {
   teamKeys,
   unwrapOwn,
 } from './team.ts'
-import { fail, loadDevice } from './vault.ts'
 
 import type { TeamKeyBackup } from '../../src/types/vault'
 import type { Confirm, TeamKeys } from './team-proof.ts'
@@ -224,7 +224,7 @@ export async function teamSetRecovery(teamId: string): Promise<string> {
     proofs: proofsFor(opened, teamId, keys.publicKey, keys.secret),
   })
   // The new code is shown whatever happens here: `rotationRequired` still asks for the version.
-  if (replaced) await teamRotate(teamId, hasKey(keyOf(replaced))).catch(() => undefined)
+  if (replaced) await teamRotate(teamId, hasKey(keyOf(replaced))).catch(() => {})
 
   return code
 }

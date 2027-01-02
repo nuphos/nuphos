@@ -36,4 +36,6 @@
     <string name="vault_too_large">64 Kio au maximum.</string>
     <string name="vault_key_lost">La clé de ce téléphone n’est plus utilisable. Retirez ce téléphone puis configurez-le à nouveau.</string>
     <string name="vault_backend_old">Votre serveur Nuphos ne prend pas encore en charge l’ajout d’éléments depuis ce téléphone. Mettez-le à jour ou réessayez plus tard.</string>
+    <string name="vault_compare_first">%1$s n’est pas encore confirmé sur ce téléphone. Approuvez-le dans la liste des appareils, puis enregistrez à nouveau.</string>
+    <string name="vault_left_out">Cet élément ne sera pas partagé avec %1$s. Pour inclure un appareil, approuvez-le avant d’enregistrer. Cette app ne peut pas l’ajouter ensuite.</string>
 </resources>

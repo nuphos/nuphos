@@ -37,23 +37,65 @@ const ITEM_AAD: &str = "nuphos-vault/v1 item:";
 /// An item is a secret, not a file.
 const MAX_VALUE: usize = 64 * 1024;
 
-/// This device's enrollment: its id at Nuphos, its private key, and what it keeps of each team.
+/// This device's enrollment: its id at Nuphos, its private key, the devices trusted on it,
+/// and what it keeps of each team.
 struct Device {
     id: String,
     key: PrivateKey,
+    /// The public keys the person compared here, by device id: items are sealed only to these.
+    trusted: Map<String, Value>,
     /// `TeamMemory` by team id.
     teams: Map<String, Value>,
 }
 
 impl Device {
     fn new(id: String, key: PrivateKey) -> Self {
-        Device { id, key, teams: Map::new() }
+        Device { id, key, trusted: Map::new(), teams: Map::new() }
     }
 
     /// The public half of the key this device holds, never the one the backend lists.
     fn public(&self) -> Vec<u8> {
         X25519HkdfSha256::sk_to_pk(&self.key).to_bytes().to_vec()
     }
+
+    /// Whether `listed` is this device, or has the key the person compared here.
+    fn trusts(&self, listed: &Value) -> bool {
+        let id = listed["id"].as_str().unwrap_or_default();
+        id == self.id || self.trusted.get(id).is_some_and(|key| key == &listed["publicKey"])
+    }
+
+    /// `listed` as this device sees it: itself under the key it holds, and one whose key was not
+    /// compared here as `unconfirmed`, which gets nothing from here until `approve`.
+    fn sees(&self, listed: &Value) -> Result<Value> {
+        let mut seen = listed.clone();
+        if listed["id"] == self.id.as_str() {
+            seen["publicKey"] = B64.encode(self.public()).into();
+            if seen["publicKey"] != listed["publicKey"] {
+                eprintln!("Nuphos lists another key for this device. Compare the fingerprint shown here, and approve no other.");
+            }
+        } else if listed["state"] == "enrolled" && !self.trusts(listed) {
+            seen["state"] = "unconfirmed".into();
+        }
+        with_fingerprint(seen)
+    }
+
+    /// The key to seal to `listed` with: this device's own comes from the key it holds.
+    fn key_for(&self, listed: &Value) -> Result<PublicKey> {
+        let id = listed["id"].as_str().unwrap_or_default();
+        if id == self.id {
+            return Ok(X25519HkdfSha256::sk_to_pk(&self.key));
+        }
+        if !self.trusts(listed) {
+            let name = clean(listed["name"].as_str().unwrap_or_default());
+            bail!("compare the fingerprint of {name} first: run `nuphos vault approve {}`", clean(id));
+        }
+        public_key_of(listed)
+    }
+}
+
+/// Tests keep the key in a file, never in the real credential store.
+fn in_store() -> bool {
+    !cfg!(test) && secret::enabled()
 }
 
 /// The credential store, or a 0600 file beside `cli.yaml` without one.
@@ -66,31 +108,69 @@ fn device_file(user: &str) -> Result<std::path::PathBuf> {
 }
 
 fn load_device(user: &str) -> Result<Option<Device>> {
-    let text = if secret::enabled() {
-        secret::imp::get(SERVICE, user)?
-    } else {
-        std::fs::read_to_string(device_file(user)?).ok()
-    };
+    let text =
+        if in_store() { secret::imp::get(SERVICE, user)? } else { std::fs::read_to_string(device_file(user)?).ok() };
     let Some(text) = text else { return Ok(None) };
     let saved: Value = serde_json::from_str(&text).context("reading this device's vault key")?;
     let key = B64.decode(saved["privateKey"].as_str().unwrap_or_default())?;
     let key = PrivateKey::from_bytes(&key).map_err(|_| anyhow!("this device's vault key is damaged"))?;
     let id = saved["deviceId"].as_str().unwrap_or_default().to_string();
-    Ok(Some(Device { id, key, teams: saved["teams"].as_object().cloned().unwrap_or_default() }))
+    let map = |field: &str| saved[field].as_object().cloned().unwrap_or_default();
+    Ok(Some(Device { id, key, trusted: map("trusted"), teams: map("teams") }))
 }
 
 fn save_device(user: &str, device: &Device) -> Result<()> {
     let key = B64.encode(device.key.to_bytes());
-    let text = json!({ "deviceId": device.id, "privateKey": key, "teams": device.teams }).to_string();
-    if secret::enabled() {
+    let text = json!({ "deviceId": device.id, "privateKey": key, "trusted": device.trusted, "teams": device.teams })
+        .to_string();
+    if in_store() {
         secret::imp::set(SERVICE, user, &text)
     } else {
         config::write_private(&device_file(user)?, text.as_bytes())
     }
 }
 
+/// Held while the record is read, changed and saved, so two commands at once keep both changes.
+fn lock(user: &str) -> Result<std::fs::File> {
+    let path = device_file(user)?.with_extension("lock");
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    match file.lock() {
+        Err(e) if e.kind() != std::io::ErrorKind::Unsupported => Err(e.into()),
+        _ => Ok(file),
+    }
+}
+
+/// Changes this device's record, and saves what changed, also when `change` fails.
+fn change_device<T>(user: &str, change: impl FnOnce(&mut Device) -> Result<T>) -> Result<T> {
+    let _lock = lock(user)?;
+    let mut now = load_device(user)?.ok_or_else(|| anyhow!("this device is no longer in your vault"))?;
+    let was = (now.trusted.clone(), now.teams.clone());
+    let result = change(&mut now);
+    if was != (now.trusted.clone(), now.teams.clone()) {
+        save_device(user, &now)?;
+    }
+    result
+}
+
+/// The vault's devices. A confirmed one that is gone has to be compared again if it comes back.
+async fn listed_devices(ctx: &Ctx) -> Result<Vec<Value>> {
+    let devices = ctx.api.vault_devices().await?;
+    let listed = |id: &String| devices.iter().any(|d| d["id"] == id.as_str());
+    if load_device(&ctx.me_id)?.is_some_and(|mine| !mine.trusted.keys().all(listed)) {
+        change_device(&ctx.me_id, |now| {
+            now.trusted.retain(|id, _| listed(id));
+            Ok(())
+        })?;
+    }
+    Ok(devices)
+}
+
 fn forget_device(user: &str) -> Result<()> {
-    if secret::enabled() {
+    let _lock = lock(user)?;
+    if in_store() {
         secret::imp::delete(SERVICE, user)
     } else {
         match std::fs::remove_file(device_file(user)?) {
@@ -108,6 +188,12 @@ fn enrolled_device(ctx: &Ctx) -> Result<Device> {
 pub(crate) fn fingerprint(public_key: &[u8]) -> String {
     let digest = Sha256::digest(public_key);
     digest[..10].chunks(2).map(|pair| format!("{:02X}{:02X}", pair[0], pair[1])).collect::<Vec<_>>().join("-")
+}
+
+/// `device` with the fingerprint of its `publicKey`.
+fn with_fingerprint(mut device: Value) -> Result<Value> {
+    device["fingerprint"] = fingerprint(&B64.decode(device["publicKey"].as_str().unwrap_or_default())?).into();
+    Ok(device)
 }
 
 fn public_key_of(device: &Value) -> Result<PublicKey> {
@@ -203,7 +289,7 @@ pub async fn enroll(ctx: &Ctx, name: Option<String>) -> Result<()> {
     let devices = ctx.api.vault_devices().await?;
     if let Some(device) = load_device(&ctx.me_id)? {
         if let Some(known) = devices.iter().find(|d| d["id"].as_str() == Some(device.id.as_str())) {
-            return print_enrolled(ctx, known, &X25519HkdfSha256::sk_to_pk(&device.key));
+            return print_enrolled(ctx, &device.sees(known)?);
         }
         // Removed from the vault elsewhere: start over with a new key.
         forget_device(&ctx.me_id)?;
@@ -211,21 +297,22 @@ pub async fn enroll(ctx: &Ctx, name: Option<String>) -> Result<()> {
     let (key, public) = X25519HkdfSha256::gen_keypair();
     let added = ctx.api.vault_add_device(&name.unwrap_or_else(hostname), &B64.encode(public.to_bytes())).await?;
     let id = added["id"].as_str().ok_or_else(|| anyhow!("Nuphos did not return a device id"))?.to_string();
-    save_device(&ctx.me_id, &Device::new(id, key))?;
-    print_enrolled(ctx, &added, &public)
+    let device = Device::new(id, key);
+    save_device(&ctx.me_id, &device)?;
+    print_enrolled(ctx, &device.sees(&added)?)
 }
 
-/// The fingerprint comes from the key this device holds, never from what the
-/// backend returned, so a swapped key cannot show a matching fingerprint.
-fn print_enrolled(ctx: &Ctx, device: &Value, public: &PublicKey) -> Result<()> {
+/// `device` comes from `Device::sees`: the fingerprint is of the key this device holds, so a
+/// swapped key cannot show a matching one.
+fn print_enrolled(ctx: &Ctx, device: &Value) -> Result<()> {
     if ctx.json {
         ctx.print_json(device);
         return Ok(());
     }
-    let print = fingerprint(&public.to_bytes());
+    let print = device["fingerprint"].as_str().unwrap_or_default();
     let id = device["id"].as_str().unwrap_or_default();
     if device["state"] == "enrolled" {
-        println!("This device is in your vault ({id}).");
+        println!("This device is in your vault ({id}). Its fingerprint is {print}.");
     } else {
         println!("This device waits for approval. On a device already in your vault, run:");
         println!("  nuphos vault approve {id}");
@@ -236,39 +323,39 @@ fn print_enrolled(ctx: &Ctx, device: &Value, public: &PublicKey) -> Result<()> {
 
 /// `nuphos vault devices`
 pub async fn devices(ctx: &Ctx) -> Result<()> {
-    let devices = ctx.api.vault_devices().await?;
+    let devices = listed_devices(ctx).await?;
+    let mine = load_device(&ctx.me_id)?;
+    let seen = seen_devices(mine.as_ref(), &devices)?;
     if ctx.json {
-        ctx.print_json(&Value::Array(devices));
+        ctx.print_json(&Value::Array(seen));
         return Ok(());
     }
-    let mine = load_device(&ctx.me_id)?.map(|d| d.id);
-    if devices.is_empty() {
+    if seen.is_empty() {
         println!("No devices: run `nuphos vault enroll`.");
     }
-    for d in &devices {
-        let id = d["id"].as_str().unwrap_or_default();
-        let print = fingerprint(&B64.decode(d["publicKey"].as_str().unwrap_or_default())?);
-        crate::cli::row(
-            mine.as_deref() == Some(id),
-            &[id, d["state"].as_str().unwrap_or_default(), &print, d["name"].as_str().unwrap_or_default()],
-        );
+    for d in &seen {
+        let [id, state, print, name] =
+            ["id", "state", "fingerprint", "name"].map(|f| d[f].as_str().unwrap_or_default());
+        crate::cli::row(mine.as_ref().is_some_and(|m| m.id == id), &[id, state, print, name]);
     }
     Ok(())
 }
 
+/// The listed devices as this one sees them, or as listed when it has no key here.
+fn seen_devices(mine: Option<&Device>, devices: &[Value]) -> Result<Vec<Value>> {
+    devices.iter().map(|d| mine.map_or_else(|| with_fingerprint(d.clone()), |m| m.sees(d))).collect()
+}
+
 /// `nuphos vault approve DEVICE`: once the person confirms its fingerprint
-/// matches the one it showed, enrolls a pending device. It wraps nothing: the
-/// device gets items as they are shared with it (nuphos/nuphos#5088).
+/// matches the one it showed, trusts its key, and enrolls it if it is pending. It wraps
+/// nothing: the device gets items as they are shared with it (nuphos/nuphos#5088).
 pub async fn approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
     enrolled_device(ctx)?;
-    let devices = ctx.api.vault_devices().await?;
+    let devices = listed_devices(ctx).await?;
     let target = devices
         .iter()
         .find(|d| d["id"].as_str() == Some(wanted))
         .ok_or_else(|| anyhow!("no device {} in your vault", clean(wanted)))?;
-    if target["state"] != "pending" {
-        bail!("{} is already enrolled", clean(wanted));
-    }
     let public = public_key_of(target)?;
     confirm(
         &format!(
@@ -278,7 +365,14 @@ pub async fn approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
         ),
         yes,
     )?;
-    let approved = step_up(&ctx.api, || ctx.api.vault_approve_device(wanted)).await?;
+    let approved = match target["state"] == "pending" {
+        true => step_up(&ctx.api, || ctx.api.vault_approve_device(wanted)).await?,
+        false => target.clone(),
+    };
+    change_device(&ctx.me_id, |now| {
+        now.trusted.insert(wanted.into(), target["publicKey"].clone());
+        Ok(())
+    })?;
     if ctx.json {
         ctx.print_json(&approved);
     } else {
@@ -309,8 +403,13 @@ fn confirm(question: &str, yes: bool) -> Result<()> {
 /// device that kept a copy of a key can still open that copy.
 pub async fn remove_device(ctx: &Ctx, wanted: &str) -> Result<()> {
     ctx.api.vault_remove_device(wanted).await?;
-    if load_device(&ctx.me_id)?.is_some_and(|d| d.id == wanted) {
-        forget_device(&ctx.me_id)?;
+    match load_device(&ctx.me_id)? {
+        Some(device) if device.id == wanted => forget_device(&ctx.me_id)?,
+        Some(_) => change_device(&ctx.me_id, |now| {
+            now.trusted.remove(wanted);
+            Ok(())
+        })?,
+        None => {}
     }
     if !ctx.json {
         println!("Removed {} from your vault.", clean(wanted));
@@ -340,22 +439,27 @@ fn recipients<'a>(devices: &'a [Value], existing: Option<&Value>, mine: &str) ->
 /// the shell history. A new value gets a new key: also how a secret is rotated.
 pub async fn set(ctx: &Ctx, name: &str) -> Result<()> {
     let name = check_name(name)?;
-    let device = enrolled_device(ctx)?;
+    enrolled_device(ctx)?;
     let mut value = Vec::new();
     std::io::stdin().take(MAX_VALUE as u64 + 1).read_to_end(&mut value)?;
     if value.len() > MAX_VALUE {
         bail!("a vault item holds at most {} KiB", MAX_VALUE / 1024);
     }
+    save(ctx, name, &value).await
+}
+
+async fn save(ctx: &Ctx, name: &str, value: &[u8]) -> Result<()> {
     let mut item_key = [0u8; 32];
     SysRng.try_fill_bytes(&mut item_key)?;
-    let devices = ctx.api.vault_devices().await?;
+    let devices = listed_devices(ctx).await?;
+    let device = enrolled_device(ctx)?;
     let listed = ctx.api.vault_items().await?;
     let existing = listed.iter().find(|i| i["name"].as_str() == Some(name));
     let mut keys = Vec::new();
     for d in recipients(&devices, existing, &device.id) {
-        keys.push(json!({ "deviceId": d["id"], "wrapped": wrap(&item_key, name, &public_key_of(d)?)? }));
+        keys.push(json!({ "deviceId": d["id"], "wrapped": wrap(&item_key, name, &device.key_for(d)?)? }));
     }
-    let ciphertext = seal(&item_key, name, &value)?;
+    let ciphertext = seal(&item_key, name, value)?;
     let seen = existing.and_then(|i| i["updatedAt"].as_str());
     ctx.api.vault_put_item(name, &ciphertext, &keys, seen).await?;
     if !ctx.json {
@@ -379,12 +483,25 @@ pub async fn get(ctx: &Ctx, name: &str) -> Result<()> {
 /// only; the private key stays here, as `enroll` keeps it. A key already made
 /// for that vault is reused, and an enrolled one is never replaced.
 pub fn keygen(user: &str) -> Result<()> {
+    let _lock = lock(user)?;
     let (key, made) = computer_key(load_device(user)?)?;
     if made {
         save_device(user, &Device::new(String::new(), key.clone()))?;
     }
     println!("{}", B64.encode(X25519HkdfSha256::sk_to_pk(&key).to_bytes()));
     Ok(())
+}
+
+/// `nuphos vault fingerprint`, on a computer: of the key `keygen` kept here, to compare when
+/// approving it. Made here, so it needs no answer from Nuphos.
+pub fn fingerprint_on_computer(user: Option<String>) -> Result<()> {
+    println!("{}", fingerprint(&computer_device(&or_owner(user)?)?.public()));
+    Ok(())
+}
+
+/// Whose vault is meant on this computer: its owner's unless `user` names another.
+fn or_owner(user: Option<String>) -> Result<String> {
+    user.map_or_else(|| computer_api().map(|(_, owner)| owner), Ok)
 }
 
 /// The key `keygen` offers, and whether it is new: one not yet approved is
@@ -444,7 +561,7 @@ pub fn team_code_on_computer(team: &str, user: Option<String>) -> Result<()> {
     if team.len() != 24 || !team.bytes().all(|b| b.is_ascii_hexdigit()) {
         bail!("--team takes the team's id here: copy the command from Settings \u{2192} Encryption");
     }
-    let user = user.map_or_else(|| computer_api().map(|(_, owner)| owner), Ok)?;
+    let user = or_owner(user)?;
     println!("{}", own_code(&user, team, &computer_device(&user)?)?);
     Ok(())
 }
@@ -534,20 +651,21 @@ fn with_memory<T>(
     team: &str,
     change: impl FnOnce(&mut TeamMemory) -> Result<T>,
 ) -> Result<T> {
-    let mut now = load_device(user)?
-        .filter(|now| now.key.to_bytes() == device.key.to_bytes())
-        .ok_or_else(|| anyhow!("this device is no longer in your vault"))?;
-    let was: TeamMemory = match now.teams.get(team) {
-        Some(kept) => TeamMemory::deserialize(kept).context("reading what this device keeps of the team key")?,
-        None => TeamMemory::default(),
-    };
-    let mut memory = was.clone();
-    let result = change(&mut memory);
-    if memory != was {
-        now.teams.insert(team.into(), serde_json::to_value(memory)?);
-        save_device(user, &now)?;
-    }
-    result
+    change_device(user, |now| {
+        if now.key.to_bytes() != device.key.to_bytes() {
+            bail!("this device is no longer in your vault");
+        }
+        let was: TeamMemory = match now.teams.get(team) {
+            Some(kept) => TeamMemory::deserialize(kept).context("reading what this device keeps of the team key")?,
+            None => TeamMemory::default(),
+        };
+        let mut memory = was.clone();
+        let result = change(&mut memory);
+        if memory != was {
+            now.teams.insert(team.into(), serde_json::to_value(memory)?);
+        }
+        result
+    })
 }
 
 /// Every version of the team key, oldest first, opened and checked by this device.
@@ -761,6 +879,164 @@ fn approval_of(keys: &TeamKeys, team: &str, to: &PublicKey, secret: &[u8]) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn listed(id: &str, key: &[u8]) -> Value {
+        json!({ "id": id, "name": "other", "state": "enrolled", "publicKey": B64.encode(key) })
+    }
+
+    #[test]
+    fn seals_only_to_keys_compared_on_this_device() {
+        let (key, own) = X25519HkdfSha256::gen_keypair();
+        let (_, other) = X25519HkdfSha256::gen_keypair();
+        let (_, swapped) = X25519HkdfSha256::gen_keypair();
+        let mut mine = Device::new("mine".into(), key);
+        let refused = mine.key_for(&listed("other", &other.to_bytes())).unwrap_err().to_string();
+        assert!(refused.contains("nuphos vault approve other"), "{refused}");
+
+        mine.trusted.insert("other".into(), B64.encode(other.to_bytes()).into());
+        assert_eq!(mine.key_for(&listed("other", &other.to_bytes())).unwrap().to_bytes(), other.to_bytes());
+        assert!(mine.key_for(&listed("other", &swapped.to_bytes())).is_err());
+        // Whatever is listed for this device, it seals to the key it holds.
+        assert_eq!(mine.key_for(&listed("mine", &swapped.to_bytes())).unwrap().to_bytes(), own.to_bytes());
+    }
+
+    fn with(device: &Value, field: &str, value: &str) -> Value {
+        let mut device = device.clone();
+        device[field] = value.into();
+        device
+    }
+
+    /// Runs `check` with a folder of its own for this device's record.
+    fn with_record<T>(check: impl FnOnce() -> T) -> T {
+        let _env = crate::config::tests::CONFIG_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("NUPHOS_CLI_CONFIG", dir.path().join("cli.yaml"));
+        let result = check();
+        std::env::remove_var("NUPHOS_CLI_CONFIG");
+        result
+    }
+
+    /// Runs `command` against a server that gives `answers`, and returns what it sent.
+    fn sent(answers: &[Value], command: impl AsyncFnOnce(Ctx) -> Result<()>) -> (Result<()>, Vec<String>) {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let answers = answers.iter().map(|a| (200, &*a.to_string().leak())).collect();
+            let (api, requests) = crate::step_up::tests::server(answers).await;
+            let prefs = config::Prefs::default();
+            let result = command(Ctx { api, me_id: "u1".into(), team: Value::Null, prefs, json: false }).await;
+            let requests = requests.lock().unwrap().clone();
+            (result, requests)
+        })
+    }
+
+    #[test]
+    fn shows_the_fingerprint_of_the_key_it_holds_whatever_is_listed() {
+        let (key, own) = X25519HkdfSha256::gen_keypair();
+        let (_, other) = X25519HkdfSha256::gen_keypair();
+        let (_, swapped) = X25519HkdfSha256::gen_keypair();
+        let mut mine = Device::new("mine".into(), key);
+        let list = [listed("mine", &swapped.to_bytes()), listed("other", &other.to_bytes())];
+
+        let seen = seen_devices(Some(&mine), &list).unwrap();
+        assert_eq!(seen[0]["fingerprint"], fingerprint(&own.to_bytes()));
+        assert_eq!(seen[0]["publicKey"], B64.encode(own.to_bytes()));
+        assert_eq!(seen[0]["state"], "enrolled");
+        assert_eq!(seen[1]["fingerprint"], fingerprint(&other.to_bytes()));
+        assert_eq!(seen[1]["state"], "unconfirmed");
+
+        mine.trusted.insert("other".into(), list[1]["publicKey"].clone());
+        assert_eq!(mine.sees(&list[1]).unwrap()["state"], "enrolled");
+        assert_eq!(mine.sees(&listed("other", &swapped.to_bytes())).unwrap()["state"], "unconfirmed");
+        assert_eq!(
+            mine.sees(&with(&listed("other", &swapped.to_bytes()), "state", "pending")).unwrap()["state"],
+            "pending"
+        );
+        // Without a key here, there is nothing to compare with.
+        assert_eq!(seen_devices(None, &list).unwrap()[1]["state"], "enrolled");
+    }
+
+    #[test]
+    fn set_shares_only_with_a_device_approved_here_under_the_key_it_had() {
+        let (key, own) = X25519HkdfSha256::gen_keypair();
+        let (other_key, other) = X25519HkdfSha256::gen_keypair();
+        let (_, swapped) = X25519HkdfSha256::gen_keypair();
+        let (me, mac) = (listed("mine", &own.to_bytes()), listed("mac", &other.to_bytes()));
+        let list = json!({ "devices": [me, mac] });
+        let items = json!({ "items": [{ "name": "token", "deviceIds": ["mine", "mac"], "updatedAt": "t" }] });
+        with_record(|| {
+            save_device("u1", &Device::new("mine".into(), key)).unwrap();
+            let set = async |ctx: Ctx| save(&ctx, "token", b"v").await;
+
+            let (refused, requests) = sent(&[list.clone(), items.clone()], set);
+            assert!(refused.unwrap_err().to_string().contains("nuphos vault approve mac"));
+            assert_eq!(requests, ["GET /vault/devices", "GET /vault/items"]);
+
+            // It is enrolled already, so only this device has to take it.
+            let (approved, requests) =
+                sent(std::slice::from_ref(&list), async |ctx: Ctx| approve(&ctx, "mac", true).await);
+            approved.unwrap();
+            assert_eq!(requests, ["GET /vault/devices"]);
+
+            let (saved, requests) = sent(&[list, items.clone(), json!({ "item": {} })], set);
+            saved.unwrap();
+            let body = requests[2].strip_prefix("PUT /vault/items/token ").unwrap();
+            let body: Value = serde_json::from_str(body).unwrap();
+            assert_eq!(body["keys"][1]["deviceId"], "mac");
+            let item_key = unwrap(body["keys"][1]["wrapped"].as_str().unwrap(), "token", &other_key).unwrap();
+            assert_eq!(open(&item_key, "token", body["ciphertext"].as_str().unwrap()).unwrap(), b"v");
+
+            let other = json!({ "devices": [me, listed("mac", &swapped.to_bytes())] });
+            let (refused, requests) = sent(&[other, items], set);
+            assert!(refused.unwrap_err().to_string().contains("nuphos vault approve mac"));
+            assert_eq!(requests.len(), 2);
+
+            // Once it is gone from the list, it has to be compared again.
+            sent(&[json!({ "devices": [me] })], async |ctx: Ctx| devices(&ctx).await).0.unwrap();
+            assert!(load_device("u1").unwrap().unwrap().trusted.is_empty());
+        });
+    }
+
+    #[test]
+    fn enroll_on_an_enrolled_device_adds_nothing() {
+        let (_, swapped) = X25519HkdfSha256::gen_keypair();
+        with_record(|| {
+            save_device("u1", &Device::new("mine".into(), X25519HkdfSha256::gen_keypair().0)).unwrap();
+            let list = json!({ "devices": [listed("mine", &swapped.to_bytes())] });
+            let (enrolled, requests) = sent(&[list], async |ctx: Ctx| enroll(&ctx, None).await);
+            enrolled.unwrap();
+            assert_eq!(requests, ["GET /vault/devices"]);
+        });
+    }
+
+    #[test]
+    fn changes_made_at_once_are_all_kept() {
+        with_record(|| {
+            save_device("u1", &Device::new("mine".into(), X25519HkdfSha256::gen_keypair().0)).unwrap();
+            std::thread::scope(|scope| {
+                for n in 0..16 {
+                    scope.spawn(move || {
+                        change_device("u1", |now| {
+                            now.trusted.insert(format!("d{n}"), "key".into());
+                            Ok(())
+                        })
+                        .unwrap()
+                    });
+                }
+            });
+            assert_eq!(load_device("u1").unwrap().unwrap().trusted.len(), 16);
+        });
+    }
+
+    #[test]
+    fn a_computer_shows_the_fingerprint_of_the_key_it_made() {
+        with_record(|| {
+            assert!(fingerprint_on_computer(Some("u1".into())).is_err());
+            keygen("u1").unwrap();
+            let made = load_device("u1").unwrap().unwrap().public();
+            assert_eq!(computer_device(&or_owner(Some("u1".into())).unwrap()).unwrap().public(), made);
+            fingerprint_on_computer(Some("u1".into())).unwrap();
+        });
+    }
 
     const TEAM: &str = "64b5f1c2e4b0a1d2c3e4f501";
 

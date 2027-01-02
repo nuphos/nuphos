@@ -149,6 +149,11 @@ function otherDevice(state: Device['state']) {
   return { device, privateKey: key.privateKey }
 }
 
+const printOf = (d: Device) => fingerprint(Buffer.from(d.publicKey, 'base64'))
+const puts = () => backend.calls.filter((c) => c.startsWith('PUT')).length
+const shownState = async (id: string) =>
+  (await vault.status()).devices.find((d) => d.id === id)?.state
+
 const holders = (name: string) => backend.items.get(name)?.keys.map((k) => k.deviceId)
 const at = (name: string) => backend.items.get(name)?.updatedAt as string
 
@@ -160,6 +165,7 @@ test('the first device is trusted, and only the devices picked can open what it 
   const other = otherDevice('enrolled')
 
   otherDevice('enrolled')
+  await vault.approve(other.device.id, printOf(other.device))
   await vault.setItem('github-token', 'ghp_example', [mine, other.device.id], null)
   assert.equal(await vault.getItem('github-token'), 'ghp_example')
   assert.deepEqual(holders('github-token'), [mine, other.device.id])
@@ -175,6 +181,7 @@ test('sharing wraps the same key for a device added and drops the one left out',
   const mine = (await vault.enroll()).thisDeviceId as string
   const box = otherDevice('enrolled')
 
+  await vault.approve(box.device.id, printOf(box.device))
   await vault.setItem('deploy', 'secret', [mine], null)
   const before = backend.items.get('deploy')?.ciphertext
   const first = at('deploy')
@@ -220,6 +227,74 @@ test('approve sends only the key whose fingerprint was compared, and wraps nothi
   await vault.approve(real.device.id, fingerprint(Buffer.from(real.device.publicKey, 'base64')))
   // It gets items as they are shared with it.
   assert.deepEqual(holders('github-token'), [mine])
+})
+
+test('a device enrolled elsewhere gets nothing until its key is compared here', async () => {
+  const mine = (await vault.enroll()).thisDeviceId as string
+  const other = otherDevice('enrolled')
+  const both = [mine, other.device.id]
+
+  assert.equal(await shownState(mine), 'enrolled')
+  assert.equal(await shownState(other.device.id), 'pending')
+  await assert.rejects(vault.setItem('token', 'v', both, null), /Compare the fingerprint of other/)
+  await vault.setItem('token', 'v', [mine], null)
+  await assert.rejects(vault.shareItem('token', both, at('token')), /Compare the fingerprint/)
+  assert.deepEqual(holders('token'), [mine])
+  assert.equal(puts(), 1)
+
+  await vault.approve(other.device.id, printOf(other.device))
+  // It was enrolled already, so only this app had to take it.
+  assert.ok(!backend.calls.some((c) => c.endsWith('/approve')))
+  assert.equal(await shownState(other.device.id), 'enrolled')
+  await vault.shareItem('token', both, at('token'))
+  assert.deepEqual(holders('token'), both)
+})
+
+test('another key under the id of an approved device is not sealed to', async () => {
+  const mine = (await vault.enroll()).thisDeviceId as string
+  const other = otherDevice('pending')
+  const both = [mine, other.device.id]
+
+  await vault.approve(other.device.id, printOf(other.device))
+  await vault.setItem('token', 'v1', both, null)
+  other.device.publicKey = generateDeviceKey().publicKey.toString('base64')
+  await assert.rejects(vault.setItem('token', 'v2', both, at('token')), /Compare the fingerprint/)
+  await assert.rejects(vault.setItem('new', 'v', both, null), /Compare the fingerprint/)
+  assert.equal(await shownState(other.device.id), 'pending')
+  assert.equal(await vault.getItem('token'), 'v1')
+  // Sharing with fewer devices still works: nothing new is sealed.
+  await vault.shareItem('token', [mine], at('token'))
+  assert.deepEqual(holders('token'), [mine])
+})
+
+test('this app seals to the key it holds, whatever is listed for it', async () => {
+  const mine = (await vault.enroll()).thisDeviceId as string
+
+  backend.devices[0].publicKey = generateDeviceKey().publicKey.toString('base64')
+  await vault.setItem('token', 'v', [mine], null)
+  assert.equal(await vault.getItem('token'), 'v')
+})
+
+test('a removed device has to be compared again', async () => {
+  await vault.enroll()
+  const other = otherDevice('pending')
+
+  await vault.approve(other.device.id, printOf(other.device))
+  await vault.removeDevice(other.device.id)
+  backend.devices.push(other.device)
+  assert.equal(await shownState(other.device.id), 'pending')
+})
+
+test('a device removed elsewhere has to be compared again if it comes back', async () => {
+  await vault.enroll()
+  const other = otherDevice('pending')
+  const all = () => backend.devices
+
+  await vault.approve(other.device.id, printOf(other.device))
+  backend.devices = all().filter((d) => d !== other.device)
+  await vault.status()
+  backend.devices = [...all(), other.device]
+  assert.equal(await shownState(other.device.id), 'pending')
 })
 
 test('a device whose key could not be kept is taken back out of the vault', async () => {

@@ -7,8 +7,8 @@ enum VaultAPI {
         enum State: String, Decodable { case pending, enrolled }
         let id: String
         let name: String
-        let publicKey: String
-        let state: State
+        var publicKey: String
+        var state: State
         /// A computer a Bot or agent runs on holds this key. Older backends do not say.
         let computer: Bool?
     }

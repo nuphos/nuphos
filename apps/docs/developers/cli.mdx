@@ -306,6 +306,7 @@ nuphos agent --allow-custom-acp on   # off to turn it off again
 | --- | --- |
 | `nuphos vault enroll` | Add this machine to your [Vault](/security/vault). The first one joins at once, later ones wait for approval. `--name` sets the name the list shows |
 | `nuphos vault devices` | List the phones and computers in your Vault with their fingerprints. `*` marks this one |
+| `nuphos vault fingerprint` | On a remote computer added to Vault: print the fingerprint to compare when you approve it. `--user` names whose Vault it is in, by default the computer's owner |
 | `nuphos vault approve <id>` | Let a waiting phone or computer read your Vault, after you check its fingerprint |
 | `nuphos vault remove-device <id>` | Remove a phone or computer. Items are not encrypted again, so change any secret it could read |
 | `nuphos vault set <name>` | Save an item. The value is read from stdin. A new item can be read only on this machine. A new value for an existing item keeps who can read it |

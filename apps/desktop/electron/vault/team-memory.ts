@@ -3,9 +3,9 @@
 
 import { randomBytes } from 'node:crypto'
 
+import { changeDevice, fail } from './device-record.ts'
 import { SECRET_BYTES } from './team-key.ts'
 import { acceptedOf, confirms, continues } from './team-proof.ts'
-import { fail, loadDevice, saveDevice } from './vault.ts'
 
 import type { Accepted, Confirm, TeamKeys } from './team-proof.ts'
 
@@ -17,29 +17,20 @@ export type TeamMemory = {
 }
 type Own = { deviceId: string; publicKey: Buffer; teams?: Record<string, TeamMemory> }
 
-let writing: Promise<unknown> = Promise.resolve()
-
-/** Changes what `deviceId` remembers of a team. One at a time: every team shares one record. */
-export function remember(
+/** Changes what `deviceId` remembers of a team. */
+export async function remember(
   deviceId: string,
   teamId: string,
   change: (now: TeamMemory) => TeamMemory,
 ): Promise<TeamMemory> {
-  const write = writing.then(async () => {
-    const device = await loadDevice()
+  const device = await changeDevice(deviceId, (now) => {
+    const was = now.teams?.[teamId] ?? {}
+    const next = change(was)
 
-    if (device?.deviceId !== deviceId) throw fail('This device is no longer in your vault.')
-    const now = device.teams?.[teamId] ?? {}
-    const next = change(now)
-
-    if (next !== now) await saveDevice({ ...device, teams: { ...device.teams, [teamId]: next } })
-
-    return next
+    return next === was ? now : { ...now, teams: { ...now.teams, [teamId]: next } }
   })
 
-  writing = write.catch(() => undefined)
-
-  return write
+  return device.teams?.[teamId] ?? {}
 }
 
 /** The secret in this device's code, made when it first shows one. */

@@ -89,6 +89,7 @@ nuphos model [VALUE] [--effort E] --session ID
 nuphos stop --session ID
 nuphos vault enroll [--name N]               # add this device to your end-to-end encrypted vault
 nuphos vault devices | approve ID | remove-device ID
+nuphos vault fingerprint [--user ID]         # on a computer added from Desktop: the fingerprint to compare when approving it
 echo -n "..." | nuphos vault set NAME        # save an item; the value comes from stdin
 nuphos vault get NAME | list | rm NAME
 nuphos vault get NAME --computer [--user ID]  # on a computer added from Desktop's "Add to Vault", once approved

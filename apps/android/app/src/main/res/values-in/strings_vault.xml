@@ -36,4 +36,6 @@
     <string name="vault_too_large">Maksimal 64 KiB.</string>
     <string name="vault_key_lost">Kunci di ponsel ini tidak bisa dipakai lagi. Hapus ponsel ini lalu siapkan lagi.</string>
     <string name="vault_backend_old">Server Nuphos Anda belum mendukung penambahan item dari ponsel ini. Perbarui server atau coba lagi nanti.</string>
+    <string name="vault_compare_first">%1$s belum dikonfirmasi di ponsel ini. Setujui di daftar perangkat, lalu simpan lagi.</string>
+    <string name="vault_left_out">Item ini tidak akan dibagikan ke %1$s. Untuk menyertakan perangkat, setujui sebelum menyimpan. Aplikasi ini tidak dapat menambahkannya nanti.</string>
 </resources>

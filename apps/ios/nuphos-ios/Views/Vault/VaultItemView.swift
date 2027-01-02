@@ -135,12 +135,18 @@ struct VaultItemEditor: View {
                     }
                     .listRowBackground(Theme.surface)
                 }
-                Section("Value") {
+                Section {
                     TextEditor(text: $value)
                         .font(.system(size: 15, design: .monospaced))
                         .frame(minHeight: 160)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                } header: {
+                    Text("Value")
+                } footer: {
+                    if name == nil, !store.leftOut.isEmpty {
+                        Text("This item won’t be shared with \(store.leftOut.map(\.name).joined(separator: ", ")). To include a device, approve it before you save. This app can’t add one later.")
+                    }
                 }
                 .listRowBackground(Theme.surface)
                 if let error {

@@ -239,6 +239,13 @@ try {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByText('Saved deploy-key').waitFor()
   check('a computer cannot read an item not shared with it', (await read()).status === 404)
+
+  // It was approved elsewhere: this app shares with it once its fingerprint is compared here.
+  await shot('5-approved-elsewhere')
+  await page.getByRole('button', { name: 'Approve', exact: true }).click()
+  await confirm.getByText(fingerprint(build.publicKey)).waitFor()
+  await confirm.getByRole('button', { name: 'Approve' }).click()
+  await confirm.waitFor({ state: 'hidden' })
   await sharedWith('deploy-key').click()
   await picker.getByRole('checkbox', { name: 'Build server' }).click()
   await until('the share', async () => (await read()).status === 200)

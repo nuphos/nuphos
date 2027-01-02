@@ -239,6 +239,13 @@ enum VaultCommand {
         #[arg(long)]
         user: String,
     },
+    /// On a computer added from Desktop: print the fingerprint to compare when approving it. Run it
+    /// on the computer itself or over your own SSH.
+    Fingerprint {
+        /// Whose vault the computer was added to (default: the computer's owner).
+        #[arg(long)]
+        user: Option<String>,
+    },
     /// The team key of an end-to-end encrypted team, held by your enrolled devices.
     Team {
         #[command(subcommand)]
@@ -368,6 +375,9 @@ async fn run(args: Args) -> Result<i32> {
         }
         // A computer added to a vault from Desktop needs no sign-in of its own.
         Some(Command::Vault { command: VaultCommand::Keygen { user } }) => return vault::keygen(user).map(|_| 0),
+        Some(Command::Vault { command: VaultCommand::Fingerprint { user } }) => {
+            return vault::fingerprint_on_computer(user.clone()).map(|_| 0);
+        }
         Some(Command::Vault { command: VaultCommand::Get { name, computer: true, user } }) => {
             return vault::get_on_computer(name, user.clone()).await.map(|_| 0);
         }
@@ -437,7 +447,7 @@ async fn run(args: Args) -> Result<i32> {
             VaultCommand::RemoveDevice { device } => vault::remove_device(&ctx, &device).await,
             VaultCommand::Set { name } => vault::set(&ctx, &name).await,
             VaultCommand::Get { name, .. } => vault::get(&ctx, &name).await,
-            VaultCommand::Keygen { .. } => unreachable!("handled before sign-in"),
+            VaultCommand::Keygen { .. } | VaultCommand::Fingerprint { .. } => unreachable!("handled before sign-in"),
             VaultCommand::List => vault::list(&ctx).await,
             VaultCommand::Rm { name } => vault::remove(&ctx, &name).await,
             VaultCommand::Team { command: TeamKeyCommand::Status } => vault::team_status(&ctx).await,
@@ -879,6 +889,8 @@ mod vault_args {
         assert!(
             matches!(args.command, Some(Command::Vault { command: VaultCommand::Keygen { user } }) if user == "u1")
         );
+        let args = Args::try_parse_from(["nuphos", "vault", "fingerprint"]).unwrap();
+        assert!(matches!(args.command, Some(Command::Vault { command: VaultCommand::Fingerprint { user: None } })));
         let args = Args::try_parse_from(["nuphos", "vault", "team", "keys", "--team", "t1"]).unwrap();
         assert!(matches!(
             args.command,

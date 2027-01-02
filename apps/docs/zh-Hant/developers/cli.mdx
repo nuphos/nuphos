@@ -219,6 +219,7 @@ nuphos agent --allow-custom-acp on   # 改用 off 可再次關閉
 | --- | --- |
 | `nuphos vault enroll` | 把這台機器加入你的[保險庫](/zh-Hant/security/vault)。第一台會立即加入，之後的機器需要等待核准。`--name` 設定清單中顯示的名稱 |
 | `nuphos vault devices` | 列出你保險庫中的手機與電腦及其指紋。`*` 標示這一台 |
+| `nuphos vault fingerprint` | 在已加入保險庫的遠端電腦上執行：印出核准它時要比對的指紋。`--user` 指定它在誰的保險庫中，預設是電腦的擁有者 |
 | `nuphos vault approve <id>` | 在你核對指紋之後，讓一台等待中的手機或電腦讀取你的保險庫 |
 | `nuphos vault remove-device <id>` | 移除一台手機或電腦。項目不會重新加密，所以請更換它能讀取的所有機密 |
 | `nuphos vault set <name>` | 儲存一個項目。值從 stdin 讀取。新項目只能在這台機器上讀取。為既有項目設定新值時，會保留原本可讀取它的對象 |
