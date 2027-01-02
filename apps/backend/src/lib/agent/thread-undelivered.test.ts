@@ -407,7 +407,7 @@ test('a wake whose account lookup fails waits in the queue, then runs', async ()
   await startQueuedTurn('owner', 'target')
   const [waiting] = await listPendingUserMessages('owner', 'target')
 
-  expect(waiting?.offlineSince).toBeString()
+  expect(waiting?.uncheckedSince).toBeString()
   answers = true
   await startQueuedTurn('owner', 'target')
   await settle()
@@ -420,7 +420,7 @@ test('a lookup failing for minutes keeps the wake queued, with a longer gap', as
   uncheckedUntil(() => false)
   await enqueuePendingUserMessage('owner', 'target', {
     ...threadMessage(),
-    offlineSince: new Date(Date.now() - 10 * 60_000).toISOString(),
+    uncheckedSince: new Date(Date.now() - 10 * 60_000).toISOString(),
   })
 
   await startQueuedTurn('owner', 'target')
@@ -434,13 +434,27 @@ test('an account lookup still failing past the grace tells the sender', async ()
   uncheckedUntil(() => false)
   await enqueuePendingUserMessage('owner', 'target', {
     ...threadMessage(),
-    offlineSince: new Date(Date.now() - 61 * 60_000).toISOString(),
+    uncheckedSince: new Date(Date.now() - 61 * 60_000).toISOString(),
   })
 
   await expect(startQueuedTurn('owner', 'target')).rejects.toThrow('workspace routing')
   await settle()
   expect(await hasPendingUserMessages('owner', 'target')).toBe(false)
   expect(noticeText()).toContain('reach the model provider')
+})
+
+test('after a long lookup wait, an offline computer still gets its own grace', async () => {
+  const uncheckedSince = new Date(Date.now() - 10 * 60_000).toISOString()
+
+  offlineUntil(() => false)
+  await enqueuePendingUserMessage('owner', 'target', { ...threadMessage(), uncheckedSince })
+
+  await startQueuedTurn('owner', 'target')
+  const [waiting] = await listPendingUserMessages('owner', 'target')
+
+  expect(waiting?.offlineSince).toBeString()
+  expect(waiting?.uncheckedSince).toBe(uncheckedSince)
+  expect(notices()).toHaveLength(0)
 })
 
 test('a turn that said something before the lookup failed is not run again', async () => {

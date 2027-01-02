@@ -17,18 +17,18 @@ const LOOKUP_MAX_WAIT_MS = 2 * 60_000
 
 const waitedMs = (since?: string) => (since ? Date.now() - Date.parse(since) : 0)
 
-/** Whether `message` has waited on its computer or account lookup for less than the grace. */
-export const withinOfflineGrace = (message: PendingUserMessage, graceMs = OFFLINE_GRACE_MS) =>
-  waitedMs(message.offlineSince) < graceMs
+/** Whether `message` has waited on its computer for less than the grace. */
+export const withinOfflineGrace = (message: PendingUserMessage) =>
+  waitedMs(message.offlineSince) < OFFLINE_GRACE_MS
 
 /**
  * When to try a failed account lookup again: at once while the failure is new, then after as
  * long as it has lasted, up to two minutes. Each try reads the whole history.
  */
-export function lookupRetryAfter(error: unknown, since?: string): string | undefined {
+function lookupRetryAfter(since?: string): string | undefined {
   const waited = waitedMs(since)
 
-  if (!accountUnchecked(error) || waited < LOOKUP_QUICK_MS) return undefined
+  if (waited < LOOKUP_QUICK_MS) return undefined
 
   return new Date(Date.now() + Math.min(waited, LOOKUP_MAX_WAIT_MS)).toISOString()
 }
@@ -46,13 +46,25 @@ export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
     ? (message.offlineSince ?? new Date().toISOString())
     : undefined
 
-/** Since when a turn has waited on its computer or account lookup, if it should wait more. */
-export function reconnectingSince(error: unknown, message: PendingUserMessage) {
-  const waits = accountUnchecked(error)
-    ? withinOfflineGrace(message, config.agent.accountLookupGraceMs)
-    : agentHostAway(error) && withinOfflineGrace(message)
+/**
+ * What a turn that found its computer away or its account lookup failing waits on, if it
+ * should wait more. The two are timed apart, so a long lookup wait leaves the computer its
+ * own grace; a computer found away keeps the lookup's start. `uncheckedSince` goes on the
+ * requeued message, the rest to the requeue.
+ */
+export function waitingOn(error: unknown, message: PendingUserMessage) {
+  const now = new Date().toISOString()
 
-  return waits ? (message.offlineSince ?? new Date().toISOString()) : undefined
+  if (accountUnchecked(error)) {
+    const uncheckedSince = message.uncheckedSince ?? now
+
+    return waitedMs(uncheckedSince) < config.agent.accountLookupGraceMs
+      ? { uncheckedSince, retryAfter: lookupRetryAfter(uncheckedSince) }
+      : undefined
+  }
+  if (!agentHostAway(error) || !withinOfflineGrace(message)) return undefined
+
+  return { offlineSince: message.offlineSince ?? now, uncheckedSince: message.uncheckedSince }
 }
 
 // Timed out, too early, rate limited: each passes with time, however long it takes.
