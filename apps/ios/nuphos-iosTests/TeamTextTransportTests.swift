@@ -408,6 +408,21 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func wordsThatCameWithTheMarkOfWhatCannotBeOpenedAreReadWithoutIt() async throws {
+        try await signedIn {
+            let quoted = TeamText.unreadable + "quoted"
+            Backend.reply = #"{"text":"\#(quoted)","other":"\#(try sealed(quoted))","moved":"\#(try sealed("SECRET", "s-9"))"}"#
+            let read = try object(try await call("GET", "conversations/s-1").text)
+            #expect(read["text"] as? String == "quoted")
+            #expect(read["other"] as? String == "quoted")
+            #expect((read["moved"] as? String)?.hasPrefix(TeamText.unreadable) == true)
+            // Nothing in it is sealed, as in a team that does not encrypt.
+            Backend.reply = #"{"text":"\#(quoted)"}"#
+            let plain = try await call("GET", "conversations/s-1").text
+            #expect(plain == #"{"text":"quoted"}"#)
+        }
+    }
+
     @Test func anUnlockThatWasDeclinedIsAskedForAgainOnlyToSend() async throws {
         try await signedIn {
             host.held = .init(missing: .locked)

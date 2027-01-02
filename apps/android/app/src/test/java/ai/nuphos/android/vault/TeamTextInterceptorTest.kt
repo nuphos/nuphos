@@ -334,6 +334,17 @@ class TeamTextInterceptorTest {
         assertTrue(sent.all { it.first.method == "GET" })
     }
 
+    @Test fun `words that came with the mark of what cannot be opened are read without it`() {
+        val quoted = TeamText.UNREADABLE + "quoted"
+        reply = """{"text":"$quoted","other":"${sealed(quoted)}","moved":"${sealed("SECRET", "s-9")}"}"""
+        val read = Http.json.parseToJsonElement(call("GET", "conversations/s-1").second) as JsonObject
+        assertEquals(listOf("quoted", "quoted"), listOf("text", "other").map { (read.getValue(it) as JsonPrimitive).content })
+        assertTrue((read.getValue("moved") as JsonPrimitive).content.startsWith(TeamText.UNREADABLE))
+        // Nothing in it is sealed, as in a team that does not encrypt.
+        reply = """{"text":"$quoted"}"""
+        assertEquals("""{"text":"quoted"}""", call("GET", "conversations/s-1").second)
+    }
+
     @Test fun `an unlock that was declined is asked for again only to send`() {
         hold(TeamKeys.Held(emptyMap(), TeamKeys.Missing.Locked))
         reply = """{"text":"${sealed("words")}"}"""

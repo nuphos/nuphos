@@ -6,6 +6,8 @@ import Foundation
 nonisolated struct TeamText {
     /// Starts a text that stands for one that did not open. Invisible, and never sent anywhere.
     static let unreadable = "\u{2063}\u{2063}"
+    /// `text` as it came, without `unreadable`: only what this device could not open starts with it.
+    static func unmarked(_ text: String) -> String { text.replacingOccurrences(of: unreadable, with: "", options: .literal) }
     static let mark = "e2e1."
     /// Starts a title or a Bot's name. They are sealed for one place, not for their conversation, so one opens
     /// wherever it is quoted: a list, a card, a mention.
@@ -209,12 +211,12 @@ nonisolated struct TeamText {
 
     private func openRun(_ run: [String], at place: TeamEnvelope.Place) -> String {
         do {
-            return try run.map { one in
+            return try Self.unmarked(run.map { one in
                 try TeamEnvelope.open(one, at: place) { version in
                     guard let key = keys[version] else { throw NoKey() }
                     return key
                 }
-            }.joined()
+            }.joined())
         } catch is NoKey {
             return Self.unreadable + noKey
         } catch {
