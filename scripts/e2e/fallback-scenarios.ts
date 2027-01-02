@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { agentLog } from './agent-log.ts'
-import { joinTeam } from './dashboard-scenarios.ts'
+import { joinTeam } from './members.ts'
 import { until } from './processes.ts'
 
 import type { Stack } from './stack.ts'

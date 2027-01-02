@@ -8,7 +8,6 @@ import type {
   AwsS3Detail,
   CloudflareResourceDetailRef,
   LinearNavState,
-  NuphosDashboardRef,
 } from '../../lib/appRoutes'
 import type { DetailTarget } from '../../views/DetailView'
 
@@ -67,39 +66,6 @@ export function useTabDetailSetters(tabId: string, updateTab: UpdateWorkspaceTab
     },
     [tabId, updateTab],
   )
-  const setNuphosDashboard = useCallback(
-    (nuphosDashboard: NuphosDashboardRef | null) => {
-      updateTab(tabId, (cur) => {
-        const a = cur.nuphosDashboard ?? null
-        const b = nuphosDashboard
-        // Same-check: the view re-reports on every dashboard-list reload, and a
-        // no-op tab update per poll would churn every consumer of tab state.
-        const same =
-          (a === null && b === null) ||
-          (a !== null &&
-            b !== null &&
-            a.dashboardId === b.dashboardId &&
-            a.dashboardName === b.dashboardName &&
-            JSON.stringify(a.viewRange) === JSON.stringify(b.viewRange))
-
-        return same ? cur : { ...cur, nuphosDashboard }
-      })
-    },
-    [tabId, updateTab],
-  )
-  const setNuphosDashboards = useCallback(
-    (nuphosDashboards: { id: string; name: string }[]) => {
-      updateTab(tabId, (cur) => {
-        const a = cur.nuphosDashboards
-        const same =
-          a?.length === nuphosDashboards.length &&
-          a.every((d, i) => d.id === nuphosDashboards[i].id && d.name === nuphosDashboards[i].name)
-
-        return same ? cur : { ...cur, nuphosDashboards }
-      })
-    },
-    [tabId, updateTab],
-  )
   const setLinearNav = useCallback(
     (linearNav: LinearNavState) => {
       updateTab(tabId, (cur) => withLinearNav(cur, linearNav))
@@ -132,8 +98,6 @@ export function useTabDetailSetters(tabId: string, updateTab: UpdateWorkspaceTab
     setAwsDetail,
     setArchitectureDetail,
     setDesignDetail,
-    setNuphosDashboard,
-    setNuphosDashboards,
     setLinearNav,
     setCloudflareDetail,
   }

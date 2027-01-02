@@ -1,6 +1,6 @@
 {
   "name": "nuphos-backend",
-  "version": "0.214.0",
+  "version": "0.215.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,8 +16,7 @@
     "skills:backfill-metadata": "bun scripts/backfill-skill-metadata.ts",
     "skills:reconcile-mutations": "bun scripts/reconcile-skill-mutations.ts",
     "sonarqube:fixture": "bash scripts/scan-sonarqube-fixture.sh",
-    "billing:backfill-cache-write": "bun scripts/backfill-cache-write-tokens.ts",
-    "billing:reconcile-vertex": "bun scripts/reconcile-vertex-billing.ts"
+    "billing:backfill-cache-write": "bun scripts/backfill-cache-write-tokens.ts"
   },
   "dependencies": {
     "@alicloud/cs20151215": "^7.0.1",

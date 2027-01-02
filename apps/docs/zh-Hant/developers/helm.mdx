@@ -418,7 +418,7 @@ Nuphos 會要求 `read,write` scopes。
 
 ### Lark 與飛書
 
-這兩者沒有全伺服器共用的 App 金鑰。每個團隊在 Lark 或飛書中建立自己的自建應用程式，並在 Nuphos 中輸入它。在該應用程式中，把事件請求 URL 設為 `https://api.example.com/lark/events/<app-id>`，設定一個 Encrypt Key，並訂閱 `im.message.receive_v1`、`im.chat.member.bot.added_v1` 與 `im.chat.member.bot.deleted_v1`。該應用程式至少需要 `im:message:send_as_bot`、`im:resource` 與 `contact:read`。
+這兩者沒有全伺服器共用的 App 金鑰。每個團隊在 Lark 或飛書中建立自己的自建應用程式，並在 Nuphos 中輸入它。在該應用程式中，把事件請求 URL 設為 `https://api.example.com/lark/events/<app-id>`，設定一個 Encrypt Key，並訂閱 `im.message.receive_v1`、`im.chat.member.bot.added_v1` 與 `im.chat.member.bot.deleted_v1`。該應用程式至少需要 `im:message:send_as_bot`、`im:message:readonly`、`im:resource` 與 `contact:read`。
 
 在伺服器上，把 `LARK_TOKEN_ENCRYPTION_KEY` 設為一把加密金鑰。未設定時改用 `LINEAR_TOKEN_ENCRYPTION_KEY`。
 

@@ -34,3 +34,6 @@ If the bot says it could not attach files and asks for the `im:resource`
 permission, the app was most likely connected with an earlier version of the
 wizard, which did not request it. Add it under **Permissions & Scopes** in the developer console and
 publish a new version; you do not need to reconnect the app in Nuphos.
+
+If the bot cannot read images or files that people send it, add
+`im:message:readonly` in the same place and publish a new version.

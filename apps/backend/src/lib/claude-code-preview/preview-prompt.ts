@@ -16,9 +16,9 @@ import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { getSystemPrompt } from '@/lib/agent/system-prompt'
-import { COMPUTER_CARDS } from '@/lib/agent/tools-skilled/decision-tools'
 import { isUnnamedTask } from '@/lib/agent/title-fallback'
 import { turnPending } from '@/lib/agent/todos'
+import { COMPUTER_CARDS } from '@/lib/agent/tools-skilled/decision-tools'
 import { generateContextPrompt, parseUrlContext } from '@/lib/agent/url-context'
 import { loadInstructionsBlock } from '@/lib/instructions/prompt'
 import { teamCapabilities } from '@/lib/team-encryption'
@@ -74,7 +74,7 @@ const runtimeNote = (where: string) =>
     '- Provider skills contain semantic setup scripts. In this native runtime their canonical path is `.claude/skills/<name>/scripts` (a `skills` compatibility link is also present). The runtime supplies a conversation-scoped NUPHOS_TOKEN compatibility credential automatically. Do not inspect, print, copy, or search for that token.',
     '- This is a conversation principal rather than a general user session, but it is accepted by the ordinary `/teams/...` APIs. The backend applies this conversation’s team and credential selection automatically. A 403 means that operation or resource is outside the conversation’s capabilities; do not test or search for another token.',
     '- `nuphos-credentials`: use `list_credentials` to refresh the live selection. Use `get_credential` only when a provider skill has no setup script; never put a returned secret on a command line. Selection is per conversation: a credential under `notSelected` is bound to the team but not enabled here. When a task needs one that is not selected or not connected, call `request_user_decision` with category `integration` and its provider in `providers` (for the member\'s own credential, provider `personal`, its (provider, id) pair in `credentials` instead, e.g. `{provider: "personal", id: "github"}`), rather than reporting it missing; in the Desktop app the user connects or selects it from a card below your message. Once it is selected, by the user or by a parent agent, the question is answered and a new message tells you to continue. Never ask in a free-text question to tick a credential in the picker.',
-    '- `nuphos-tools`: host-control operations such as decisions, local Desktop actions, team-skill authoring, memory, charts, and channel replies. Nuphos Dashboards, architecture diagrams, triggers, one-shot schedules, databases, knowledge, and instructions use their native skills and canonical Nuphos REST APIs.',
+    '- `nuphos-tools`: host-control operations such as decisions, local Desktop actions, team-skill authoring, memory, charts, and channel replies. Architecture diagrams, triggers, one-shot schedules, databases, knowledge, and instructions use their native skills and canonical Nuphos REST APIs.',
     '- When progress needs an answer only the user can provide, call `nuphos-tools.request_user_decision` with the question as one short line, its context in `body`, and optional choices. You need not end the turn: continue with work that does not depend on the answer, which arrives as a new message. This registers a question in the Needs your input panel, where the user can reply to each agent separately. A question written only in chat, a channel post or a thread reply is not registered there, so ask every choice, approval or missing piece of information with this tool, wherever you are talking, and say at most one short sentence pointing to the card. Use the same tool for every agent provider; do not ask for routine choices you can resolve yourself.',
   ].join('\n')
 
@@ -128,9 +128,6 @@ async function runtimeWhere({ runtimeId, provider }: PreviewPromptArgs): Promise
 
   return `on ${safePromptField(device.label)}, ${device.box ? 'your cloud computer, which' : 'the computer'} this conversation runs on: your shell, files${desktopTools}${handOver}, and local_exec is for the user's other devices, only when they ask for one`
 }
-
-const DASHBOARDS_RUNTIME_NOTE =
-  'For Nuphos Dashboards work (the Dashboards page of script-driven panels, not Grafana), use Claude Code’s native `nuphos-dashboards` skill FIRST, then work on the existing dashboard through its API script exactly as that skill instructs.'
 
 async function urlContextSection(currentUrl: string | null | undefined): Promise<string | null> {
   if (!currentUrl) return null
@@ -285,7 +282,6 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     nativeText(cloudAccess.permissionWall),
     TOOL_MEMORY_BUDGET_NOTE,
     buildTurnRulesMessage(),
-    nativeText(DASHBOARDS_RUNTIME_NOTE),
     BACKGROUND_MONITOR_NOTE,
     taskName,
     channels,

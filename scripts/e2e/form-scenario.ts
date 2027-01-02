@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { agentEvents, agentLog } from './agent-log.ts'
 import { appDeviceId } from './backend-log.ts'
 import { freePorts, logPath, until } from './processes.ts'
-import { pickAgent } from './ui.ts'
+import { pickAgent, pickNewTask } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Page } from 'playwright-core'
@@ -73,7 +73,7 @@ export const formScenario = {
       // offers it from here on only: with it, the backend also reads a runtime's models another way.
       await stack.restartAgentHost(undefined, `panel=${process.execPath} ${PANEL_JOB}`)
       await page.getByRole('tab', { name: 'Tasks' }).click()
-      await page.getByRole('button', { name: 'New task', exact: true }).click()
+      await pickNewTask(page)
       // An earlier scenario may have left the other agent as the one a new Task starts on, and
       // the host restarted above is listed again a moment later: that redraw closes an open
       // submenu, and nothing reopens it, so a pick it catches starts over on a fresh menu.

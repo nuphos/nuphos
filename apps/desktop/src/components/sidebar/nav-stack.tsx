@@ -239,17 +239,14 @@ export function SidebarBackControl({
 }
 
 /**
- * Collapse/expand toggle that lives just right of the macOS traffic lights.
- * Shared by the sidebar titlebar (expanded) and the tab strip (collapsed) so
- * the control keeps the same look and screen position across both states.
+ * Expand button for the collapsed sidebar, just right of the macOS traffic
+ * lights. Shared by whichever header takes over that corner.
  */
 export function SidebarToggleButton({
-  collapsed,
   compact = false,
   onClick,
   className,
 }: {
-  collapsed: boolean
   compact?: boolean
   onClick: () => void
   className?: string
@@ -258,7 +255,7 @@ export function SidebarToggleButton({
     <Tooltip
       content={
         <span className="inline-flex items-center gap-1.5">
-          {collapsed ? t('Show sidebar') : t('Hide sidebar')} <Kbd combo="mod+b" />
+          {t('Show sidebar')} <Kbd combo="mod+b" />
         </span>
       }
     >
@@ -270,8 +267,8 @@ export function SidebarToggleButton({
           compact ? 'size-7' : 'size-8',
           className,
         )}
-        aria-label={collapsed ? t('Show sidebar') : t('Hide sidebar')}
-        aria-pressed={!collapsed}
+        aria-label={t('Show sidebar')}
+        aria-pressed={false}
       >
         <PanelLeft className="w-[15px] h-[15px]" strokeWidth={1.5} />
       </button>

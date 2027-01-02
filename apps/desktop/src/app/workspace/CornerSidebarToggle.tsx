@@ -20,11 +20,7 @@ export function CornerSidebarToggle() {
 
   return (
     <div className="titlebar-no-drag mr-1 flex flex-shrink-0 items-center">
-      <SidebarToggleButton
-        collapsed
-        onClick={pane.toggleSidebarCollapsed}
-        className="flex-shrink-0"
-      />
+      <SidebarToggleButton onClick={pane.toggleSidebarCollapsed} className="flex-shrink-0" />
       <CollapsedSidebarControls />
     </div>
   )

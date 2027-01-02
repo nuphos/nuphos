@@ -27,6 +27,12 @@
     <string name="chats_empty_title">No Bots yet</string>
     <string name="chats_empty_body">A Bot is a teammate you chat with and hand work to. Tap + to make your first one.</string>
     <string name="chats_more_actions">More actions</string>
+    <string name="chats_search">Search</string>
+    <string name="chats_search_placeholder">Find in conversation</string>
+    <string name="chats_search_loading">Loading earlier messages…</string>
+    <string name="chats_search_failed">Could not load earlier messages</string>
+    <string name="chats_search_none">No matches</string>
+    <string name="chats_search_unreadable">Some messages could not be decrypted, so they were not searched.</string>
     <string name="chats_is_typing">%1$s is typing</string>
     <string name="chats_is_thinking">%1$s is thinking</string>
     <string name="chats_working_two">%1$s and %2$s are working…</string>

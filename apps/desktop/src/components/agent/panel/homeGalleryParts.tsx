@@ -14,9 +14,8 @@ import { GalleryTile } from './homeCardTile'
 import { tabStep, useTabsOrientation } from './homeGalleryKeys'
 import { GalleryPanelPicker } from './homeGalleryPanels'
 
-import type { HomeLayout } from '../../../types/team.ts'
+import type { HomeLayout, HomeRunner } from '../../../types/team.ts'
 import type { HomeCardEntry, HomeCardFilter } from './homeCardCatalog'
-import type { HomePin } from './homePins'
 import type { RefObject } from 'react'
 
 /** The search and the category tabs, down the side or across the top when narrow. */
@@ -194,7 +193,7 @@ export function GalleryCards({
   )
 }
 
-/** The dashboard panel picker in place of the cards, with a way back to them. */
+/** The Board panel picker in place of the cards, with a way back to them. */
 export function GalleryPanels({
   teamId,
   layout,
@@ -203,7 +202,7 @@ export function GalleryPanels({
 }: {
   teamId: string
   layout: HomeLayout
-  onToggle: (pin: HomePin) => void
+  onToggle: (pin: HomeRunner) => void
   onBack: () => void
 }) {
   return (

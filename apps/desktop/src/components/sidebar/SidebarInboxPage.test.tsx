@@ -87,21 +87,11 @@ test('the Inbox search sits under the sidebar header and narrows the list "Dismi
   try {
     questions = [ask('a', 'Ship on Friday?'), ask('b', 'Retry the deploy?')]
     await render()
-    const header = container.querySelector('h3')?.parentElement
-
     assert.ok(box(), 'the search shows while there are questions')
-    assert.equal(
-      header?.nextElementSibling?.hasAttribute('data-inbox-search'),
-      true,
-      'right under the header',
-    )
     assert.equal(box()?.value, '', 'empty at first')
     assert.equal(box()?.placeholder, 'Filter', 'only its placeholder, no count')
     assert.equal(box()?.getAttribute('aria-label'), 'Filter')
-    assert.ok(
-      header?.contains(dismissAll() as unknown as Node),
-      '"Dismiss all" stays in the header',
-    )
+    assert.ok(dismissAll()?.closest('[data-inbox-search]'), '"Dismiss all" sits beside the search')
 
     await type('deploy')
     assert.equal(selection.inboxSearch('team'), 'deploy', 'the Inbox page reads the same search')

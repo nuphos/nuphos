@@ -31,12 +31,24 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot faces as data', () => {
     await closeDb()
   })
 
-  test('the built-in faces are stored, and seeding again keeps an admin change', async () => {
+  test('seeding again updates the picture of a built-in face and keeps who may pick it', async () => {
+    const builtIn = await Bun.file(new URL('./bot-faces/05-rembrandt.svg', import.meta.url)).text()
+
     expect(await pickableFaces(teamId.toHexString())).toHaveLength(29)
-    expect(await faceSvg('05-rembrandt')).toContain('<svg')
-    await upsertFace('05-rembrandt', { svg: '<svg id="changed"/>' })
+    expect(await faceSvg('05-rembrandt')).toBe(builtIn)
+    await upsertFace('05-rembrandt', {
+      svg: '<svg id="older-version"/>',
+      defaultAvailableToAllTeams: false,
+    })
     await seedBotFaces()
-    expect(await faceSvg('05-rembrandt')).toBe('<svg id="changed"/>')
+    expect(await faceSvg('05-rembrandt')).toBe(builtIn)
+    expect(await faceUnavailable(teamId.toHexString(), '05-rembrandt')).toBe(true)
+  })
+
+  test('seeding again leaves a face an admin added alone', async () => {
+    await upsertFace('33-own', { svg: '<svg id="own"/>' })
+    await seedBotFaces()
+    expect(await faceSvg('33-own')).toBe('<svg id="own"/>')
   })
 
   test('seeding writes every face in one batch', async () => {

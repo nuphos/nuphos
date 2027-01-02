@@ -89,7 +89,7 @@ final class BotHeaderUITests: XCTestCase {
                       "A group chat lost its sender line")
         XCTAssertTrue(app.collectionViews["chat.transcript"].staticTexts["Trip planner"].firstMatch.exists,
                       "A group chat no longer names the Bot")
-        XCTAssertFalse(app.buttons["chat.more"].exists, "A group chat has a More with nothing in it")
+        XCTAssertTrue(app.buttons["chat.more"].exists, "A group chat lost its More, where Search is")
         XCTAssertTrue(app.buttons["bot-details-entry"].exists, "A group chat lost its header capsule")
         shot("bot-header-group")
     }

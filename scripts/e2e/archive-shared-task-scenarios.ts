@@ -2,8 +2,8 @@
 // The teammates set things up and speak through the API; the signed-in person archives in the app.
 import { randomUUID } from 'node:crypto'
 
-import { joinTeam } from './dashboard-scenarios.ts'
 import { listed, rest, rowOf } from './leave-helpers.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 import { invite, laptopOnline, myId, onLaptop, say, sharedTask } from './shared-task-helpers.ts'
 

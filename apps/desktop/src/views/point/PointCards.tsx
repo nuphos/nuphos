@@ -16,7 +16,7 @@ import { t } from '../../i18n'
 
 import { Hint, Hints, QuestionField, ROUND, SURFACE } from './pointParts'
 
-import type { AskableBot } from '../../dashboards/askBot'
+import type { AskableBot } from './askableBots'
 import type { SentInto } from './pointTarget'
 import type { LucideIcon } from 'lucide-react'
 

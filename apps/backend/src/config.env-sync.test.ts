@@ -79,7 +79,6 @@ const SCRIPTS_BYPASS_ALLOWLIST = new Set([
   // the kind of var that should NOT be in config.ts or .env.example.
   'scripts/agent-drive.ts',
   'scripts/test-deploy-flow.ts',
-  'scripts/xtrace-webhook.ts',
 ])
 
 /**

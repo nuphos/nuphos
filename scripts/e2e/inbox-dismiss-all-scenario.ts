@@ -1,4 +1,4 @@
-// "Dismiss all" in the sidebar's Inbox header, through the real routes: Cancel keeps every question, else each asker is told.
+// "Dismiss all" beside the sidebar's Inbox filter, through the real routes: Cancel keeps every question, else each asker is told.
 import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'

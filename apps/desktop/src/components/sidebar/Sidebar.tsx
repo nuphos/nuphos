@@ -5,16 +5,17 @@ import { RenameConversationDialog } from '../agent/panel/ConversationTitleEditor
 import { openBotChannel } from '../channels/botChannel'
 import { SIDEBAR_PANEL_PADDING_CLASS } from '../SidebarNavItem'
 
-import { isChatSection, withChatSections, withSectionActions } from './chat-sections'
+import { isChatSection, withChatSections } from './chat-sections'
 import { SidebarHeader } from './header'
 import { SidebarItemContextMenu } from './item-context-menu'
 import { SidebarBackControl, SidebarNavStack } from './nav-stack'
 import { useOpenChatPage } from './open-chat-page'
 import { SidebarIdentitySelector } from './parts'
 import { useRowConfirms } from './row-confirms'
-import { chatSectionActions, useProjectRows } from './section-actions'
+import { useProjectRows } from './section-actions'
 import { SidebarSectionList } from './sections-list'
 import { teamSections } from './sections-services'
+import { SidebarAddButton } from './SidebarAddButton'
 import { SidebarFooter } from './SidebarFooter'
 import { SidebarTeamPages } from './SidebarTeamPages'
 import { settingsBackTarget } from './types'
@@ -45,11 +46,6 @@ export const Sidebar = memo(function Sidebar({
   teamSegment,
   identitySegment,
   repositoryNav,
-  canGoBack = false,
-  canGoForward = false,
-  history,
-  onBack,
-  onForward,
   onSidebarBack,
   hierarchy,
   onOpenComputers,
@@ -131,12 +127,9 @@ export const Sidebar = memo(function Sidebar({
   if (dynamicNavigation && teamView && favoriteItems.length > 0) {
     renderSections.splice(1, 0, { title: 'Favorites', items: favoriteItems })
   }
-  const sidebarSections = withSectionActions(
-    dynamicNavigation
-      ? renderSections
-      : renderSections.filter((section, index) => index === 0 || isChatSection(section)),
-    chatSectionActions(teamId, onSelect),
-  )
+  const sidebarSections = dynamicNavigation
+    ? renderSections
+    : renderSections.filter((section, index) => index === 0 || isChatSection(section))
 
   useChatNavKeys(
     teamView
@@ -209,15 +202,13 @@ export const Sidebar = memo(function Sidebar({
           )}
           <SidebarHeader
             collapsed={collapsed}
-            stats={{ teamId: scope.teamId, active, agentSessionId, onSelect }}
-            onToggleCollapse={onToggleCollapse}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            onBack={onBack}
-            onForward={onForward}
-            history={history}
-            chatOf={(id) => agentSessions.find((chat) => chat.sessionId === id)}
+            boards={{ active, onSelect }}
             onSearch={onSearch}
+            add={
+              teamView && (
+                <SidebarAddButton page={sidebarPage} teamId={teamId} onSelect={projects.select} />
+              )
+            }
           />
           {teamView ? (
             <SidebarTeamPages
@@ -269,6 +260,7 @@ export const Sidebar = memo(function Sidebar({
             onOpenComputers={onOpenComputers}
             onOpenTeamSettings={onOpenSettings}
             onOpenMyPreferences={onOpenMyPreferences}
+            onHideSidebar={collapsed ? undefined : onToggleCollapse}
           />
         </aside>
       </div>

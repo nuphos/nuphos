@@ -2,8 +2,8 @@
 // The teammate sets things up through the API; the signed-in person leaves in the app.
 import { randomUUID } from 'node:crypto'
 
-import { joinTeam } from './dashboard-scenarios.ts'
 import { bothMenus, listed, rest, rowOf, stillGoneAfterReload } from './leave-helpers.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 import {
   invite,

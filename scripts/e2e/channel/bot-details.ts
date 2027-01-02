@@ -3,8 +3,8 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-import { joinTeam } from '../dashboard-scenarios.ts'
 import { LAPTOP, laptopOnline } from '../laptop-fixture.ts'
+import { joinTeam } from '../members.ts'
 import { artifacts } from '../processes.ts'
 import {
   botDetailsToggle,

@@ -198,10 +198,10 @@ object NuphosApi {
         transport = client,
     )
 
-    /** The 100 messages before the index [before]: only the messages and the index of the first are set. */
-    suspend fun messagesBefore(token: String, teamId: String, sessionId: String, before: Int): AgentConversationDetail {
+    /** The [limit] messages before the index [before]: only the messages and the index of the first are set. */
+    suspend fun messagesBefore(token: String, teamId: String, sessionId: String, before: Int, limit: Int = 100): AgentConversationDetail {
         val page: MessagesPage = get(
-            "agent/conversations/$sessionId/messages", token, listOf("teamId" to teamId, "before" to before.toString()),
+            "agent/conversations/$sessionId/messages", token, listOf("teamId" to teamId, "before" to before.toString(), "limit" to limit.toString()),
             timeoutSeconds = 20, forbiddenIsUnauthorized = false,
         )
         return AgentConversationDetail(messages = page.messages, messagesFirstIndex = page.firstIndex)

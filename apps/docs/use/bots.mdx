@@ -11,7 +11,7 @@ A **Bot** is a teammate that remembers your work. It has a name and a face, belo
 
 <Steps>
   <Step title="Open the New Bot dialog">
-    In the sidebar, select **+** next to **Bots**, then select **New Bot**. If
+    In the sidebar, open the **Bots** tab, select **+** at the top, then select **New Bot**. If
     you don’t have a Bot yet, select **Start with your first Bot**.
   </Step>
   <Step title="Give it a name and a face">
@@ -42,7 +42,7 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 </Frame>
 
 <Tip>
-  The **+** menu next to **Bots** also has **Start from a template…**, to
+  The **+** menu on the **Bots** tab also has **Start from a template…**, to
   start from a ready-made Bot (see [Start from a template](#start-from-a-template)),
   and **Import from another app…**, to bring your Bots over from Grok Bot or Orca.
   You can also turn an existing Task into a Bot at any time — see
@@ -80,7 +80,7 @@ first.
 
 <Steps>
   <Step title="Open the templates">
-    In the sidebar, select **+** next to **Bots**, then select **Start from a
+    In the sidebar, open the **Bots** tab, select **+** at the top, then select **Start from a
     template…**. If you don’t have a Bot yet, select **Start from a template**
     instead.
   </Step>
@@ -117,7 +117,7 @@ them in one Group Chat.
     every draft.”
   </Step>
   <Step title="Create the Group Chat">
-    Select **+** next to **Bots**, then select **New Group Chat**. Pick the
+    Open the **Bots** tab, select **+** at the top, then select **New Group Chat**. Pick the
     Bots and any teammates who should join, then select **Create**.
   </Step>
   <Step title="Point messages at a Bot">
@@ -292,6 +292,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 
 - A face with `defaultAvailableToAllTeams` set to `true` can be picked by every team.
 - Otherwise only teams whose `availableFaces` includes it can see and pick it.
+- Each backend start restores the pictures of the built-in faces. To use your own picture, add it under a new name. Who can pick a built-in face stays as you set it.
 - A Bot that already wears a face keeps it, even if the team can no longer pick it.
 - Desktop loads every face from the backend. Against a backend that predates this feature, `/bot-faces` returns 404, so every Bot face is a broken image, and `/agent/bot-faces` returns 404, so the face picker is empty except for the face a Bot already wears. When you self-host, Desktop updates itself soon after a release, so upgrade the backend as soon as a new Desktop ships.
 - iOS and Android keep their faces bundled, but their pickers also list only the faces the team can pick. When the list cannot be read, for example offline, they show every bundled face. A face added as data is not bundled, so their pickers never list it, and a Bot wearing it shows its default face there and in [Google Meet](/connectors/google-meet) calls.
@@ -329,7 +330,7 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
   See [Access control](/security/access-control).
 </Warning>
 
-To chat with a teammate’s public Bot, select **+** next to **Bots** in the sidebar, then **Add a public Bot**, and pick the Bot. Its chat opens like a chat with your own Bot. Picking a Bot you already chat with opens that chat again instead of starting another. The Bot’s owner can view the chat.
+To chat with a teammate’s public Bot, open the **Bots** tab, select **+** at the top of the sidebar, then **Add a public Bot**, and pick the Bot. Its chat opens like a chat with your own Bot. Picking a Bot you already chat with opens that chat again instead of starting another. The Bot’s owner can view the chat.
 
 When you turn **Public** off again:
 

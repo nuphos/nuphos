@@ -12,7 +12,6 @@ import {
   gridFor,
   mergeRepoReads,
   metricKey,
-  panelKey,
   repoKey,
   starterLayout,
   toggleItem,
@@ -87,17 +86,11 @@ test('toggleItem adds a missing entry and removes a present one by key', () => {
 
   assert.deepEqual(toggleItem([a], b, repoKey), [a, b])
   assert.deepEqual(toggleItem([a, b], { ...a }, repoKey), [b])
-
-  const p = { dashboardId: 'd1', panelId: 'p1' }
-  const q = { dashboardId: 'd2', panelId: 'p1' }
-
-  assert.deepEqual(toggleItem([p], q, panelKey), [p, q])
-  assert.deepEqual(toggleItem([p, q], { ...p }, panelKey), [q])
 })
 
 test('gridFor keeps saved places, puts new cards in the first free spot, and drops removed ones', () => {
   const grid = gridFor(
-    ['team', 'pulls', 'panel:d/p', 'gh:new'],
+    ['team', 'pulls', 'runner:b/i', 'gh:new'],
     [
       { i: 'team', x: 0, y: 0, w: 12, h: 8 },
       { i: 'ci', x: 6, y: 8, w: 6, h: 7 },
@@ -109,7 +102,7 @@ test('gridFor keeps saved places, puts new cards in the first free spot, and dro
     // The removed CI card's place is free again, so the panel moves in beside
     // the pull requests instead of going below them.
     { i: 'pulls', x: 0, y: 8, w: 6, h: 4 },
-    { i: 'panel:d/p', x: 6, y: 8, w: 6, h: 6 },
+    { i: 'runner:b/i', x: 6, y: 8, w: 6, h: 6 },
     // Under the shorter pull requests card, which frees up first.
     { i: 'gh:new', x: 0, y: 12, w: 6, h: 4 },
   ])
@@ -155,7 +148,7 @@ test('fitOldSizes shrinks only cards still at an old default size, once', () => 
       { i: 'gh:a', x: 0, y: 8, w: 6, h: 7 },
       // Resized by the member: kept.
       { i: 'gh:b', x: 6, y: 8, w: 6, h: 9 },
-      { i: 'panel:d/p', x: 0, y: 15, w: 6, h: 6 },
+      { i: 'runner:b/i', x: 0, y: 15, w: 6, h: 6 },
     ],
   }
 
@@ -163,7 +156,7 @@ test('fitOldSizes shrinks only cards still at an old default size, once', () => 
     { i: 'team', x: 0, y: 0, w: 12, h: 6 },
     { i: 'gh:a', x: 0, y: 8, w: 6, h: 4 },
     { i: 'gh:b', x: 6, y: 8, w: 6, h: 9 },
-    { i: 'panel:d/p', x: 0, y: 15, w: 6, h: 6 },
+    { i: 'runner:b/i', x: 0, y: 15, w: 6, h: 6 },
   ])
   // A team card that would need more rows than before is not grown over the cards below.
   assert.equal(fitOldSizes(old, 10).grid?.[0]?.h, 8)
@@ -198,7 +191,7 @@ test('cardLabel names each kind of card', () => {
 
   assert.equal(cardLabel(layout, 'team'), 'Team activity')
   assert.equal(cardLabel(layout, 'gh:x'), 'CI · Failing')
-  assert.equal(cardLabel(layout, 'panel:d/p'), 'Pinned panel')
+  assert.equal(cardLabel(layout, 'runner:b/i'), 'Pinned panel')
   assert.equal(cardLabel(layout, 'runner:b/r'), 'Pinned panel')
   // A metric card's grip reads by its title, never its key.
   assert.equal(cardLabel(layout, 'metric:streak:m1'), 'Streak')
@@ -259,21 +252,20 @@ test('a failed repository read keeps its last rows and is reported', () => {
 
 test('a starter layout adds only what the team already has data for', () => {
   const repo = { installationId: 1, fullName: 'o/app' }
-  const pin = { dashboardId: 'd', panelId: 'p' }
 
-  assert.deepEqual(starterLayout({ repo: null, hasPulls: false, hasRuns: false, panels: [] }), {
+  assert.deepEqual(starterLayout({ repo: null, hasPulls: false, hasRuns: false }), {
     team: true,
     github: [],
     panels: [],
     metrics: [],
   })
-  assert.deepEqual(starterLayout({ repo, hasPulls: false, hasRuns: true, panels: [pin] }), {
+  assert.deepEqual(starterLayout({ repo, hasPulls: false, hasRuns: true }), {
     team: true,
     github: [{ id: 'starter-ci', kind: 'ci', repos: [repo], statuses: ['latest'] }],
-    panels: [pin],
+    panels: [],
     metrics: [],
   })
-  assert.equal(starterLayout({ repo, hasPulls: true, hasRuns: true, panels: [] }).github.length, 2)
+  assert.equal(starterLayout({ repo, hasPulls: true, hasRuns: true }).github.length, 2)
 })
 
 test('a failed member load falls back to the remembered team size, never to zero', () => {

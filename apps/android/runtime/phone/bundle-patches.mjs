@@ -12,8 +12,8 @@ function replaceOnce(source, anchor, replacement, file) {
 export function patchCodexAppServer(source, file = 'codex-acp') {
   return replaceOnce(
     source,
-    'spawn(codexPath, ["app-server"], { env: spawnEnv })',
-    'spawn(codexPath, ["app-server", ...(process.env.CODEX_CODE_MODE_HOST ? ["--code-mode-host", process.env.CODEX_CODE_MODE_HOST] : [])], { env: spawnEnv })',
+    'spawn(codexPath, ["app-server", ...args], { env: spawnEnv })',
+    'spawn(codexPath, ["app-server", ...(process.env.CODEX_CODE_MODE_HOST ? ["--code-mode-host", process.env.CODEX_CODE_MODE_HOST] : []), ...args], { env: spawnEnv })',
     file,
   )
 }

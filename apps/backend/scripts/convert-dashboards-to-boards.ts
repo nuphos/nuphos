@@ -41,7 +41,7 @@ import { creatorInTeam } from '../src/lib/boards/holder'
 import { canEditBoard } from '../src/lib/boards/visibility'
 import {
   dashboardBoard,
-  orderedPanels,
+  runnersByPanel,
   withRunnerPins,
 } from '../src/lib/dashboards/board-conversion'
 import { resolveLastSuccessfulPanelSnapshots } from '../src/lib/dashboards/exec/params'
@@ -102,12 +102,7 @@ async function movePins(
   session?: ClientSession,
 ) {
   const boardId = dashboard._id.toHexString()
-  const runnerOf = new Map(
-    orderedPanels(dashboard, panels).map((panel, index) => [
-      panel._id.toHexString(),
-      board.runners![index]!.id,
-    ]),
-  )
+  const runnerOf = runnersByPanel(dashboard, panels, board)
   const saved = await teamHomeLayouts()
     .find({ teamId: dashboard.teamId, 'layout.panels.dashboardId': boardId }, { session })
     .toArray()

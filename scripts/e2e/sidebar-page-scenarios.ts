@@ -2,6 +2,8 @@
 import { must } from './binding-access-scenarios.ts'
 import { screencast } from './question-scenarios.ts'
 
+import { pickNewTask } from './ui.ts'
+
 import type { Scenario } from './ui.ts'
 
 export const sidebarPageScenarios: Scenario[] = [
@@ -43,7 +45,7 @@ export const sidebarPageScenarios: Scenario[] = [
       for (let round = 0; round < 3; round++) {
         // Tasks with nothing open: its New task page.
         await page.getByRole('tab', { name: 'Tasks' }).click()
-        await page.getByRole('button', { name: 'New task', exact: true }).click()
+        await pickNewTask(page)
         await page.waitForTimeout(400)
         await page.getByRole('tab', { name: 'Bots' }).click()
         await page.locator('[data-sidebar-row]').filter({ hasText: 'Fold Bot' }).first().waitFor()

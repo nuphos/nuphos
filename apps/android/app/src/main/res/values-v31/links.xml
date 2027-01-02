@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- pathAdvancedPattern matches conversation links here, so the glob matches no real page. -->
+    <string name="conversation_link_glob" translatable="false">/.below-android-12</string>
+</resources>

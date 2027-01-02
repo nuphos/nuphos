@@ -60,12 +60,20 @@ board.onTheme((theme) => {})               // 'light' or 'dark'; each returns an
 
 ## Runners
 
-The page itself has no network. To show live data, add a runner: a script that runs on a schedule or on request and writes what it emits into one Board item, whose ID is the runner's ID. The page reads that item like any other. A runner runs exactly like a Dashboard panel script: on one of its author's own computers or the team's computers from Nuphos, as an ES module with the same `params`, `nuphos` and `emit` globals, the same read-only GET-only token, and the same 5-minute limit. Load the `nuphos-dashboards` skill for the full script contract and for fetching connected-account data. Differences from a panel:
+The page itself has no network. To show live data, add a runner: a script that runs on a schedule or on request and writes what it emits into one Board item, whose ID is the runner's ID. The page reads that item like any other. A runner is a script that runs on one of its author's own computers or the team's computers from Nuphos (not the conversation's workspace, so it cannot read local files), as an ES module with a 5-minute limit.
 
-- `params` is `{ teamId, boardId, runnerId }`. There is no view range, so compute any time window in the script.
-- The payload can be any JSON value; there is no `kind`. The item holds `{ output, ranAt }`. A runner's result has the same size limit as a panel's (512 KiB by default), so it can exceed the 16 KiB cap on items you write yourself; you cannot write such an item back through the items API.
-- A failed run keeps the previous `output` and adds `error: { kind, message }` to the same item, for example `timeout`, `oversize`, `invalid_output`, `runtime_unavailable` or `author_unavailable`. The next successful run clears it.
-- `cadence` is `daily`, `weekly`, `monthly` or `null` (manual only). Scheduled runs use the Dashboard slots: 00:00 UTC each day, each Monday, or the first of each month.
+### Script contract
+
+- `params` is `{ teamId, boardId, runnerId }`. Compute any time window in the script.
+- `nuphos.get(path)` is a read-only client for the Nuphos backend, with a short-lived token for the runner's author. It only allows GET requests for the credentials selected for the runner, connector metadata and `/usage`.
+- `emit(payload)` records the result; the last call wins. `export default` of the payload, or of a function returning it, works too. The payload can be any JSON value. The item holds `{ output, ranAt }`. The result is limited to 512 KiB by default, so it can exceed the 16 KiB cap on items you write yourself; you cannot write such an item back through the items API.
+- A failed run keeps the previous `output` and adds `error: { kind, message }` to the same item. The next successful run clears it. `timeout`, `oversize`, `nonzero_exit` and `invalid_output` mean fix the script. `no_runtime`, `runtime_unavailable`, `runtime_outdated`, `author_unavailable` and `not_connected` are not script bugs: report `error.message` to the user.
+
+### Connected-account data
+
+Prefer a Nuphos read endpoint when it already returns the data, and build paths from `params.teamId`. Otherwise read the selected account's team-scoped `/credentials` with `nuphos.get` and call the provider API with `fetch`. A 403 from a `/credentials` route means the account is not selected for the runner: ask the user to select it rather than working around it. Keep every provider call read-only, never emit or print a credential, and never substitute sample data or zero for data the source does not expose.
+
+- `cadence` is `daily`, `weekly`, `monthly` or `null` (manual only). Scheduled runs run at 00:00 UTC each day, each Monday, or the first of each month.
 
 ```bash
 bash "$SCRIPT" "$TEAM_ID" GET "/$BOARD_ID/runners"

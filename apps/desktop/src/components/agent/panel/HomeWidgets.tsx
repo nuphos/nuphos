@@ -10,7 +10,7 @@ import { HomeGrid } from './homeGrid'
 import { HomeMetricCard } from './homeMetricLive'
 import { DeletedPinsNotice } from './homePanelCard'
 import { pinKey, runnerKey, withoutPins } from './homePins'
-import { PinnedCard } from './homeRunnerCard'
+import { RunnerPinCard } from './homeRunnerCard'
 import { TeamActivityCard } from './homeTeamCard'
 import {
   GRID_COLUMNS,
@@ -18,14 +18,13 @@ import {
   cardLabel,
   fitOldSizes,
   metricKey,
-  panelKey,
   toggleItem,
 } from './homeWidgetSettings'
 import { useHomeLayout } from './useHomeLayout'
 import { useTeamSize } from './useTeamSize'
 
 import type { HomeCardKind } from './homeCardCatalog'
-import type { HomePin } from './homePins'
+import type { HomeRunner } from '../../../types/team.ts'
 import type { HomeGithubCard, HomeLayout, HomeMetricCard as Metric } from './homeWidgetSettings'
 
 const newId = () => crypto.randomUUID().slice(0, 8)
@@ -38,8 +37,8 @@ const versioned = (next: HomeLayout): HomeLayout => ({ ...next, gridVersion: HOM
  * The configurable cards under the home composer, added from the card
  * gallery that Add card opens: team activity on or off, any
  * number of pull request and CI cards (each changed later from its own ⋯
- * menu), metric cards about the agents' work, and every pinned dashboard
- * panel or Board runner as a card. Cards added in the gallery are outlined for a moment
+ * menu), metric cards about the agents' work, and every pinned Board
+ * runner as a card. Cards added in the gallery are outlined for a moment
  * once it closes.
  * Team activity is left out while the user is the team's only member.
  */
@@ -63,7 +62,7 @@ export function HomeWidgets({
   const [galleryOpen, setGalleryOpen] = useState(false)
   // The cards added in the gallery, outlined for a moment once it has closed.
   const [highlight, setHighlight] = useState<string[]>([])
-  // Pins whose panel or dashboard was deleted: left out of the grid, offered for removal below it.
+  // Pins whose panel or Board was deleted: left out of the grid, offered for removal below it.
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set())
   // Grid keys of the cards added while the gallery is open, in order.
   const added = useRef<string[]>([])
@@ -88,13 +87,8 @@ export function HomeWidgets({
   const metrics = settings.metrics ?? []
   const setMetrics = (next: Metric[]) => update({ ...settings, metrics: next })
   const runners = settings.runners ?? []
-  const pins: HomePin[] = [...settings.panels, ...runners]
-  const togglePin = (pin: HomePin) =>
-    update(
-      'boardId' in pin
-        ? { ...settings, runners: toggleItem(runners, pin, runnerKey) }
-        : { ...settings, panels: toggleItem(settings.panels, pin, panelKey) },
-    )
+  const togglePin = (pin: HomeRunner) =>
+    update({ ...settings, runners: toggleItem(runners, pin, runnerKey) })
   const add = (kind: HomeCardKind, github?: Pick<HomeGithubCard, 'repos' | 'statuses'>) => {
     if (kind === 'panel') return
     const next = addCard(settings, kind, newId(), github)
@@ -107,12 +101,12 @@ export function HomeWidgets({
   }
   const markGone = (key: string) =>
     setGone((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
-  const goneCount = pins.filter((pin) => gone.has(pinKey(pin))).length
+  const goneCount = runners.filter((pin) => gone.has(pinKey(pin))).length
   const removeGone = () => update(withoutPins(settings, gone))
-  const pinFromGallery = (pin: HomePin) => {
+  const pinFromGallery = (pin: HomeRunner) => {
     const key = pinKey(pin)
 
-    if (pins.some((p) => pinKey(p) === key)) forget(key)
+    if (runners.some((p) => pinKey(p) === key)) forget(key)
     else added.current = [...added.current, key]
     togglePin(pin)
   }
@@ -154,10 +148,10 @@ export function HomeWidgets({
           onOpenConversation={onOpenConversation}
         />
       )),
-    ...pins
+    ...runners
       .filter((pin) => !gone.has(pinKey(pin)))
       .map((pin) => (
-        <PinnedCard
+        <RunnerPinCard
           key={pinKey(pin)}
           teamId={teamId}
           pin={pin}

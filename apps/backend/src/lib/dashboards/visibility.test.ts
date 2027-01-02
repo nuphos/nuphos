@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  canDeleteDashboard,
-  canEditDashboard,
-  canReadDashboard,
-  canSetVisibility,
-} from './visibility'
+import { canDeleteDashboard, canEditDashboard, canReadDashboard } from './visibility'
 
 import type { DashboardViewer } from './visibility'
 
@@ -40,7 +35,6 @@ describe('dashboard visibility', () => {
     expect(canReadDashboard(personal, admin, false)).toBe(true)
     expect(canEditDashboard(personal, admin, false)).toBe(true)
     expect(canDeleteDashboard(personal, admin, false)).toBe(true)
-    expect(canSetVisibility(personal, admin, 'team', false)).toBe(true)
     expect(canReadDashboard(personal, as('editor', 'EDITOR'), false)).toBe(false)
   })
 
@@ -51,12 +45,5 @@ describe('dashboard visibility', () => {
       expect(canEditDashboard(dashboard, as('viewer', 'VIEWER'))).toBe(false)
       expect(canDeleteDashboard(dashboard, as('viewer', 'VIEWER'))).toBe(false)
     }
-  })
-
-  test('only the creator changes visibility, and sharing takes a write role', () => {
-    expect(canSetVisibility(personal, as(owner, 'EDITOR'), 'team')).toBe(true)
-    expect(canSetVisibility(personal, as(owner, 'VIEWER'), 'team')).toBe(false)
-    expect(canSetVisibility(team, as(owner, 'EDITOR'), 'personal')).toBe(true)
-    expect(canSetVisibility(team, as('admin', 'ADMINISTRATOR'), 'personal')).toBe(false)
   })
 })

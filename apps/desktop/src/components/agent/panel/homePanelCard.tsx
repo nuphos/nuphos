@@ -1,92 +1,21 @@
 import { Button as BaseButton } from '@base-ui/react/button'
 import { LayoutDashboard, PinOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
-import { api } from '../../../api'
-import { isNotFound } from '../../../api/errors'
-import { PanelOutputView } from '../../../dashboards/PanelOutputView'
 import { t } from '../../../i18n'
 
-import { nextRead, panelCardBody } from './homePanelState'
+import { PanelOutputView } from './PanelOutputView'
 
-import type { EmptyReason, PanelCardBody, PanelRead } from './homePanelState'
-import type { HomePanel } from './homeWidgetSettings'
-
-const REFRESH_MS = 60_000
+import type { EmptyReason, PanelCardBody } from './homePanelState'
 
 const LINK_CLASS =
   'text-secondary underline-offset-2 hover:text-main hover:underline focus-visible:outline focus-visible:outline-1'
-
-function readPin(teamId: string, dashboardId: string, panelId: string): Promise<PanelRead> {
-  return api.dashboardsGet(teamId, dashboardId).then(
-    (detail) => ({
-      status: 'ok',
-      dashboardName: detail.dashboard.name,
-      panel: detail.panels.find((p) => p.id === panelId) ?? null,
-    }),
-    (err: unknown) => ({ status: isNotFound(err) ? 'not_found' : 'error' }),
-  )
-}
 
 const EMPTY_TEXT: Record<EmptyReason, () => string> = {
   running: () => t('Running…'),
   failed: () => t('The last run failed'),
   never_run: () => t('Not run yet'),
   no_output: () => t('No data yet'),
-}
-
-/**
- * A dashboard panel pinned to the home page. It shows the panel's last stored
- * result and never runs the script: refreshing stays the dashboard's job, so
- * opening home costs a read, not a run on the team's runtime.
- */
-export function DashboardPanelCard({
-  teamId,
-  pin,
-  onUnpin,
-  onGone,
-  onOpenNuphosLink,
-}: {
-  teamId: string
-  pin: HomePanel
-  onOpenNuphosLink?: (href: string) => boolean
-  onUnpin: () => void
-  onGone: () => void
-}) {
-  const [read, setRead] = useState<PanelRead | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    const update = (next: PanelRead) => alive && setRead((prev) => nextRead(prev, next))
-    const refresh = () => void readPin(teamId, pin.dashboardId, pin.panelId).then(update)
-
-    refresh()
-    const timer = setInterval(refresh, REFRESH_MS)
-
-    return () => {
-      alive = false
-      clearInterval(timer)
-    }
-  }, [teamId, pin.dashboardId, pin.panelId])
-
-  const panel = read?.status === 'ok' ? read.panel : null
-
-  return (
-    <PinCard
-      body={panelCardBody(read)}
-      title={panel?.title ?? t('Dashboard panel')}
-      source={read?.status === 'ok' ? read.dashboardName : ''}
-      openLabel={t('Open dashboard')}
-      openTitle={t('Open dashboard in dock')}
-      onOpen={() =>
-        onOpenNuphosLink?.(
-          `/teams/${encodeURIComponent(teamId)}/dashboards/${encodeURIComponent(pin.dashboardId)}`,
-        )
-      }
-      onUnpin={onUnpin}
-      onGone={onGone}
-    />
-  )
 }
 
 /**

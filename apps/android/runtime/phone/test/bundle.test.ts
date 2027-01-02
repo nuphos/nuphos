@@ -65,10 +65,11 @@ test('the MCP bridge keeps the Android library path, CA roots and TMPDIR', async
 
 test('Codex app-server gets the bundled code mode host only when one is running', () => {
   const patched = patchCodexAppServer(
-    'codex = spawn(codexPath, ["app-server"], { env: spawnEnv });',
+    'codex = spawn(codexPath, ["app-server", ...args], { env: spawnEnv });',
   )
   assert.match(patched, /--code-mode-host/)
   assert.match(patched, /process\.env\.CODEX_CODE_MODE_HOST \?/)
+  assert.match(patched, /, \.\.\.args\], \{ env/)
   assert.throws(() => patchCodexAppServer('spawn(codexPath, ["serve"])'), /anchor moved/)
 })
 

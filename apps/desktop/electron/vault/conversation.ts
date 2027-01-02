@@ -189,11 +189,20 @@ function reason(error: unknown, otherwise: string): string {
 
 /**
  * Every sealed string in `value` opened for this conversation; a `title` opens as its title. One
- * that cannot open reads as why, never as ciphertext; legacy plaintext passes through.
+ * that cannot open reads as why, never as ciphertext, and is added to `failed` as it came; legacy
+ * plaintext passes through.
  */
-export function openConversation<T>(teamId: string | undefined, sessionId: string, value: T) {
-  return openPlaces(teamId, value, (key, chatId) =>
-    chatId ? place(teamId ?? '', chatId) : place(teamId ?? '', sessionId, key),
+export function openConversation<T>(
+  teamId: string | undefined,
+  sessionId: string,
+  value: T,
+  failed?: Set<unknown>,
+) {
+  return openPlaces(
+    teamId,
+    value,
+    (key, chatId) => (chatId ? place(teamId ?? '', chatId) : place(teamId ?? '', sessionId, key)),
+    failed,
   )
 }
 
@@ -211,6 +220,7 @@ async function openPlaces<T>(
   teamId: string | undefined,
   value: T,
   from: (key?: string, chatId?: string) => Place | undefined,
+  failed?: Set<unknown>,
 ) {
   const versions = versionsIn(value)
 
@@ -232,12 +242,14 @@ async function openPlaces<T>(
     return key
   }
 
-  const opened = (at: Place, run: string) => {
+  const opened = (at: Place, run: string, text: string) => {
     try {
       return envelopes(run)
         .map((one) => openField(open, at, one))
         .join('')
     } catch (error) {
+      failed?.add(text)
+
       return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
     }
   }
@@ -248,7 +260,7 @@ async function openPlaces<T>(
       (run, chatId) => {
         const at = from(key, chatId)
 
-        return at ? opened(at, run) : chatId ? `sealed-for:${chatId}:${run}` : run
+        return at ? opened(at, run, text) : chatId ? `sealed-for:${chatId}:${run}` : run
       },
       // A text without a quote holds no JSON, so a person reads the words as they were typed.
       text.includes('"'),

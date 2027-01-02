@@ -30,7 +30,7 @@ function tileAction(card: HomeCardEntry, removes: boolean): { text: string; labe
  * One kind of card in the gallery: a preview (its icon without one), its
  * title and what it shows, how many are on the home page, and its action. A
  * kind that is on or off offers Remove once added; others can always be added
- * again. Dashboard panels have no button: the whole tile opens their picker.
+ * again. Board panels have no button: the whole tile opens their picker.
  * A kind that cannot be added now stays focusable so its reason can be read.
  */
 export function GalleryTile({

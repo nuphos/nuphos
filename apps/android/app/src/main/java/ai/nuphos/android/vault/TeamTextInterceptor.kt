@@ -166,13 +166,15 @@ class TeamTextInterceptor(
         return when (type?.subtype) {
             "event-stream" -> response.newBuilder().body(
                 Lines(response.body.source()) { line ->
-                    if (!line.startsWith("data:")) line else open(line.removePrefix("data:"))?.let { "data: $it\n" } ?: line
+                    if (!line.startsWith("data:")) return@Lines line
+                    val data = TeamText.unmarked(line)
+                    open(data.removePrefix("data:"))?.let { "data: $it\n" } ?: data
                 }.buffer().asResponseBody(type),
             ).build()
             "json" -> {
                 val source = response.body.source().apply { request(Long.MAX_VALUE) }
-                if (source.buffer.indexOf(MARK) < 0) return response
-                val json = response.body.string()
+                if (source.buffer.indexOf(MARK) < 0 && source.buffer.indexOf(UNREADABLE) < 0) return response
+                val json = TeamText.unmarked(response.body.string())
                 response.newBuilder().body((open(json) ?: json).toResponseBody(type)).build()
             }
             else -> response
@@ -218,6 +220,7 @@ class TeamTextInterceptor(
 
     private companion object {
         val MARK = "e2e1.".encodeUtf8()
+        val UNREADABLE = TeamText.UNREADABLE.encodeUtf8()
         /** The options the server writes on a card and acts on (`apps/backend/src/lib/agent/tools-skilled/server-options.ts`). */
         val SERVER_OPTIONS = setOf("I'm done", "Skip", "Approve", "Cancel")
         fun parse(json: String): JsonElement? = runCatching { Http.json.parseToJsonElement(json) }.getOrNull()

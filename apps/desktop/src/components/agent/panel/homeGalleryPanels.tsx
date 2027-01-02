@@ -9,8 +9,7 @@ import { Checkbox } from '../../ui/checkbox'
 import { pinKey } from './homePins'
 import { runnerOutput } from './homeRunnerState'
 
-import type { HomeLayout } from '../../../types/team.ts'
-import type { HomePin } from './homePins'
+import type { HomeLayout, HomeRunner } from '../../../types/team.ts'
 import type { LucideIcon } from 'lucide-react'
 
 type PinOption = { key: string; title: string; pinned: boolean; toggle: () => void }
@@ -28,7 +27,7 @@ function Skeleton() {
   )
 }
 
-/** A Board or dashboard that opens to its panels, each pinned or unpinned by its checkbox. */
+/** A Board that opens to its panels, each pinned or unpinned by its checkbox. */
 function SourceRow<T>({
   name,
   icon: Icon,
@@ -112,7 +111,7 @@ async function boardPanels(teamId: string, boardId: string) {
   })
 }
 
-/** A read that fails lists nothing, so one source never hides the other. */
+/** A read that fails lists nothing. */
 function useList<T>(load: () => Promise<T[]>, key: string): T[] | null {
   const [list, setList] = useState<T[] | null>(null)
 
@@ -133,7 +132,7 @@ function useList<T>(load: () => Promise<T[]>, key: string): T[] | null {
   return list
 }
 
-/** The gallery's panel picker: Boards with runners and dashboards, each opening to its panels. */
+/** The gallery's panel picker: Boards with runners, each opening to its panels. */
 export function GalleryPanelPicker({
   teamId,
   layout,
@@ -141,27 +140,22 @@ export function GalleryPanelPicker({
 }: {
   teamId: string
   layout: HomeLayout
-  onToggle: (pin: HomePin) => void
+  onToggle: (pin: HomeRunner) => void
 }) {
   const boards = useList(
     async () => (await api.teamBoardsList(teamId)).filter((board) => board.runnerCount),
     teamId,
   )
-  // A converted dashboard's panels are offered by its Board above.
-  const dashboards = useList(
-    async () => (await api.dashboardsList(teamId)).filter((d) => !d.convertedAt),
-    teamId,
-  )
   const runners = layout.runners ?? []
-  const pinned = new Set([...layout.panels, ...runners].map(pinKey))
-  const option = (pin: HomePin, title: string): PinOption => {
+  const pinned = new Set(runners.map(pinKey))
+  const option = (pin: HomeRunner, title: string): PinOption => {
     const key = pinKey(pin)
 
     return { key, title, pinned: pinned.has(key), toggle: () => onToggle(pin) }
   }
 
-  if (boards === null || dashboards === null) return <Skeleton />
-  if (boards.length === 0 && dashboards.length === 0) {
+  if (boards === null) return <Skeleton />
+  if (boards.length === 0) {
     return <div className="px-2 py-6 text-center text-[12.5px] text-tertiary">{t('No panels')}</div>
   }
 
@@ -175,16 +169,6 @@ export function GalleryPanelPicker({
           count={runners.filter((pin) => pin.boardId === board.id).length}
           load={() => boardPanels(teamId, board.id)}
           option={(panel) => option({ boardId: board.id, itemId: panel.id }, panel.title)}
-        />
-      ))}
-      {dashboards.map((dashboard) => (
-        <SourceRow
-          key={dashboard.id}
-          name={dashboard.name}
-          icon={LayoutDashboard}
-          count={layout.panels.filter((pin) => pin.dashboardId === dashboard.id).length}
-          load={() => api.dashboardsGet(teamId, dashboard.id).then((detail) => detail.panels)}
-          option={(panel) => option({ dashboardId: dashboard.id, panelId: panel.id }, panel.title)}
         />
       ))}
     </ul>

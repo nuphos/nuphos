@@ -86,6 +86,7 @@ export function useWorkspaceShellState() {
   useEffect(clearTwoFactorResume, [])
 
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   // Snapshots of recently closed tabs, newest last, for ⌘⇧T reopen. Only the
   // persistable navigation state is kept — runtime state (SSH PTY etc.) is
   // rebuilt by restorePersistedTab, same as after a restart. `closedId` guards
@@ -224,6 +225,8 @@ export function useWorkspaceShellState() {
     setSessionSearchOpen,
     shortcutsHelpOpen,
     setShortcutsHelpOpen,
+    historyOpen,
+    setHistoryOpen,
     closedTabSnapshotsRef,
     slackBindRequested,
     handleSlackBindRequested,

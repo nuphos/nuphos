@@ -66,8 +66,8 @@ object NuphosWeb {
         for (part in (uri.rawQuery ?: return null).split('&')) {
             val index = part.indexOf('=')
             if (index < 1) return null
-            val key = URLDecoder.decode(part.substring(0, index), Charsets.UTF_8)
-            val value = URLDecoder.decode(part.substring(index + 1), Charsets.UTF_8)
+            val key = URLDecoder.decode(part.substring(0, index), "UTF-8")
+            val value = URLDecoder.decode(part.substring(index + 1), "UTF-8")
             if (params.put(key, value) != null) return null
         }
         if (params.keys.any { it !in setOf("state", "code", "error", "error_description") }) return null

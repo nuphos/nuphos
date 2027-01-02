@@ -191,7 +191,7 @@ test('a link to a page of the team on screen opens that page beside the open cha
 
   await paneUnderSettings(({ store, hook }) => {
     store.actions.selectSession(sessionId, { teamId: TEAM })
-    hook.current?.openAppOpenDeepLink({ path: `/teams/${TEAM}/dashboards`, url: '' } as never)
+    hook.current?.openAppOpenDeepLink({ path: `/teams/${TEAM}/architecture`, url: '' } as never)
     const state = store.getState()
     const bucket = selectBucket(state, sessionKeyOf(sessionId))
 
@@ -199,7 +199,7 @@ test('a link to a page of the team on screen opens that page beside the open cha
     assert.equal(selectScope(state)?.teamId, TEAM)
     assert.deepEqual(
       bucket.tabs.map((tab) => [tab.id === bucket.activeTabId, pageLocationForTab(tab).pathname]),
-      [[true, `/teams/${TEAM}/dashboards`]],
+      [[true, `/teams/${TEAM}/architecture`]],
     )
   })
 })

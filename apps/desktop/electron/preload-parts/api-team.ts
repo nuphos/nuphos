@@ -4,7 +4,6 @@ import { localSetupApi } from './api-local-setup'
 import { runtimeApi } from './api-runtimes'
 import { teamDataApi } from './api-team-data'
 
-import type { DashboardViewRange } from '../../src/dashboards/schema'
 import type { AgentProvider } from '../../src/types/runtime'
 
 export const teamApi = {
@@ -77,42 +76,6 @@ export const teamApi = {
     ipcRenderer.invoke('designs:applyOps', teamId, designId, ops),
   designsDelete: (teamId: string, designId: string) =>
     ipcRenderer.invoke('designs:delete', teamId, designId),
-  // --- Dashboards ---
-  dashboardsList: (teamId: string) => ipcRenderer.invoke('dashboards:list', teamId),
-  dashboardsFormerMembers: (teamId: string) =>
-    ipcRenderer.invoke('dashboards:former-members', teamId),
-  dashboardsGet: (teamId: string, dashboardId: string, viewRange?: DashboardViewRange) =>
-    ipcRenderer.invoke('dashboards:get', teamId, dashboardId, viewRange),
-  dashboardsUpdate: (teamId: string, dashboardId: string, input: unknown) =>
-    ipcRenderer.invoke('dashboards:update', teamId, dashboardId, input),
-  dashboardsDelete: (teamId: string, dashboardId: string) =>
-    ipcRenderer.invoke('dashboards:delete', teamId, dashboardId),
-  dashboardsRefresh: (
-    teamId: string,
-    dashboardId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ) => ipcRenderer.invoke('dashboards:refresh', teamId, dashboardId, force, viewRange),
-  dashboardsCreatePanel: (teamId: string, dashboardId: string, input: unknown) =>
-    ipcRenderer.invoke('dashboards:createPanel', teamId, dashboardId, input),
-  dashboardsUpdatePanel: (teamId: string, dashboardId: string, panelId: string, input: unknown) =>
-    ipcRenderer.invoke('dashboards:updatePanel', teamId, dashboardId, panelId, input),
-  dashboardsDeletePanel: (teamId: string, dashboardId: string, panelId: string) =>
-    ipcRenderer.invoke('dashboards:deletePanel', teamId, dashboardId, panelId),
-  dashboardsExecutePanel: (
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ) =>
-    ipcRenderer.invoke('dashboards:executePanel', teamId, dashboardId, panelId, force, viewRange),
-  dashboardsGetAlert: (teamId: string, dashboardId: string, panelId: string) =>
-    ipcRenderer.invoke('dashboards:getAlert', teamId, dashboardId, panelId),
-  dashboardsSaveAlert: (teamId: string, dashboardId: string, panelId: string, input: unknown) =>
-    ipcRenderer.invoke('dashboards:saveAlert', teamId, dashboardId, panelId, input),
-  dashboardsDeleteAlert: (teamId: string, dashboardId: string, panelId: string) =>
-    ipcRenderer.invoke('dashboards:deleteAlert', teamId, dashboardId, panelId),
   teamSkillsGetManifest: (teamId: string, scope?: string) =>
     ipcRenderer.invoke('teamSkills:getManifest', teamId, scope),
   teamSkillsListObjects: (teamId: string, scope?: string) =>
