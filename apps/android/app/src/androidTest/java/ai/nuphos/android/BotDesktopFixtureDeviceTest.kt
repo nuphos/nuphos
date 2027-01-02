@@ -712,6 +712,10 @@ class BotDesktopFixtureDeviceTest {
         // Nothing dispatched: nothing under the name.
         compose.onNodeWithTag("bot-state", useUnmergedTree = true).assertDoesNotExist()
         capture("2-no-desktop")
+        // The search opens with nothing typed yet.
+        compose.onNodeWithTag("chat-search").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-search-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
     }
 
     @Test fun botPageShowsAndOpensWhatItDispatched() {

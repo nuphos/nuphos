@@ -60,7 +60,8 @@ internal fun ChannelSearchSheet(search: ChannelSearch, onPick: (String) -> Unit,
                 SearchField(typed, { typed = it }, stringResource(R.string.chats_search_placeholder), onCancel = rememberAnimatedDismiss(onDismiss))
             }
         }) {
-            if (query.isNotEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
+                if (query.isEmpty()) return@LazyColumn
                 items(search.hits, key = { it.id }) { Hit(it) { onPick(it.id) } }
                 item { Status(search) { attempt++ } }
             }
