@@ -14,14 +14,15 @@ Import always creates a new team. It cannot target, merge into or overwrite an
 existing team. The importer is its sole administrator. Invite teammates after
 completion; historical roles do not grant membership. Email-domain auto-join
 and local computer sharing are reset. Triggers and dashboard schedules remain
-disabled. Runtime sessions, credentials and computers must be reconnected.
+disabled, and Board runners arrive unscheduled. Runtime sessions, credentials and computers must be reconnected.
 
 ## Included data
 
 One team's portable settings and default layout, current and former membership
 attribution, team instructions, team memories/playbooks, UTF-8 skill source,
 conversation text and sender attribution, Bot/group-chat relationships, Plans,
-team dashboards and their panel source, diagrams, designs, and conversation-owned triggers.
+team dashboards and their panel source, team Boards, diagrams, designs, and
+conversation-owned triggers.
 Triggers retain only their owning conversation reference (`targetSessionId`),
 without source user ownership, creator, or execution-principal fields, and remain disabled.
 On import, the stored Trigger `userId` is derived from its remapped Task owner
@@ -51,6 +52,25 @@ Personal dashboards belong to their creator and are not exported, along with
 their panels and any home pins of those panels. They are not listed in
 `not-migrated.json`. To bring one into the new team, its creator moves it to
 Team before the export.
+
+### Boards
+
+A Board shared with the team leaves with its HTML, items, runner scripts and
+runner cards pinned on the team home, in `work/boards.ndjson` and
+`work/board-rows.ndjson`. Folders and manual ordering are not carried. Private
+Boards stay behind. Boards shared with named members stay behind too and are
+listed in `not-migrated.json`.
+
+Runners arrive without a schedule or credential access, attributed to a
+historical identity, so none can run until someone saves it again and sets its
+schedule. Boards with runners are listed in `not-migrated.json`.
+
+A dashboard that was converted into a Board is not exported: its Board is. If
+that Board was deleted or is no longer shared with the team, neither leaves, and
+`not-migrated.json` lists the dashboard.
+
+The two Board parts are optional on import, so earlier archives still import. A
+backend from before Boards were carried rejects an archive that has them.
 
 Scripts and conversation text are user-authored content. They may contain pasted
 secrets; the export does not promise to find or redact them. Keep the ZIP private.

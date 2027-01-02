@@ -251,6 +251,8 @@ test('personal and converted dashboards and their panels stay out of a team expo
     expect(dashboards).not.toContain('PERSONAL-DASHBOARD')
     expect(dashboards).not.toContain('CONVERTED-DASHBOARD')
     expect(dashboards).not.toContain('visibility')
+    // It has no Board here, so it does not leave in either form.
+    expect(Buffer.from(entries['not-migrated.json']!).toString()).toContain(String(converted._id))
     const imported = importSchemas['work/dashboards.ndjson']!
 
     for (const line of dashboards.trim().split('\n')) imported.parse(JSON.parse(line))
@@ -307,6 +309,45 @@ test('team Boards leave with their items and runners; private and member-shared 
     expect(rows).not.toContain('EXCLUDED')
     expect(rows).not.toContain('daily')
     expect(text('not-migrated.json')).toContain(String(members._id))
+  } finally {
+    archive.dispose()
+  }
+})
+
+test('a converted dashboard is reported when its Board does not leave with the team', async () => {
+  const board = (visibility?: 'private' | 'members', deletedAt?: Date) => ({
+    _id: new ObjectId(),
+    teamId,
+    title: 'Board',
+    html: '',
+    botId: null,
+    items: [],
+    ...(visibility ? { visibility } : {}),
+    ...(deletedAt ? { deletedAt } : {}),
+    createdAt: now,
+    updatedAt: now,
+  })
+  const shared = board()
+  const gone = [board('private'), board('members'), board(undefined, now)]
+
+  records.boards = [shared, ...gone]
+  records.cost_dashboards = [shared, ...gone].map(({ _id }) => ({
+    _id,
+    teamId: new ObjectId(teamId),
+    convertedAt: now,
+  }))
+  const archive = await exportTeam(teamId)
+
+  try {
+    const entries = unzipSync(readFileSync(archive.path))
+    const report = JSON.parse(Buffer.from(entries['not-migrated.json']!).toString()) as {
+      category: string
+      sourceId?: string
+    }[]
+
+    expect(
+      report.filter((row) => row.category === 'converted-dashboard').map((row) => row.sourceId),
+    ).toEqual(gone.map(({ _id }) => String(_id)))
   } finally {
     archive.dispose()
   }

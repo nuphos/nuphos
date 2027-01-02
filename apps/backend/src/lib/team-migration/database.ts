@@ -17,7 +17,7 @@ import {
 } from '@/models'
 import { portableDashboard } from '@/routes/dashboards/serialize'
 
-import { exportedBoardIds, writeBoards } from './boards'
+import { exportedBoards, writeBoards } from './boards'
 import { portableSchemas } from './format'
 import { accountEventTriggerExclusion, writeReconnectReport } from './report'
 import { unexportedDashboardIds } from './unexported-dashboards'
@@ -48,7 +48,7 @@ async function writeIdentity(
   teamId: string,
   session: ClientSession,
   unexported: ReadonlySet<string>,
-  exportedBoards: ReadonlySet<string>,
+  pinnableRunners: ReadonlySet<string>,
 ) {
   const team = await teams().findOne({ _id: new ObjectId(teamId) }, { session })
 
@@ -75,7 +75,7 @@ async function writeIdentity(
               panelId: panel.panelId,
             })),
           runners: home.layout.runners
-            ?.filter((runner) => exportedBoards.has(runner.boardId))
+            ?.filter((runner) => pinnableRunners.has(`${runner.boardId}/${runner.itemId}`))
             .map((runner) => ({ boardId: runner.boardId, itemId: runner.itemId })),
           metrics: home.layout.metrics?.map((metric) => ({
             id: metric.id,
@@ -161,11 +161,11 @@ export async function writeDatabase(
   exclusions: Exclusion[],
 ) {
   const teamObjectId = new ObjectId(teamId)
-  const unexported = await unexportedDashboardIds(teamObjectId, session)
-  const exportedBoards = await exportedBoardIds(teamId, session, exclusions)
+  const exported = await exportedBoards(teamId, session, exclusions)
+  const unexported = await unexportedDashboardIds(teamObjectId, session, exported.ids, exclusions)
   const skipped = [...unexported].map((id) => new ObjectId(id))
 
-  await writeIdentity(archive, teamId, session, unexported, exportedBoards)
+  await writeIdentity(archive, teamId, session, unexported, exported.runners)
   await writeRows(
     archive,
     'knowledge/instructions.ndjson',
@@ -278,7 +278,7 @@ export async function writeDatabase(
       return portableSchemas.panel.parse(row)
     },
   )
-  await writeBoards(archive, teamId, session, exportedBoards, exclusions)
+  await writeBoards(archive, teamId, session, exported.ids, exclusions)
   await writeRows(
     archive,
     'work/diagrams.ndjson',

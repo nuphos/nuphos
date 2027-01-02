@@ -9,17 +9,21 @@ import type { ClientSession } from 'mongodb'
 
 const live = (teamId: string) => ({ teamId, deletedAt: { $exists: false } })
 
-/** The team's Boards by id. A private or member-shared Board is not the team's, so it stays. */
-export async function exportedBoardIds(
+/**
+ * The team's Boards by id, and their runners as `boardId/runnerId`. A private or
+ * member-shared Board is not the team's, so it stays.
+ */
+export async function exportedBoards(
   teamId: string,
   session: ClientSession,
   exclusions: Exclusion[],
 ) {
   const ids = new Set<string>()
+  const runners = new Set<string>()
 
   for await (const row of boards().find(live(teamId), {
     session,
-    projection: { visibility: 1 },
+    projection: { visibility: 1, 'runners.id': 1 },
   })) {
     if (row.visibility === 'members')
       exclusions.push({
@@ -28,10 +32,13 @@ export async function exportedBoardIds(
         reason: 'A Board shared with named members is not migrated',
         nextAction: 'Share it with the team before exporting, or copy it separately',
       })
-    else if (row.visibility !== 'private') ids.add(row._id.toHexString())
+    else if (row.visibility !== 'private') {
+      ids.add(row._id.toHexString())
+      for (const runner of row.runners ?? []) runners.add(`${row._id.toHexString()}/${runner.id}`)
+    }
   }
 
-  return ids
+  return { ids, runners }
 }
 
 export async function writeBoards(

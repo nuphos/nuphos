@@ -30,7 +30,7 @@ export const itemDataSchema = jsonDataSchema.refine(
   (json) => Buffer.byteLength(json) <= ITEM_DATA_BYTES,
   'Item data must fit within 16 KiB',
 )
-const itemVersion = z
+export const itemVersion = z
   .number()
   .int()
   .positive()

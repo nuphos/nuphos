@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { itemVersion, jsonDataSchema } from '@/lib/agent/board-item-schema'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { HOME_METRIC_KINDS } from '@/models/team'
 
@@ -7,6 +8,14 @@ import { MIGRATION_LIMITS, MIGRATION_PARTS, OPTIONAL_PARTS, portableSchemas } fr
 
 const text = z.string()
 const id = text.min(1)
+// An item's data as stored: the text of a JSON object that the items API would accept.
+const dataJson = text.refine((value) => {
+  try {
+    return jsonDataSchema.safeParse(JSON.parse(value)).success
+  } catch {
+    return false
+  }
+})
 const date = text.datetime()
 const objectId = text.regex(/^[a-f0-9]{24}$/)
 const role = z.enum(['ADMINISTRATOR', 'EDITOR', 'VIEWER'])
@@ -227,13 +236,25 @@ export const importSchemas: Record<string, z.ZodTypeAny> = {
   'work/plans.ndjson': plan,
   'work/dashboards.ndjson': dashboard,
   'work/panels.ndjson': portableSchemas.panel.extend({ _id: objectId, dashboardId: objectId }),
-  'work/boards.ndjson': portableSchemas.board.extend({ _id: objectId }),
+  // The limits of the Board and runner APIs.
+  'work/boards.ndjson': portableSchemas.board.extend({
+    _id: objectId,
+    title: text.max(200),
+    html: text.max(500_000),
+  }),
   'work/board-rows.ndjson': z.discriminatedUnion('kind', [
-    portableSchemas.boardItem.extend({ kind: z.literal('item'), boardId: objectId }),
+    portableSchemas.boardItem.extend({
+      kind: z.literal('item'),
+      boardId: objectId,
+      id: id.max(128),
+      version: itemVersion,
+      dataJson,
+    }),
     portableSchemas.boardRunner.extend({
       kind: z.literal('runner'),
       boardId: objectId,
       id: objectId,
+      code: id.max(200_000),
     }),
   ]),
   'work/diagrams.ndjson': portableSchemas.diagram.extend({ _id: objectId }),

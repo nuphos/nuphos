@@ -195,4 +195,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team archive import', () => {
 
     expect(await boards().countDocuments({ teamId })).toBe(0)
   })
+
+  test('a bad Board row or a card without a runner is refused', async () => {
+    const now = new Date().toISOString()
+    const boardId = new ObjectId().toHexString()
+    const board = {
+      _id: boardId,
+      createdAt: now,
+      updatedAt: now,
+      title: 'Board',
+      html: '',
+      botId: null,
+    }
+    const item = { kind: 'item', boardId, id: 'i', version: 1, dataJson: '{}' }
+    const sourceTeamId = new ObjectId().toHexString()
+    const home = {
+      sourceTeamId,
+      name: 'Team',
+      allowedEmailDomains: [],
+      homeLayout: { team: true, panels: [], runners: [{ boardId, itemId: 'i' }] },
+    }
+
+    for (const extra of [
+      { 'work/board-rows.ndjson': [{ ...item, dataJson: 'not json' }] },
+      { 'work/board-rows.ndjson': [{ ...item, dataJson: '[]' }] },
+      { 'work/board-rows.ndjson': [{ ...item, version: 0 }] },
+      { 'work/board-rows.ndjson': [item], 'team.json': home },
+    ])
+      await expect(archiveWith(['hi'], { 'work/boards.ndjson': board, ...extra })).rejects.toThrow(
+        'Cannot import team ZIP',
+      )
+  })
 })
