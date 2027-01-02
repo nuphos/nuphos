@@ -101,3 +101,22 @@ test('avatar menu shows an inert skeleton in the team row while teams load and k
     await act(() => root.unmount())
   }
 })
+
+test('avatar menu offers Hide sidebar and Stats', async () => {
+  const actions: string[] = []
+  const { root, items } = await openAvatarMenu({
+    onHideSidebar: () => actions.push('hide'),
+    onOpenStats: () => actions.push('stats'),
+  })
+
+  try {
+    const hide = items.find((item) => /Hide sidebar/.test(item.textContent ?? ''))
+
+    assert.ok(hide?.querySelector('kbd'))
+    assert.ok(items.some((item) => item.textContent === 'Stats'))
+    await act(() => (hide as unknown as HTMLElement).click())
+    assert.deepEqual(actions, ['hide'])
+  } finally {
+    await act(() => root.unmount())
+  }
+})

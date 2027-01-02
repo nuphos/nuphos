@@ -116,6 +116,10 @@ export function installApplicationMenu() {
           accelerator: 'CommandOrControl+B',
           click: () => dispatchAppShortcut('toggle-sidebar'),
         },
+        {
+          label: t('Show full history'),
+          click: () => dispatchAppShortcut('show-history'),
+        },
         { type: 'separator' },
         { role: 'togglefullscreen', label: t('Toggle Full Screen') },
       ],

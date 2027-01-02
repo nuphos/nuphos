@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { fullHistoryRows, historyAge, historyMenuRows } from './historyRows.ts'
+import { fullHistoryRows, historyAge } from './historyRows.ts'
 
 import type { AgentConversation } from '../../api/agent-types'
 import type { SurfaceEntry } from '../../app/workspace/store/workspaceState'
@@ -28,34 +28,12 @@ const titles: Record<string, string> = { a: 'Fix login', b: 'Deploy API' }
 const title = (id: string) =>
   titles[id] ? ({ sessionId: id, title: titles[id] } as AgentConversation) : undefined
 
-test('Back lists at most five places, nearest first, with chat titles and page names', () => {
-  const entries = [
-    chat('a'),
-    page('team.inbox'),
-    chat('b'),
-    chat('x'),
-    chat('a'),
-    chat('b'),
-    page('team.agents'),
-  ]
-  const rows = historyMenuRows({ entries, index: 6 }, -1, title)
+test('history names chats by title and pages by name', () => {
+  const entries = [page('team.inbox'), chat('x'), chat('b'), page('team.agents'), chat(null)]
 
   assert.deepEqual(
-    rows.map((row) => row.label),
-    ['Deploy API', 'Fix login', 'Untitled chat', 'Deploy API', 'Inbox'],
-  )
-  assert.deepEqual(historyMenuRows({ entries, index: 6 }, 1, title), [])
-})
-
-test('Forward lists what lies ahead after going Back', () => {
-  const entries = [chat('a'), page('team.agents'), chat(null)]
-
-  assert.deepEqual(
-    historyMenuRows({ entries, index: 0 }, 1, title).map((row) => [row.index, row.label]),
-    [
-      [1, 'Computers'],
-      [2, 'New chat'],
-    ],
+    fullHistoryRows({ entries, index: 0 }, title).map((row) => row.label),
+    ['New chat', 'Computers', 'Deploy API', 'Untitled chat', 'Inbox'],
   )
 })
 
@@ -82,15 +60,9 @@ test('ages read like a browser history', () => {
 
 test('a Bot Task surface entry labels itself distinctly from its Bot chat', () => {
   const entries = [chat('a'), chat('a', 1, 'bot-task-1')]
-  const backRows = historyMenuRows({ entries, index: 1 }, -1, title)
-  const forwardRows = historyMenuRows({ entries, index: 0 }, 1, title)
 
   assert.deepEqual(
-    backRows.map((row) => row.label),
-    ['Fix login'],
-  )
-  assert.deepEqual(
-    forwardRows.map((row) => row.label),
-    ['Fix login · Task'],
+    fullHistoryRows({ entries, index: 1 }, title).map((row) => row.label),
+    ['Fix login · Task', 'Fix login'],
   )
 })

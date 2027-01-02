@@ -93,7 +93,6 @@ export function SidebarSectionList({
                     collapsed={isGroupCollapsed(section)}
                     toggle={() => toggleGroup(section)}
                   />
-                  {section.action}
                 </div>
               )}
               {dropSlot}

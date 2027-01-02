@@ -28,7 +28,7 @@ type Props = {
 }
 
 /**
- * "Dismiss all" at the right of the sidebar's Inbox header, for the questions its list shows:
+ * "Dismiss all" at the right of the sidebar's Inbox search, for the questions its list shows:
  * with a search on the Inbox page, only the matches. Hidden while the list is empty.
  */
 export function DismissAllButton(props: Props) {
@@ -57,7 +57,7 @@ function DismissAll({ teamId, questions }: Props) {
             type="button"
             aria-label={t('Dismiss all')}
             onClick={() => setConfirming(true)}
-            className={`ml-auto ${iconButton}`}
+            className={iconButton}
           />
         }
       >
