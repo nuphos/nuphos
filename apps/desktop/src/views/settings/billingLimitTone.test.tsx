@@ -85,6 +85,7 @@ for (const [usedVcpus, expected] of [
       tone(
         await html(
           createElement(LimitCallout, {
+            plans: [],
             billing,
             isAdmin: false,
             usage,

@@ -222,38 +222,6 @@ export function boxSetupProblem(phase: BoxSetupPhase): string | null {
   return null
 }
 
-/** The plans the billing service sells, smallest first; `vcpus` keys the billing service's nuphos_box_<vcpus>vcpu_monthly price. */
-export const BOX_PLANS = [
-  {
-    name: 'Starter',
-    vcpus: 4,
-    usdPerMonth: 20,
-    example: t('e.g. one 4 vCPU computer'),
-    perks: [
-      t('Your Bots and tasks keep working while your laptop sleeps'),
-      t('A full desktop in every computer'),
-    ],
-  },
-  {
-    name: 'Pro',
-    vcpus: 12,
-    usdPerMonth: 50,
-    recommended: true,
-    example: t('e.g. an 8 vCPU build computer next to a 4 vCPU computer'),
-    perks: [
-      t('Room for a build computer beside everyday ones'),
-      t('Share computers with your teammates'),
-    ],
-  },
-  {
-    name: 'Scale',
-    vcpus: 24,
-    usdPerMonth: 100,
-    example: t('e.g. three 8 vCPU build computers at once'),
-    perks: [t('Many tasks working in parallel'), t('Computers for the whole team at once')],
-  },
-]
-
 /**
  * Sessions a Box of `memMiB` runs at once: 2 GiB for the system, the host and the Box's
  * one desktop (Xvnc, XFCE and Chromium), which every session shares, then 1.75 GiB a

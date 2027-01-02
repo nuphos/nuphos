@@ -120,7 +120,7 @@ test('#5562: no Box with free credit, or no reading yet, shows no card at all', 
 
 test('#5562: a Box with free credit gets its card, read from the usage the picker reads', async () => {
   queryClient.setQueryData(queryKeys.runtimeInstances('team'), [boxAgent(true)])
-  queryClient.setQueryData(queryKeys.runtimeQuotas('team'), [creditQuota(0.734, 26.6)])
+  queryClient.setQueryData(queryKeys.runtimeQuotas('team'), [creditQuota(0.734, 26.6, 1)])
   answersWith(GIFT)
   const view = await render(createElement(FreeCreditCards, { teamId: 'team', isAdmin: true }))
 
@@ -160,7 +160,7 @@ test('#5562: plenty left: the amount and the bar, with nothing to do', async () 
   const view = await render(
     createElement(FreeCreditCard, {
       box: BOX,
-      credit: { remainingUsd: 0.734, usedPercent: 26.6 },
+      credit: { remainingUsd: 0.734, usedPercent: 26.6, limitUsd: 1 },
       connect: () => {},
     }),
   )
@@ -177,7 +177,7 @@ test('#5562: running low: a warning and a secondary Connect a model that signs O
   const view = await render(
     createElement(FreeCreditCard, {
       box: BOX,
-      credit: { remainingUsd: 0.186, usedPercent: 81.4 },
+      credit: { remainingUsd: 0.186, usedPercent: 81.4, limitUsd: 1 },
       connect: () => connected++,
     }),
   )
@@ -204,7 +204,7 @@ test('#5562: used up: an empty red bar and a primary Connect a model', async () 
   const lowButton = await render(
     createElement(FreeCreditCard, {
       box: BOX,
-      credit: { remainingUsd: 0.186, usedPercent: 81.4 },
+      credit: { remainingUsd: 0.186, usedPercent: 81.4, limitUsd: 1 },
       connect: () => {},
     }),
   )
@@ -212,7 +212,7 @@ test('#5562: used up: an empty red bar and a primary Connect a model', async () 
   const view = await render(
     createElement(FreeCreditCard, {
       box: BOX,
-      credit: { remainingUsd: 0.004, usedPercent: 99.6 },
+      credit: { remainingUsd: 0.004, usedPercent: 99.6, limitUsd: 1 },
       connect: () => {},
     }),
   )

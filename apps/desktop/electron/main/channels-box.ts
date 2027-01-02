@@ -1,5 +1,6 @@
 import {
   boxBillingPage,
+  boxPlans,
   boxBillingSummary,
   boxJoinToken,
   openSessionDesktop,
@@ -122,6 +123,8 @@ export const boxChannels = {
     getBoxUsageHistory(string(teamId), historyRange(range)),
   'box:billingPage': (_e: unknown, teamId: unknown, vcpus: unknown) =>
     boxBillingPage(string(teamId), typeof vcpus === 'number' ? vcpus : undefined),
+  'box:plans': (_e: unknown, teamId: unknown, lang: unknown) =>
+    boxPlans(string(teamId), string(lang)),
   'box:billingSummary': (_e: unknown, teamId: unknown) => boxBillingSummary(string(teamId)),
   'box:listDevices': (_e?: unknown, options?: AgentDeviceListOptions) => listAgentDevices(options),
   'box:create': (

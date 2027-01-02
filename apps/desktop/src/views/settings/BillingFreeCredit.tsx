@@ -3,7 +3,6 @@ import { AlertCircle, AlertTriangle } from 'lucide-react'
 
 import {
   GIFT_MODEL_NAME,
-  GIFT_USD,
   creditBoxes,
   creditLeftPercent,
   creditTone,
@@ -74,8 +73,9 @@ export function FreeCreditCard({
         <span className="ml-auto tabular-nums text-tertiary">
           <span className={clsx('font-semibold', QUOTA_LABEL_CLASS[tone] || 'text-main')}>
             {amount}
-          </span>{' '}
-          {t('of {total} left', { total: formatCredit(credit.limitUsd ?? GIFT_USD) })}
+          </span>
+          {credit.limitUsd !== undefined &&
+            ` ${t('of {total} left', { total: formatCredit(credit.limitUsd) })}`}
         </span>
       </div>
       <div

@@ -3,12 +3,13 @@ import { Check, Cpu, Pause, Settings2 } from 'lucide-react'
 
 import { t } from '../../i18n'
 
+import { BILLING_UNREACHABLE } from './billing'
 import { BillingButton } from './BillingParts'
 import { planFits } from './billingPresentation'
-import { BOX_PLANS } from './boxPresentation'
 import { BoxUsageChart } from './BoxUsageChart'
+import { LoadFailed } from './shared'
 
-import type { OpenBilling } from './billing'
+import type { BoxPlans, OpenBilling } from './billing'
 
 const HOW_IT_WORKS = [
   {
@@ -25,20 +26,31 @@ const HOW_IT_WORKS = [
  * smallest that fits is recommended.
  */
 export function PlanCards({
+  sold,
   billing,
   current = null,
   needs,
 }: {
+  sold: BoxPlans
   billing: OpenBilling | null
   current?: number | null
   needs?: number
 }) {
-  const fits = planFits(BOX_PLANS, current, needs)
+  const { plans, failed, reload } = sold
+
+  if (!plans)
+    return failed ? (
+      <LoadFailed message={BILLING_UNREACHABLE} onRetry={reload} />
+    ) : (
+      <p className="text-[13px] text-tertiary">{t('Loading…')}</p>
+    )
+  if (plans.length === 0) return null
+  const fits = planFits(plans, current, needs)
 
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
-        {BOX_PLANS.map((plan, index) => {
+        {plans.map((plan, index) => {
           const { state, recommended } = fits[index] ?? { state: 'fits', recommended: false }
 
           return (
@@ -103,11 +115,13 @@ export function PlanCards({
 
 /** Before a plan: what a Box plan gets the team, and a Checkout per plan for administrators. */
 export function NoPlan({
+  sold,
   teamId,
   billing,
   isAdmin,
   admin,
 }: {
+  sold: BoxPlans
   teamId: string
   /** Absent for members, who can't buy one, and where this deployment bills nothing. */
   billing: OpenBilling | null
@@ -127,7 +141,7 @@ export function NoPlan({
           )}
         </p>
       </section>
-      <PlanCards billing={billing} />
+      <PlanCards sold={sold} billing={billing} />
       {!billing && (
         <p className="text-[13px] text-tertiary">
           {isAdmin

@@ -10,6 +10,7 @@ import type {
   AgentDeviceListOptions,
   BillingSummary,
   BoxAccess,
+  BoxPlan,
   BoxSize,
   BoxUsage,
   BoxUsageHistory,
@@ -285,6 +286,19 @@ export async function boxBillingPage(teamId: string, vcpus?: number): Promise<{ 
   if (!page.ok) throw billingError(page.error)
 
   return page.value as { url: string }
+}
+
+/** What the billing service sells, its texts in `lang`; nothing on a deployment without one. */
+export async function boxPlans(teamId: string, lang: string): Promise<BoxPlan[]> {
+  const { signal } = await signedIn()
+  const { billingUrl } = await getBoxUsage(teamId)
+
+  if (!billingUrl) return []
+  const response = await fetch(`${billingUrl}/plans?lang=${encodeURIComponent(lang)}`, { signal })
+
+  if (!response.ok) throw billingError(`billing_${String(response.status)}`)
+
+  return ((await response.json()) as { plans: BoxPlan[] }).plans
 }
 
 export async function boxBillingSummary(teamId: string): Promise<BillingSummary> {
