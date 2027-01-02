@@ -75,10 +75,6 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 - **Android：** 在歡迎畫面上選擇**伺服器設定**，並輸入你後端的 HTTPS 位址。自架環境下的 Android App 不會收到推播通知，只有本機通知。
 - **CLI：** 把 `NUPHOS_API_URL` 設為你後端的位址。請見[CLI](/zh-Hant/developers/cli#環境變數)。
 
-## 依登入地區統計使用者
-
-後端可以依登入時所在的國家或地區，統計每天的新使用者與活躍使用者。在後端的環境變數中把 `SIGN_IN_REGIONS_TEAM_ID` 設為一個團隊 ID，然後重新啟動後端。該團隊的**管理員**就能透過儀表板面板讀取整台伺服器的統計數字，這項設定不會給他們其他權限。面板會向所有能開啟該儀表板的人顯示面板作者的資料。統計數字是精確的，數字為 1 時可能讓人猜出是誰。沒有設定時，不會統計任何資料。只有位於 Cloudflare 之後並設定 `CLIENT_IP_SOURCE=cloudflare` 時才能得知國家或地區，否則所有人都計為 `unknown`。
-
 ## 即時語音通話
 
 只要你的後端設定了 Gemini API 金鑰，桌面版、iOS App 和 Android App 就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從 App 直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。你可以限制每個團隊每月可通話的分鐘數。這個上限以最多五分鐘為一個區塊來計算分鐘數，詳見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。各份指南都列出了相關設定。
@@ -90,6 +86,10 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 要觀察推出狀況時，後端會把每條串流的訊號計入 OpenTelemetry 計數器 `desktop.webrtc.signals`（需設定 `OTEL_ENABLED`），依 `kind` 與 `from` 區分。`backend` 的 `config` 與 `unsupported` 相比，可看出有多少串流能使用 WebRTC；`viewer` 的 `answer` 則顯示其中有多少真的建立了連線。畫面之後是否真的經由 WebRTC 傳來，或觀看者退回了 WebSocket 串流，只有觀看者知道。
 
 在有桌面池的 Linux 電腦上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 編碼畫面。它會從 Cisco 下載一次 Cisco 自己建置的 OpenH264 2.7.0，存進它的資料目錄，並在每次使用前比對固定的 SHA-256。還沒有相符的版本之前，桌面會留在 WebSocket 串流上。在它的環境中設定 `NUPHOS_OPENH264=off`，就永遠不會下載或使用它。Cisco 對這個版本的授權條款附在 `rtc-host` 程式旁的 `rtc-host-LICENSES.txt`。
+
+## 事件迴圈卡頓
+
+後端超過半秒沒有執行時，會記錄 `backend.event_loop.stalled`。`stacks` 列出當時正在執行的函式、檔案和行號，不含引數或任何值。這需要一直執行取樣分析器；設定 `EVENT_LOOP_STALL_STACKS=false` 可以關閉。
 
 ## 雲端帳號
 

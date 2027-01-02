@@ -24,6 +24,7 @@ export const standaloneEntries = [
   'run-steer-ack.ts',
   'run-ci-wake.ts',
   'run-pr-autobind.ts',
+  'run-transfer-stall.ts',
   'run-free-box-delete.ts',
   'run-free-box-reissue.ts',
   'run-bot-push.ts',

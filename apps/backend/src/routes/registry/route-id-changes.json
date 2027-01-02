@@ -1,1 +1,3 @@
-{}
+{
+  "teams.signInRegions.list": "GET /teams/:teamId/sign-in-regions"
+}

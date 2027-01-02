@@ -62,6 +62,44 @@ test('presigned URLs use the public endpoint when one is set', async () => {
   }
 })
 
+test('a head request the store leaves unanswered is sent again', async () => {
+  const original = config.fileTransfer.s3
+  let requests = 0
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => {
+      requests += 1
+
+      return requests === 1
+        ? new Promise<Response>(() => undefined)
+        : new Response(null, { headers: { 'content-length': '0' } })
+    },
+  })
+
+  config.fileTransfer.s3 = {
+    bucket: 'test-transfers',
+    region: 'us-east-1',
+    accessKeyId: 'test',
+    secretAccessKey: 'test-secret',
+    endpoint: `http://127.0.0.1:${String(server.port)}`,
+    publicEndpoint: undefined,
+  }
+  try {
+    const head = await S3StorageProvider.fromConfig().headObject({
+      bucket: 'test-transfers',
+      region: 'us-east-1',
+      key: 'object',
+    })
+
+    expect(head?.size).toBe(0)
+    expect(requests).toBe(2)
+  } finally {
+    config.fileTransfer.s3 = original
+    await server.stop(true)
+  }
+  // Under 10 s, when Bun.serve would close the silent connection itself.
+}, 8_000)
+
 test.each([502, 503])(
   'a head request rides out one second of %d responses',
   async (status) => {

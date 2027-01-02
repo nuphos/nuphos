@@ -9,8 +9,10 @@ RUN bun install --frozen-lockfile --production
 # --- runtime: copy deps + source, run with bun -----------------------------
 FROM oven/bun:1.4.3-alpine AS runtime
 WORKDIR /app
+# The event loop stall log samples stacks every 10 ms rather than Bun's 1 ms.
 ENV NODE_ENV=production \
-    PORT=3000
+    PORT=3000 \
+    BUN_JSC_sampleInterval=10000
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY apps/backend/package.json ./package.json

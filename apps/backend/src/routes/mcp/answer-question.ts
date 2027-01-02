@@ -11,7 +11,7 @@ import type { McpCallContext } from '@/routes/mcp/types'
 
 /** The caller, or their Bot when they signed in with its agent token. */
 export const attribute = (ctx: McpCallContext) =>
-  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal, 'mcp')
+  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal)
 
 /**
  * An answer to an open question is not a message: the question is resolved and

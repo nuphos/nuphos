@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { config } from '@/config'
 import { usePosthog } from '@/lib/test/doubles/posthog'
 
 import { captureHumanInteraction } from './human-interaction'
 
 import type { AuthVariables } from '@/middleware/auth'
 
+let captured: Record<string, unknown>[] = []
 let identified: { distinctId: string; properties?: Record<string, unknown> }[] = []
 
 usePosthog({
-  capture: () => {},
+  capture: (_event, options) => {
+    captured.push(options?.properties ?? {})
+  },
   identify: (distinctId, properties) => {
     identified.push({ distinctId, properties })
   },
@@ -18,6 +22,7 @@ usePosthog({
 
 beforeEach(() => {
   identified = []
+  captured = []
 })
 
 // The identify dedupe set is process-global, so each test uses its own userId.
@@ -56,5 +61,25 @@ describe('identifying a person', () => {
     expect(identified).toEqual([
       { distinctId: 'user-act', properties: { email: 'user-act@example.com', name: 'user-act' } },
     ])
+  })
+})
+
+describe('the country of a human action', () => {
+  const headers = { 'CF-Connecting-IP': '203.0.113.7', 'CF-IPCountry': 'TW' }
+
+  test.each([
+    ['cloudflare', 'TW'],
+    ['socket', undefined],
+  ] as const)('behind a %s client IP source is %p', async (kind, country) => {
+    const source = config.clientIpSource
+
+    config.clientIpSource = { kind }
+    try {
+      await buildApp(`user-${kind}`).request('/act', { method: 'POST', headers })
+    } finally {
+      config.clientIpSource = source
+    }
+
+    expect(captured[0]?.$geoip_country_code).toBe(country)
   })
 })

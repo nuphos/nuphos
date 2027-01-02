@@ -51,6 +51,13 @@ useAgentDb({
           instructions: 'Ship on Fridays.',
         },
         'child-session': { sessionId, title: 'Fix the build', parentSessionId: 'bot-session' },
+        'grandchild-session': { sessionId, title: 'Rerun', parentSessionId: 'child-session' },
+        'other-owner-session': {
+          sessionId,
+          title: 'Rerun',
+          userId: 'someone-else',
+          parentSessionId: 'bot-session',
+        },
         'nested-bot-session': {
           sessionId,
           title: 'Helper',
@@ -189,8 +196,40 @@ describe('Bot identity', () => {
     expect(block?.indexOf('Team rule')).toBeLessThan(block?.indexOf('<nuphos_bot_identity>') ?? -1)
   })
 
-  test('a Task gets no Bot section, even with stored instructions', async () => {
+  test('a Task under no Bot gets no Bot section, even with stored instructions', async () => {
     expect(await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a', 'task-session')).toBeNull()
+  })
+
+  test.each(['child-session', 'grandchild-session'])(
+    'a Task of a Bot follows its instructions without being told to delegate (%s)',
+    async (sessionId) => {
+      const block = await loadInstructionsBlock(TEAM_ID.toHexString(), undefined, sessionId)
+
+      expect(block).toContain('<nuphos_bot_identity>')
+      expect(block).toContain('You are a Task of the Bot "Release Helper"')
+      expect(block).toContain('Ship on Fridays.')
+      expect(block).toContain('for the Bot to save it with `update_self`')
+      expect(block).not.toContain('Delegate work by default')
+      expect(block).not.toContain('create_thread')
+    },
+  )
+
+  test('a Task gets nothing from a Bot of another owner', async () => {
+    const block = await loadInstructionsBlock(
+      TEAM_ID.toHexString(),
+      undefined,
+      'other-owner-session',
+    )
+
+    expect(block).not.toContain('Ship on Fridays.')
+  })
+
+  test('a Bot saves a rule to itself, and a personal Instruction only for a global habit', () => {
+    const bot = renderInstructionsBlock([], [], { name: 'Release Helper' }) ?? ''
+
+    expect(bot).toContain('corrects you in a way that should stick')
+    expect(bot).toContain('only when they clearly say it is a global habit')
+    expect(bot).not.toContain('do not inherit')
   })
 
   test('a Task is told it is its parent’s call, and which conversation that is', async () => {

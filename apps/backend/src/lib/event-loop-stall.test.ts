@@ -48,6 +48,22 @@ test('a stall names its length and the requests in flight during it', async () =
   expect(lines[0]?.properties.cpu_ms).toBeGreaterThanOrEqual(690)
 })
 
+test('a stall names the function that blocked the loop', async () => {
+  const lines: Line[] = []
+
+  stop = startEventLoopStallLog((_level, event, properties) => {
+    lines.push({ event, properties: properties ?? {} })
+  })
+  await tick(150)
+  block(700)
+  await tick(150)
+
+  expect(lines[0]?.properties.sample_count).toBeGreaterThan(0)
+  expect((lines[0]?.properties.stacks as string[])[0]).toMatch(
+    /^\d+x .*block \(.*event-loop-stall\.test\.ts:\d+\)/,
+  )
+})
+
 test('a stall spent off the CPU logs little CPU time', async () => {
   const lines: Line[] = []
 
