@@ -28,7 +28,6 @@ import type {
   TeamSkillObjectDetail,
 } from './plan-types.ts'
 import type { Diagram, DiagramSummary } from '../architecture/schema.ts'
-import type { DashboardViewRange } from '../dashboards/schema'
 import type { Design, DesignOp, DesignPage, DesignSummary } from '../design/schema.ts'
 import type { SocialOption } from '../types/app-misc.ts'
 import type {
@@ -174,60 +173,6 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   ): Promise<Design>
   designsApplyOps(teamId: string, designId: string, ops: DesignOp[]): Promise<Design>
   designsDelete(teamId: string, designId: string): Promise<void>
-  dashboardsList(teamId: string): Promise<import('../dashboards/schema').NuphosDashboard[]>
-  dashboardsFormerMembers(teamId: string): Promise<import('../dashboards/schema').NuphosDashboard[]>
-  dashboardsGet(
-    teamId: string,
-    dashboardId: string,
-    viewRange?: DashboardViewRange,
-  ): Promise<import('../dashboards/schema').NuphosDashboardDetail>
-  dashboardsUpdate(
-    teamId: string,
-    dashboardId: string,
-    input: import('../dashboards/schema').UpdateDashboardInput,
-  ): Promise<import('../dashboards/schema').NuphosDashboard>
-  dashboardsDelete(teamId: string, dashboardId: string): Promise<void>
-  dashboardsRefresh(
-    teamId: string,
-    dashboardId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ): Promise<{ snapshots: import('../dashboards/schema').DashboardPanelSnapshot[] }>
-  dashboardsCreatePanel(
-    teamId: string,
-    dashboardId: string,
-    input: import('../dashboards/schema').CreatePanelInput,
-  ): Promise<import('../dashboards/schema').DashboardPanel>
-  dashboardsUpdatePanel(
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    input: import('../dashboards/schema').UpdatePanelInput,
-  ): Promise<import('../dashboards/schema').DashboardPanel>
-  dashboardsDeletePanel(teamId: string, dashboardId: string, panelId: string): Promise<void>
-  dashboardsExecutePanel(
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ): Promise<import('../dashboards/schema').DashboardPanelSnapshot>
-  dashboardsGetAlert(
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-  ): Promise<{ alert: import('../dashboards/schema').DashboardPanelAlert | null }>
-  dashboardsSaveAlert(
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    input: import('../dashboards/schema').DashboardPanelAlertInput,
-  ): Promise<import('../dashboards/schema').DashboardPanelAlert>
-  dashboardsDeleteAlert(
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-  ): Promise<{ ok: boolean }>
   teamSkillsGetManifest(teamId: string, scope?: SkillScope): Promise<TeamSkillManifest>
   teamSkillsListObjects(
     teamId: string,
@@ -251,6 +196,7 @@ export type WindowAppApi = WindowMacPermissionsApi & {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ): Promise<{ text: string; language: string | null }>
+  voiceAccess(teamId: string): Promise<void>
   localSetupStatus(teamId: string): Promise<LocalSetupStatus>
   localSetupSync(teamId: string): Promise<LocalSetupResult>
   localSetupApproveLinks(

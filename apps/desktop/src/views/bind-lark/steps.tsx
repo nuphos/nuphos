@@ -109,7 +109,7 @@ export function PermissionsStep({ domain, appId }: { domain: LarkDomain; appId: 
       <WizardCopyableBlock value={SCOPES_IMPORT_JSON} />
       <p className="text-[11.5px] leading-relaxed text-tertiary">
         {t(
-          'These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.',
+          'These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.',
         )}
       </p>
     </div>

@@ -76,3 +76,12 @@ test('an Orca export keeps its schedules disabled and cannot greet', () => {
     false,
   )
 })
+
+// A bundle names providers as free text, so one written for a removed connector still imports.
+test('a requirement for a connector Nuphos no longer has is still read', async () => {
+  const requirements = [{ provider: 'zeabur', required: true, reason: 'Deploys the site' }]
+  const source = { application: 'nuphos-template', templateId: 'site', version: '1.0.0' }
+  const { manifest } = await read(bundle({ source, requirements }))
+
+  expect(manifest.requirements).toEqual(requirements)
+})

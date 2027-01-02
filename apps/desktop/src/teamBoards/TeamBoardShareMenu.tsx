@@ -21,7 +21,7 @@ type Props = {
   teamWriter: boolean
 }
 
-// Sized like the visibility label in a dashboard's toolbar.
+// Sized like a toolbar visibility label.
 const CHIP =
   'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line-control bg-surface-sheet px-2 text-[12.5px] text-main outline-none'
 

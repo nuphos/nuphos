@@ -15,3 +15,10 @@ test('the turn shimmer animates in steps', () => {
 test('the turn spinner animates in steps', () => {
   assert.match(read('../../tailwind.config.js'), /spin: 'spin 1s steps\(15\) infinite'/)
 })
+
+test('the shimmer in a closed row does not run', () => {
+  assert.match(
+    read('../index.css'),
+    /\.t-collapse\[data-open='false'\] \.codex-shimmer-text \{\s*animation: none;/,
+  )
+})

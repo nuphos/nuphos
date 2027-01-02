@@ -67,27 +67,6 @@ const opsLoaders: ConnectorInfoLoaders = {
       externalLabel: t('Open {name}', { name: 'Uptime Kuma' }),
     }
   },
-  zeabur: async (teamId, connectorId) => {
-    const item = (await api.atlasListZeaburProviders(teamId)).find(
-      (row) => row.zeaburId === connectorId,
-    )
-
-    if (!item) return null
-
-    return {
-      name: item.name,
-      fields: [
-        { label: t('Name'), value: item.name },
-        { label: t('Kind'), value: item.kind === 'team' ? t('Zeabur team') : t('Zeabur user') },
-        { label: t('Zeabur ID'), value: item.zeaburId, mono: true },
-        ...(item.createdAt
-          ? [{ label: t('Connected'), value: new Date(item.createdAt).toLocaleString() }]
-          : []),
-      ],
-      externalUrl: 'https://zeabur.com',
-      externalLabel: t('Open {name}', { name: 'Zeabur' }),
-    }
-  },
   github: async (teamId, connectorId) => {
     const item = (await api.atlasListGithubInstallations(teamId)).find(
       (row) => String(row.installationId) === connectorId,
@@ -253,8 +232,6 @@ async function listConnectorIds(
       return (await api.atlasListBetterStackIntegrations(teamId)).map((item) => item.id)
     case 'uptime-kuma':
       return (await api.atlasListUptimeKumaInstances(teamId)).map((item) => item.id)
-    case 'zeabur':
-      return (await api.atlasListZeaburProviders(teamId)).map((item) => item.zeaburId)
     case 'github':
       return (await api.atlasListGithubInstallations(teamId)).map((item) =>
         String(item.installationId),

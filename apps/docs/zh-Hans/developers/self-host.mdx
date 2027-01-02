@@ -79,6 +79,28 @@ Docker Compose 这套组合仅供开发使用。它只监听 `127.0.0.1`，并�
 
 只要你的后端配置了 Gemini API 密钥，桌面版、iOS App 和 Android App 就能与对话中的 Agent 进行实时语音通话。你的后端会用这个密钥签发短期有效的 Gemini Live API 令牌，通话音频从 App 直接传到 Google，并由 Google 向这个密钥所属的项目计费。你可以限制每个团队每月可通话的分钟数。这个上限以最多五分钟为一个区块来计算分钟数，详见[语音分钟数](/zh-Hans/billing#语音分钟数)。各份指南都列出了相关设置。
 
+## 限制谁能使用语音输入
+
+你服务器上的每个团队都能使用语音输入。如果想自己决定，请运行一个小型 HTTP 服务，在后端的环境变量中把 `NUPHOS_ENTITLEMENTS_URL` 设为它的地址，然后重启后端。使用 Helm 时，请通过 `backend.extraEnv` 设置。之后每次转写之前，以及 App 在录音前确认时，后端都会询问这个服务：
+
+```
+GET <url>/teams/<teamId>/allowed/voice-input
+```
+
+请以状态码 200 回复以下其中一种：
+
+```json
+{ "allowed": true }
+```
+
+```json
+{ "allowed": false, "code": "not_included", "message": "Ask IT for voice input." }
+```
+
+拒绝时，App 会收到 402 错误，其中包含你的 `code` 和 `message`。如果要让 App 显示语音输入需要订阅，请使用代码 `subscription_required`。
+
+后端最多等待三秒。服务没有响应时，会沿用它上次对该团队的答复；后端启动后还没询问过的团队则可以使用。每次失败都会记录为 `entitlements.ask_failed`。后端不会发送任何凭证，因此请把这个服务放在私有网络内。
+
 ## 通过 WebRTC 的远程桌面
 
 电脑的桌面会通过你后端的 WebSocket 流传给观看者。配置了 STUN 或 TURN 服务器之后，观看者和电脑会改用 WebRTC 点对点连接；防火墙挡住直接连接时，则通过 TURN 中继。即使经过中继，画面也全程端到端加密。WebRTC 连不上时，观看者会自动留在 WebSocket 流上。Docker Compose 指南用 `--profile turn` 运行 coturn 中继；使用 Helm 或 Railway 时，请在观看者和电脑都能访问的主机上自行运行一个。Docker Compose、Helm 和 Railway 指南都列出了相关设置。
@@ -102,7 +124,7 @@ AWS、GCP 和其他云服务提供商必须信任*你自己*后端的身份，�
 - 升级前备份你的数据和设置。重启不等于备份，而且回退到旧版镜像不一定能撤销数据库的变更。
 - 升级后，从一个客户端登录并运行一个简短的任务来确认一切正常。
 - 除非你设置了 `NUPHOS_TELEMETRY_KEY`，否则不会向 Nuphos 上报健康状态。Docker Compose 指南确切列出了会发送哪些内容。
-- 除非你设置了 `OPENAI_API_KEY`，否则移动端 App 的语音输入是关闭的。设置之后，录音会由 OpenAI 使用 `gpt-transcribe` 转成文字，你服务器上的每个团队都能使用语音输入。如果你把 `OPENAI_BASE_URL` 指向其他服务器，该服务器必须支持 `gpt-transcribe` 模型。
+- 除非你设置了 `OPENAI_API_KEY`，否则移动端 App 的语音输入是关闭的。设置之后，录音会由 OpenAI 使用 `gpt-transcribe` 转成文字，除非你[加以限制](#限制谁能使用语音输入)，否则你服务器上的每个团队都能使用语音输入。如果你把 `OPENAI_BASE_URL` 指向其他服务器，该服务器必须支持 `gpt-transcribe` 模型。
 - Claude Code 会在对话达到约 167,000 个 token 时压缩内容。如果想降低压缩频率，请在后端（而不是运行环境）设置 `CLAUDE_CODE_AUTO_COMPACT_WINDOW`。默认值是 `200000`，压缩会在低于该值约 33,000 个 token 时开始。数值越高，每次请求发送的 token 越多，费用也越高。小于 `200000` 或不是整数的值会被忽略；超过模型本身的上下文上限则不会再有效果。
 
 ### 限定成员的连接器

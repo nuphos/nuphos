@@ -1,5 +1,4 @@
 import {
-  getAdminConversationStats,
   getAdminConversationWithMessages,
   getAdminConversations,
   getAdminFeedback,
@@ -20,10 +19,6 @@ import type { AdminRouter } from '@/routes/admin/auth'
 import type { UIMessage } from 'ai'
 
 export function registerAdminAgentRoutes(router: AdminRouter) {
-  router.handle('admin.agent.stats.list', async (c) => {
-    return c.json(await getAdminConversationStats())
-  })
-
   router.handle('admin.agent.events.get', async (c) => {
     const conversationId = c.req.param('conversationId')
 

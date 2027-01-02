@@ -1,16 +1,10 @@
 import { appendQuery, call, callMultipart } from './client.ts'
 import { requirePathId } from './request-path.ts'
 
-import type { DashboardViewRange } from '../../src/dashboards/schema'
-
 const team = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}`
 const diagram = (t: string, id: string) =>
   `${team(t)}/architecture-diagrams/${requirePathId(id, 'diagramId')}`
 const design = (t: string, id: string) => `${team(t)}/designs/${requirePathId(id, 'designId')}`
-const dashboard = (t: string, id: string) =>
-  `${team(t)}/dashboards/${requirePathId(id, 'dashboardId')}`
-const panel = (t: string, d: string, id: string) =>
-  `${dashboard(t, d)}/panels/${requirePathId(id, 'panelId')}`
 
 export async function archListDiagrams(teamId: string): Promise<unknown> {
   const data = await call<{ diagrams: unknown[] }>('GET', `${team(teamId)}/architecture-diagrams`)
@@ -68,118 +62,6 @@ export async function designsApplyOps(
 }
 export async function designsDelete(teamId: string, designId: string): Promise<void> {
   await call('DELETE', design(teamId, designId))
-}
-
-// --- Dashboards (script-driven live panels) ---
-
-export async function dashboardsList(teamId: string): Promise<unknown> {
-  const data = await call<{ dashboards: unknown[] }>('GET', `${team(teamId)}/dashboards`)
-
-  return data.dashboards ?? []
-}
-/** Personal dashboards whose creators are no longer in the team, sent only to an Administrator. */
-export async function dashboardsFormerMembers(teamId: string): Promise<unknown> {
-  const data = await call<{ formerMembers?: unknown[] }>('GET', `${team(teamId)}/dashboards`)
-
-  return data.formerMembers ?? []
-}
-export async function dashboardsGet(
-  teamId: string,
-  dashboardId: string,
-  viewRange?: DashboardViewRange,
-): Promise<unknown> {
-  return call('GET', appendQuery(dashboard(teamId, dashboardId), viewRange ?? {}))
-}
-export async function dashboardsUpdate(
-  teamId: string,
-  dashboardId: string,
-  input: unknown,
-): Promise<unknown> {
-  return call('PUT', dashboard(teamId, dashboardId), input, { retry: false })
-}
-export async function dashboardsDelete(teamId: string, dashboardId: string): Promise<void> {
-  await call('DELETE', dashboard(teamId, dashboardId), undefined, {
-    retry: false,
-  })
-}
-export async function dashboardsRefresh(
-  teamId: string,
-  dashboardId: string,
-  force?: boolean,
-  viewRange?: DashboardViewRange,
-): Promise<unknown> {
-  const qs = new URLSearchParams({ ...viewRange, ...(force ? { force: '1' } : {}) }).toString()
-
-  return call('POST', `${dashboard(teamId, dashboardId)}/refresh?${qs}`, undefined, {
-    retry: false,
-  })
-}
-export async function dashboardsCreatePanel(
-  teamId: string,
-  dashboardId: string,
-  input: unknown,
-): Promise<unknown> {
-  return call('POST', `${dashboard(teamId, dashboardId)}/panels`, input, {
-    retry: false,
-  })
-}
-export async function dashboardsUpdatePanel(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-  input: unknown,
-): Promise<unknown> {
-  return call('PUT', panel(teamId, dashboardId, panelId), input, {
-    retry: false,
-  })
-}
-export async function dashboardsDeletePanel(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-): Promise<void> {
-  await call('DELETE', panel(teamId, dashboardId, panelId), undefined, {
-    retry: false,
-  })
-}
-export async function dashboardsExecutePanel(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-  force?: boolean,
-  viewRange?: DashboardViewRange,
-): Promise<unknown> {
-  const qs = new URLSearchParams({ ...viewRange, ...(force ? { force: '1' } : {}) }).toString()
-
-  return call('POST', `${panel(teamId, dashboardId, panelId)}/execute?${qs}`, undefined, {
-    retry: false,
-  })
-}
-export async function dashboardsGetAlert(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-): Promise<unknown> {
-  return call('GET', `${panel(teamId, dashboardId, panelId)}/alert`)
-}
-export async function dashboardsSaveAlert(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-  input: unknown,
-): Promise<unknown> {
-  return call('PUT', `${panel(teamId, dashboardId, panelId)}/alert`, input, {
-    retry: false,
-  })
-}
-export async function dashboardsDeleteAlert(
-  teamId: string,
-  dashboardId: string,
-  panelId: string,
-): Promise<unknown> {
-  return call('DELETE', `${panel(teamId, dashboardId, panelId)}/alert`, undefined, {
-    retry: false,
-  })
 }
 
 // --- Skills (S3-backed agent skills store) ---

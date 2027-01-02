@@ -1,5 +1,6 @@
 // What a person does in the app that most scenarios repeat.
 import { until } from './processes.ts'
+import { avatarMenu } from './team-menu.ts'
 
 import type { Desktop } from './desktop.ts'
 import type { Stack } from './stack.ts'
@@ -170,9 +171,25 @@ export async function openBotTask(page: Page) {
     .click()
 }
 
+// History's shortcuts: ⌘[ / ⌘] on macOS, Alt+← / Alt+→ elsewhere.
+export const BACK_KEY = process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft'
+export const FORWARD_KEY = process.platform === 'darwin' ? 'Meta+BracketRight' : 'Alt+ArrowRight'
+
+/** The sidebar header's "+" on the Tasks page, then "New task". */
+export async function pickNewTask(page: Page) {
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^New task/ }).click()
+}
+
+/** Stats sits in the avatar menu. */
+export async function openStats(page: Page) {
+  await avatarMenu(page).click()
+  await page.getByRole('menuitem', { name: 'Stats', exact: true }).click()
+}
+
 export async function newTask(page: Page) {
   await page.getByRole('tab', { name: 'Tasks' }).click()
-  await page.getByRole('button', { name: 'New task', exact: true }).click()
+  await pickNewTask(page)
   // Until the Bot chat left behind is gone, its details' controls show beside the new Task's.
   await page.getByRole('complementary', { name: 'Bot details' }).waitFor({ state: 'hidden' })
 }

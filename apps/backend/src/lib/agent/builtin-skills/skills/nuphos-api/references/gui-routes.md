@@ -122,8 +122,6 @@ betterstack.incidents | betterstack incident incidents | teamId, integrationId |
 betterstack.sources | betterstack telemetry source sources logs | teamId, integrationId | `https://nuphos.ai/teams/<teamId>/infra/betterstack/<integrationId>/sources` | Sources
 betterstack.dashboards | betterstack dashboard dashboards | teamId, integrationId | `https://nuphos.ai/teams/<teamId>/infra/betterstack/<integrationId>/dashboards` | Dashboards
 tailscale.devices | tailscale device devices | teamId, clientId | `https://nuphos.ai/teams/<teamId>/infra/tailscale/<clientId>/devices` | Devices
-zeabur.projects | zeabur project projects | teamId, zeaburId | `https://nuphos.ai/teams/<teamId>/infra/zeabur/<zeaburId>/projects` | Projects
-zeabur.servers | zeabur server servers | teamId, zeaburId | `https://nuphos.ai/teams/<teamId>/infra/zeabur/<zeaburId>/servers` | Servers
 
 ## Kubernetes cluster pages
 

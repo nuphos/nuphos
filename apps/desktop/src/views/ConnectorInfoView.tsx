@@ -271,9 +271,7 @@ export function ConnectorInfoView({
       {disconnectTarget && (
         <DisconnectConnectorDialog
           target={disconnectTarget}
-          provider={provider}
           onClose={() => setDisconnectTarget(null)}
-          onFailed={onBindingsChanged}
           onDisconnected={(id) => {
             const remaining = connections.filter((connection) => connection.id !== id)
 
@@ -281,8 +279,7 @@ export function ConnectorInfoView({
             setSelectedId(remaining.length === 1 ? remaining[0].id : null)
             setState(remaining.length > 0 ? 'ready' : 'missing')
             setDisconnectTarget(null)
-            // One Zeabur token backs several rows: reload so its other ones go too.
-            ;(provider === 'zeabur' ? onBindingsChanged : onConnectionsChanged)()
+            onConnectionsChanged()
           }}
         />
       )}

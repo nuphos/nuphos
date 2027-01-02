@@ -107,13 +107,6 @@ export function byosIntegrationsConfig() {
         optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
       encryptionKeyId: 'default',
     },
-    zeabur: {
-      encryptionKey:
-        optional('ZEABUR_PROVIDER_ENCRYPTION_KEY') ??
-        optional('LINODE_BYOK_ENCRYPTION_KEY') ??
-        optional('CLOUDFLARE_BYOK_ENCRYPTION_KEY'),
-      encryptionKeyId: 'default',
-    },
     betterStack: {
       encryptionKey: optional('BETTERSTACK_BYOK_ENCRYPTION_KEY'),
       encryptionKeyId: 'default',

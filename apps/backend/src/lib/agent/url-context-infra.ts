@@ -177,17 +177,5 @@ export function parseInfraContext(
     }
   }
 
-  if (provider === 'zeabur') {
-    return {
-      ...baseContext(currentUrl, searchParams),
-      pageType: 'zeabur-provider',
-      teamId,
-      provider: 'zeabur',
-      zeaburProviderId: parentId,
-      parentId,
-      view: joinView(inner) ?? 'projects',
-    }
-  }
-
   return null
 }

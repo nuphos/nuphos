@@ -22,6 +22,7 @@ import { useWorkspaceController } from './useWorkspaceController'
 import { useWorkspaceTabMigrations } from './useWorkspaceTabMigrations'
 import { WorkspaceBindDialogs } from './WorkspaceBindDialogs'
 import { WorkspaceConversationSurface } from './WorkspaceConversationSurface'
+import { WorkspaceHistory } from './WorkspaceHistory'
 import { useWorkspacePane } from './WorkspacePaneContext'
 import { WorkspaceSearch } from './WorkspaceSearch'
 import { WorkspaceSplits } from './WorkspaceSplits'
@@ -284,6 +285,7 @@ function WorkspacePane({ user, onLogout, onUserUpdated }: WorkspaceProps) {
       )}
       <WorkspaceSearch ws={ws} userId={user.id} shown={searchShown} onCommand={runPaletteCommand} />
       <ShortcutsHelpModal open={shortcutsHelpOpen} onClose={() => setShortcutsHelpOpen(false)} />
+      <WorkspaceHistory ws={ws} />
       {createOrJoinOverlay}
       {invitationTakeover}
       {/* Play a new-workspace celebration once. */}

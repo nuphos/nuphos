@@ -3,19 +3,10 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
-import { useBoxInstaboxLimit } from '@/lib/test/doubles/box-instabox-limit'
 
 import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 let subscribed = true
-
-useBoxInstaboxLimit({
-  teamVcpuLimit: async () => ({
-    limit: subscribed ? 4 : 0,
-    own: subscribed,
-    source: subscribed ? 'stripe' : null,
-  }),
-})
 
 const { voiceTranscriptionsRoutes } = await import('@/routes/voice-transcriptions')
 
@@ -30,8 +21,23 @@ app.onError(errorHandler)
 
 const realFetch = globalThis.fetch
 const realVoice = config.voice
-const realBillingUrl = config.box.billingUrl
+const realEntitlementsUrl = config.entitlementsUrl
 let sent: FormData | null = null
+
+const refusal = {
+  allowed: false,
+  code: 'subscription_required',
+  message: 'Voice input is included with a subscription.',
+}
+
+/** The entitlements service's answer; other requests get `upstream`, OpenAI's. */
+function serve(upstream: (url: string, init: RequestInit) => Promise<Response>) {
+  globalThis.fetch = ((url: string, init: RequestInit) =>
+    url.startsWith('http://entitlements.test/')
+      ? Promise.resolve(Response.json(subscribed ? { allowed: true } : refusal))
+      : upstream(url, init)) as typeof fetch
+}
+
 let sentTo = ''
 let languages: { code: string }[] = [{ code: 'zh' }]
 
@@ -41,19 +47,19 @@ beforeEach(() => {
   sentTo = ''
   languages = [{ code: 'zh' }]
   config.voice = { openaiApiKey: 'sk-test', openaiBaseUrl: 'https://api.openai.com/v1' }
-  config.box.billingUrl = 'https://billing.example.com'
-  globalThis.fetch = (async (url: string, init: RequestInit) => {
+  config.entitlementsUrl = 'http://entitlements.test'
+  serve(async (url, init) => {
     sentTo = url
     sent = init.body as FormData
 
     return Response.json({ text: '你好', languages })
-  }) as typeof fetch
+  })
 })
 
 afterEach(() => {
   globalThis.fetch = realFetch
   config.voice = realVoice
-  config.box.billingUrl = realBillingUrl
+  config.entitlementsUrl = realEntitlementsUrl
 })
 
 function transcribe(fields: Record<string, string | Blob> = {}) {
@@ -117,9 +123,9 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
     expect(sent).toBeNull()
   })
 
-  test('lets every team in when the deployment has no billing service', async () => {
+  test('lets every team in when the deployment has no entitlements service', async () => {
     subscribed = false
-    config.box.billingUrl = undefined
+    config.entitlementsUrl = undefined
 
     expect((await transcribe({ file: audio })).status).toBe(200)
   })
@@ -149,10 +155,9 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
     [400, 'invalid_request_error', 'insufficient_quota', 'transcription_failed'],
     [200, 'invalid_reply', null, 'transcription_failed'],
   ])('maps upstream %i with type %s and code %s to %s', async (status, type, code, expected) => {
-    globalThis.fetch = (() =>
-      Promise.resolve(
-        Response.json({ error: { type, code, message: 'private provider details' } }, { status }),
-      )) as unknown as typeof fetch
+    serve(async () =>
+      Response.json({ error: { type, code, message: 'private provider details' } }, { status }),
+    )
 
     await expectTranscriptionFailure(expected)
   })
@@ -162,10 +167,7 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
     [502, 'transcription_unavailable'],
     [200, 'transcription_failed'],
   ])('handles a non-JSON upstream %i reply as %s', async (status, expected) => {
-    globalThis.fetch = (() =>
-      Promise.resolve(
-        new Response('private provider details', { status }),
-      )) as unknown as typeof fetch
+    serve(async () => new Response('private provider details', { status }))
 
     await expectTranscriptionFailure(expected)
   })
@@ -174,7 +176,7 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
     [new DOMException('private timeout details', 'TimeoutError'), 'transcription_timeout'],
     [new TypeError('private transport details'), 'transcription_unavailable'],
   ])('maps fetch rejection %s to %s', async (error, expected) => {
-    globalThis.fetch = (() => Promise.reject(error)) as unknown as typeof fetch
+    serve(() => Promise.reject(error))
 
     await expectTranscriptionFailure(expected)
   })
@@ -186,17 +188,18 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
       },
     })
 
-    globalThis.fetch = (() => Promise.resolve(new Response(body))) as unknown as typeof fetch
+    serve(async () => new Response(body))
 
     await expectTranscriptionFailure('transcription_timeout')
   })
 
   test('reports an OpenAI failure, logging its status and code without the message', async () => {
-    globalThis.fetch = (async () =>
+    serve(async () =>
       Response.json(
         { error: { message: 'bad key sk-abc', type: 'requests', code: 'insufficient_quota' } },
         { status: 429 },
-      )) as unknown as typeof fetch
+      ),
+    )
     const logged = spyOn(console, 'error').mockImplementation(() => {})
 
     try {
@@ -236,9 +239,9 @@ describe('GET /teams/:teamId/voice-transcriptions/access', () => {
     expect(await code(res)).toBe('subscription_required')
   })
 
-  test('lets every team in when the deployment has no billing service', async () => {
+  test('lets every team in when the deployment has no entitlements service', async () => {
     subscribed = false
-    config.box.billingUrl = undefined
+    config.entitlementsUrl = undefined
 
     expect((await access()).status).toBe(204)
   })

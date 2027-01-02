@@ -22,7 +22,6 @@ const EMPTY_OPTIONS = {
   asanaAccounts: [],
   sentryAccounts: [],
   tailscaleClients: [],
-  zeaburProviders: [],
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [],
@@ -100,35 +99,12 @@ describe('On-prem Kubernetes credentials in the agent prompt', () => {
 describe('Credential header in the agent prompt', () => {
   test('sends only a one-line note when nothing is selected', () => {
     const none = renderAgentCredentialPrompt(
-      { zeaburIds: [] } as unknown as Parameters<typeof renderAgentCredentialPrompt>[0],
+      {} as unknown as Parameters<typeof renderAgentCredentialPrompt>[0],
       EMPTY_OPTIONS,
       TEAM_ID,
     )
 
     expect(none).toContain('No credentials are selected for this session.')
     expect(none).not.toContain('setupCommand')
-  })
-})
-
-describe('Zeabur guidance in the agent prompt', () => {
-  test('states the zeabur CLI rule only when a Zeabur provider is attached', () => {
-    const none = renderAgentCredentialPrompt(
-      { zeaburIds: [] } as unknown as Parameters<typeof renderAgentCredentialPrompt>[0],
-      EMPTY_OPTIONS,
-      TEAM_ID,
-    )
-    const attached = renderAgentCredentialPrompt(
-      { zeaburIds: ['z-1'] } as unknown as Parameters<typeof renderAgentCredentialPrompt>[0],
-      {
-        ...EMPTY_OPTIONS,
-        zeaburProviders: [{ zeaburId: 'z-1', kind: 'zeabur', name: 'prod' }],
-      } as unknown as Parameters<typeof renderAgentCredentialPrompt>[1],
-      TEAM_ID,
-    )
-
-    expect(none).not.toContain('zeabur CLI')
-    expect(attached.match(/zeabur CLI/g)).toHaveLength(1)
-    expect(attached).toContain('the only use of the zeabur CLI or Zeabur API')
-    expect(attached).toContain('setupCommand="bash skills/zeabur/scripts/setup-credentials.sh')
   })
 })

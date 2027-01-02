@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { backendLines, backendLog } from './backend-log.ts'
-import { joinTeam } from './dashboard-scenarios.ts'
+import { joinTeam } from './members.ts'
 import { artifacts } from './processes.ts'
 import { newTask, send } from './ui.ts'
 

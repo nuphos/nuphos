@@ -10,10 +10,10 @@ import {
 import {
   isSubscriptionRequired,
   markVoiceUnsubscribed,
-  planAllowsVoice,
+  voiceAllowed,
 } from '../../components/agent/panel/voiceSubscription'
 import { loadSidebarChats } from '../../components/sidebar/load-sidebar-chats'
-import { askableBots } from '../../dashboards/askBot'
+import { askableBots } from './askableBots'
 import { locale } from '../../i18n'
 import { isBotRow } from '../../lib/agentAvatarChoices'
 
@@ -21,7 +21,7 @@ import { pointTarget, sentInto } from './pointTarget'
 import { usePointRecorder } from './usePointRecorder'
 
 import type { PointAsk } from '../../api/app-types'
-import type { AskableBot } from '../../dashboards/askBot'
+import type { AskableBot } from './askableBots'
 import type { AtlasTeam } from '../../types/team'
 import type { SentInto } from './pointTarget'
 
@@ -214,7 +214,7 @@ export function usePointQuestion() {
     void listBots(chosen.id, isLive).then((listed) => {
       if (isLive()) setBots(listed)
     })
-    const voice = await planAllowsVoice(chosen.id)
+    const voice = await voiceAllowed(chosen.id)
 
     if (!isLive()) return
     if (voice) await listen(chosen.id, next.id)

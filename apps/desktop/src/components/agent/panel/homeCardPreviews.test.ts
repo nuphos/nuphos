@@ -8,7 +8,7 @@ const LOADERS = new Set([
   'GithubCard',
   'TeamActivityCard',
   'HomeMetricCard',
-  'DashboardPanelCard',
+  'RunnerPinCard',
   'useAgentStats',
   'useRepoItems',
   'api',

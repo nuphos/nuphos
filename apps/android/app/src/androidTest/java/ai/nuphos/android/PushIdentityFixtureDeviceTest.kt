@@ -18,6 +18,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.hypot
 
 /**
  * Posts a Bot push with a background and a Task push with a runtime, from fictional FCM data,
@@ -60,5 +61,15 @@ class PushIdentityFixtureDeviceTest {
         // Bot: the mint tint shows behind the face, and the badge disc sits at the lower right.
         assertTrue((0 until 192).any { x -> (0 until 192).any { y -> bot.getPixel(x, y) == 0xFFD3EEDF.toInt() } })
         assertEquals(Color.WHITE, bot.getPixel(122, 144))
+
+        // The face is inset on its disc: the margin around it is bare tint, even for the widest drawings.
+        for (face in listOf("01-vermeer-girl", "04-venus")) {
+            val image = push("bot-$face", mapOf("title" to face.drop(3), "botAvatar" to face, "botBackground" to "mint",
+                "body" to "The draft is ready for review."))
+            for (x in 0 until 192) for (y in 0 until 192) {
+                val inMargin = x < 14 || x >= 178 || y < 14 || y >= 178
+                if (inMargin && hypot(x - 95.5, y - 95.5) < 94) assertEquals("$face at $x,$y", 0xFFD3EEDF.toInt(), image.getPixel(x, y))
+            }
+        }
     }
 }

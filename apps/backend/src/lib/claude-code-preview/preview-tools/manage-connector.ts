@@ -194,7 +194,6 @@ async function connectorName(
         item.integrationId,
         item.instanceId,
         item.installationId,
-        item.zeaburId,
       ]
         .filter((value) => value !== undefined && value !== null)
         .map(String)

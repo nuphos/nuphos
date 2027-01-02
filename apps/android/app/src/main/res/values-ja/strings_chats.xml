@@ -26,6 +26,12 @@
     <string name="chats_empty_title">Bot はまだありません</string>
     <string name="chats_empty_body">ボットは、チャットして仕事を任せられるチームメイトです。+ をタップして最初のボットを作成しましょう。</string>
     <string name="chats_more_actions">その他の操作</string>
+    <string name="chats_search">検索</string>
+    <string name="chats_search_placeholder">会話内を検索</string>
+    <string name="chats_search_loading">以前のメッセージを読み込み中…</string>
+    <string name="chats_search_failed">以前のメッセージを読み込めませんでした</string>
+    <string name="chats_search_none">一致する項目なし</string>
+    <string name="chats_search_unreadable">一部のメッセージは復号できなかったため、検索の対象外です。</string>
     <string name="chats_is_typing">%1$s が入力中</string>
     <string name="chats_is_thinking">%1$s が考え中</string>
     <string name="chats_working_two">%1$s と %2$s が作業中…</string>

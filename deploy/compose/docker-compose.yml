@@ -126,6 +126,8 @@ services:
       VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
       # Voice input in the mobile apps, off when unset (see README).
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Your own service that decides who may use voice input; unset, every team may (see README).
+      NUPHOS_ENTITLEMENTS_URL: ${NUPHOS_ENTITLEMENTS_URL:-}
       # When Claude Code compacts, in tokens; 200000 when unset (see .env.example).
       CLAUDE_CODE_AUTO_COMPACT_WINDOW: ${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-}
       # Remote desktops over WebRTC, off when unset (see README).

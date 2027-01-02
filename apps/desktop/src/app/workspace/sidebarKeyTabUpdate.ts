@@ -40,7 +40,7 @@ export function sidebarKeyTabUpdate(
     }
   }
   const integrationMatch =
-    /^integration:(aws|gcp|gcp-monitoring|azure|cloudflare|linode|hetzner|tencent|aliyun|volcengine|betterstack|uptime-kuma|secureframe|vanta|tailscale|zeabur|grafana|github|gitlab):(.+)$/.exec(
+    /^integration:(aws|gcp|gcp-monitoring|azure|cloudflare|linode|hetzner|tencent|aliyun|volcengine|betterstack|uptime-kuma|secureframe|vanta|tailscale|grafana|github|gitlab):(.+)$/.exec(
       key,
     )
 
@@ -75,7 +75,6 @@ export function sidebarKeyTabUpdate(
       active: key === 'team.accounts' ? 'team.integrations' : key,
       agentSessionId: key === 'team.agent' ? null : tab.agentSessionId,
       connectorDetail: null,
-      nuphosDashboard: null,
       target: null,
       dashboardTarget: null,
       traceDatasourceTarget: null,
@@ -98,7 +97,6 @@ export function sidebarKeyTabUpdate(
     // basic-info drill-down, and any open dashboard so Dashboards shows
     // its list page.
     connectorDetail: null,
-    nuphosDashboard: null,
     target: null,
     dashboardTarget: key === 'observability.dashboards' ? tab.dashboardTarget : null,
     traceDatasourceTarget: null,

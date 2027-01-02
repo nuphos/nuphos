@@ -209,6 +209,7 @@ describe('Bot identity', () => {
       expect(block).toContain('You are a Task of the Bot "Release Helper"')
       expect(block).toContain('Ship on Fridays.')
       expect(block).toContain('for the Bot to save it with `update_self`')
+      expect(block).toContain('any recurring duties they give it, are the Bot')
       expect(block).not.toContain('Delegate work by default')
       expect(block).not.toContain('create_thread')
     },

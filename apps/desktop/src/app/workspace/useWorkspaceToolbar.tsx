@@ -94,7 +94,6 @@ export function showsListControls(
     | 'architectureDetail'
     | 'designDetail'
     | 'connectorDetail'
-    | 'nuphosDashboard'
     | 'githubNav'
     | 'linearNav'
   >,
@@ -123,8 +122,6 @@ export function showsListControls(
     !page.designDetail &&
     // The connector drill-down swaps the table out for a provider info page.
     !page.connectorDetail &&
-    // The dashboard list page is a filterable list; an open dashboard is not.
-    !page.nuphosDashboard &&
     !isUnfilterablePage
   )
 }
@@ -179,7 +176,6 @@ export function useWorkspaceToolbar(a: Args) {
     target,
     architectureDetail,
     designDetail,
-    nuphosDashboard,
     connectorDetail,
     awsDetail,
     sshTerminal,
@@ -215,7 +211,6 @@ export function useWorkspaceToolbar(a: Args) {
     architectureDetail,
     designDetail,
     connectorDetail,
-    nuphosDashboard,
     githubNav,
     linearNav,
   })

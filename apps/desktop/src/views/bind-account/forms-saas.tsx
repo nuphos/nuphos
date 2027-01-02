@@ -234,22 +234,3 @@ export function ResendForm({ st }: { st: BindState }) {
     </>
   )
 }
-
-export function ZeaburForm({ st }: { st: BindState }) {
-  const { zeaburToken, setZeaburToken } = st
-
-  return (
-    <Field
-      label={t('API Token')}
-      hint={t('Nuphos will discover your Zeabur user and teams from this API key.')}
-    >
-      <input
-        type="password"
-        value={zeaburToken}
-        onChange={(e) => setZeaburToken(e.target.value)}
-        placeholder={t('Zeabur API token')}
-        className="w-full h-9 px-2.5 rounded-md bg-surface border border-line-control focus:border-line-focus outline-none text-[12.5px] font-mono placeholder:text-tertiary text-main"
-      />
-    </Field>
-  )
-}

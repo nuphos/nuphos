@@ -19,7 +19,10 @@ export type { ObservabilityProperties } from '@/lib/observability-sanitize'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-/** A plan refusing to start a computer, or an agent out of usage or refused its sign-in: no page. */
+/**
+ * A plan refusing to start a computer, an agent out of usage or refused its sign-in, or a user's
+ * own model endpoint being down (`promptFailure` marks it): no page.
+ */
 function levelFor(error: unknown, level: LogLevel): LogLevel {
   const code = (error as { code?: unknown } | null | undefined)?.code
 
@@ -30,6 +33,7 @@ function levelFor(error: unknown, level: LogLevel): LogLevel {
   const forAPerson =
     runtimeUsageExhaustedMessage(error) ||
     isRuntimeAuthRequired(error) ||
+    (error as { ownEndpointDown?: boolean } | null | undefined)?.ownEndpointDown ||
     String(code).endsWith('runtime_login_required')
 
   return forAPerson ? 'warn' : level

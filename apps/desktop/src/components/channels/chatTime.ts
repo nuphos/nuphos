@@ -21,35 +21,44 @@ export function startsNewDay(at: number, previous: number | undefined): boolean 
   return startOfDay(at) > startOfDay(previous)
 }
 
+const formats = new Map<string, Intl.DateTimeFormat>()
+
+/** Kept for the next post, since making one takes longer than the rest of the post. */
+function format(at: number, options: Intl.DateTimeFormatOptions): string {
+  // The offset too: a format keeps the time zone it was made in, and a computer travels.
+  const key = `${String(new Date().getTimezoneOffset())} ${JSON.stringify(options)}`
+  const made = formats.get(key) ?? new Intl.DateTimeFormat([], options)
+
+  formats.set(key, made)
+
+  return made.format(at)
+}
+
 /** A day by its date, "Mon, Dec 15"; the year only when it is not this year. */
 export function dateLabel(at: number, now = Date.now()): string {
-  const d = new Date(at)
-
-  return d.toLocaleDateString([], {
+  return format(at, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
-    ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
+    ...(new Date(at).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
   })
 }
 
 /** "Today 13:05", "Yesterday 09:12", the weekday within a week, otherwise the date. */
 export function timeGapLabel(at: number, now = Date.now()): string {
-  const d = new Date(at)
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = format(at, { hour: '2-digit', minute: '2-digit' })
   const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS)
 
   if (days === 0) return t('Today {time}', { time })
   if (days === 1) return t('Yesterday {time}', { time })
-  const day =
-    days > 1 && days < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : dateLabel(at, now)
+  const day = days > 1 && days < 7 ? format(at, { weekday: 'long' }) : dateLabel(at, now)
 
   return `${day} ${time}`
 }
 
 /** The exact time, for a post's hover tooltip. */
 export const exactTime = (at: number) =>
-  at ? new Date(at).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) : undefined
+  at ? format(at, { dateStyle: 'full', timeStyle: 'short' }) : undefined
 
 /**
  * Only a post sent after the chat opened springs in. Whatever the opening read

@@ -19,7 +19,8 @@ const layout: HomeLayout = {
     { id: 'b', kind: 'pulls', repos: [], statuses: ['open'] },
     { id: 'c', kind: 'ci', repos: [], statuses: ['running'] },
   ],
-  panels: [{ dashboardId: 'd', panelId: 'p' }],
+  panels: [],
+  runners: [{ boardId: 'b', itemId: 'i' }],
   metrics: [{ id: 'm', kind: 'streak', range: '7d', scope: 'me' }],
 }
 
@@ -37,7 +38,7 @@ test('every kind of card is listed once, in a category, with a size that fits th
 
 test('cardKind reads the kind from a grid key, and a GitHub card from the layout', () => {
   assert.equal(cardKind('team'), 'team')
-  assert.equal(cardKind('panel:d/p'), 'panel')
+  assert.equal(cardKind('runner:b/i'), 'panel')
   assert.equal(cardKind('metric:runtime-mix:m1'), 'runtime-mix')
   assert.equal(cardKind('gh:a', layout), 'ci')
   assert.equal(cardKind('gh:b', layout), 'pulls')

@@ -85,6 +85,7 @@ async function holdForReattach(
   ) {
     await requeueTurnQueue(target.userId, target.sessionId, rest, first, {
       waiting,
+      uncheckedSince: first.uncheckedSince,
       // Moved, it gets that agent's grace.
       offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
     }).catch(async (error: unknown) => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Protocol fixture: no model requests or real credentials.
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
@@ -8,6 +9,11 @@ const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const HOLD = 'Fixture held turn'
 const DIE = 'Fixture dies'
 let held = false
+
+appendFileSync(
+  process.env.NUPHOS_SMOKE_RECORD,
+  `${JSON.stringify({ method: 'started', params: process.argv.slice(2) })}\n`,
+)
 // Model requests a 'Fixture usage <n>' turn makes, <n> at a time, and the running total.
 const REQUESTS = [
   { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 100, reasoningOutputTokens: 40 },
@@ -54,6 +60,12 @@ for await (const line of createInterface({ input: process.stdin })) {
       config.mcp_servers = { 'nuphos-tools': { enabled: false } }
       layers.push({ name: { type: 'project', dotCodexFolder: '/configured/.codex' }, config })
     }
+    // The account's own file defines one.
+    if (existsSync(join(dirname(process.env.NUPHOS_SMOKE_RECORD), 'account-configured')))
+      layers.push({
+        name: { type: 'user', file: '/account/config.toml' },
+        config: { mcp_servers: { 'nuphos-tools': { enabled: false } } },
+      })
     result = { config, layers }
   }
   if (msg.method === 'model/list')

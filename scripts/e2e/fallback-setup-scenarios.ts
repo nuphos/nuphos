@@ -1,6 +1,6 @@
 // #3184: a turn its runtime cannot run leads to that runtime's team fallback.
 import { agentLog } from './agent-log.ts'
-import { joinTeam } from './dashboard-scenarios.ts'
+import { joinTeam } from './members.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, pickInRow, send } from './ui.ts'
 

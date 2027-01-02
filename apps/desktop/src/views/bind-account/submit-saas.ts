@@ -177,24 +177,3 @@ export async function submitInstabox(st: BindState, env: SubmitEnv) {
     setSubmitting(false)
   }
 }
-
-export async function submitZeabur(st: BindState, env: SubmitEnv) {
-  const { setError, setSubmitting, reset } = st
-  const token = st.zeaburToken.trim()
-
-  if (!token) {
-    setError(t('Zeabur API token is required.'))
-
-    return
-  }
-  setSubmitting(true)
-  try {
-    await api.atlasBindZeaburProvider(env.teamId, token)
-    reset()
-    env.onBound()
-    env.onClose()
-  } catch (e) {
-    setError(errorMessage(e))
-    setSubmitting(false)
-  }
-}

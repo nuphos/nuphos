@@ -139,16 +139,6 @@ export function teamPageLocation(
       navigation.designDetail ? `${base}/${pathSegment(navigation.designDetail.designId)}` : base,
     )
   }
-  if (active === 'team.dashboards') {
-    const base = `/teams/${pathSegment(scope.teamId)}/dashboards`
-
-    return pageLocation(
-      navigation.nuphosDashboard
-        ? `${base}/${pathSegment(navigation.nuphosDashboard.dashboardId)}`
-        : base,
-      navigation.nuphosDashboard?.viewRange,
-    )
-  }
   if (active === 'team.plans') {
     const base = `/teams/${pathSegment(scope.teamId)}/plans`
     // An exact plan number in the filter is how /plans/<n> deep links

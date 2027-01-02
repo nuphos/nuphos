@@ -3,6 +3,7 @@ import type { AgentProvider } from '../../src/types/runtime'
 import { openConversation, sealText, sealTranscript } from '../vault/conversation.ts'
 
 import { AtlasHttpError, callJson, teamQuery } from './http.ts'
+import { openMessages } from './open-messages.ts'
 import { importInChunks } from './transcript-import.ts'
 import { storedMessageCountFromDetails } from './transcript-window.ts'
 
@@ -111,7 +112,7 @@ export async function getConversation(
     `/agent/conversations/${encodeURIComponent(sessionId)}${q}`,
   )
 
-  return openConversation(detail.teamId ?? teamId, sessionId, detail)
+  return openMessages(detail.teamId ?? teamId, sessionId, detail)
 }
 
 export async function getConversationMessages(
@@ -130,7 +131,7 @@ export async function getConversationMessages(
     `/agent/conversations/${encodeURIComponent(sessionId)}/messages?${String(params)}`,
   )
 
-  return openConversation(teamId, sessionId, page)
+  return openMessages(teamId, sessionId, page)
 }
 
 export async function getCredentialOptions(teamId?: string): Promise<AgentCredentialOptions> {

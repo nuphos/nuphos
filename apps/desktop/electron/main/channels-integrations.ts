@@ -262,15 +262,6 @@ export const integrationsChannels = {
     sshUsers: string[],
     recorderTag?: string,
   ) => atlas.generateTailscaleAclSnippet(teamId, clientId, targetTag, sshUsers, recorderTag),
-  'atlas:listZeaburProviders': (_e: unknown, teamId: string) => atlas.listZeaburProviders(teamId),
-  'atlas:bindZeaburProvider': (_e: unknown, teamId: string, token: string) =>
-    atlas.bindZeaburProvider(teamId, token),
-  'atlas:unbindZeaburProvider': (_e: unknown, teamId: string, zeaburId: string) =>
-    atlas.unbindZeaburProvider(teamId, zeaburId),
-  'atlas:listZeaburProjects': (_e: unknown, teamId: string, zeaburId: string) =>
-    atlas.listZeaburProjects(teamId, zeaburId),
-  'atlas:listZeaburServers': (_e: unknown, teamId: string, zeaburId: string) =>
-    atlas.listZeaburServers(teamId, zeaburId),
   'atlas:listLinodeInstances': (_e: unknown, teamId: string, accountId: string) =>
     atlas.listLinodeInstances(teamId, accountId),
   'atlas:listLkeClusters': (_e: unknown, teamId: string, accountId: string) =>

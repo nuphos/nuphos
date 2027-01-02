@@ -21,6 +21,7 @@ import ai.nuphos.android.model.PersonMention
 import ai.nuphos.android.model.ToolCard
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChannelSession
+import ai.nuphos.android.vault.TeamText
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -254,6 +255,19 @@ class ChannelTest {
         }
         /** Holds an answer back once the server has made it. */
         var heldDetail: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val befores = mutableListOf<Int>()
+        /** A search's pages are of this many posts here. */
+        var page = 40
+        /** What each post of [history] says, and the one that does not decrypt. */
+        var words: (Int) -> String = { "hi" }
+        override suspend fun before(before: Int): AgentConversationDetail {
+            befores += before
+            if (failDetail) error("offline")
+            val end = minOf(before, history); val from = maxOf(0, end - page)
+            return Http.json.decodeFromString("""{"messagesFirstIndex":$from,"messages":[${(from until end).joinToString(",") {
+                POST.replace("\"m1\"", "\"p${it + 1}\"").replace("\"hi\"", kotlinx.serialization.json.JsonPrimitive(words(it + 1)).toString())
+            }}]}""")
+        }
         var listed = listOf(ChannelAgent("agent-ops", "Release ops"))
         override suspend fun agents(): List<ChannelAgent> { agentsCalls++; return listed }
         override suspend fun attachment(groupId: String): TransferDownloadGroup {
@@ -313,6 +327,52 @@ class ChannelTest {
         val reads = transport.details.size
         session.loadBack("p5")
         assertEquals("A post already read is not read again", reads, transport.details.size)
+    }
+
+    @Test fun aSearchFindsAPostAnywhereInTheChat() = runTest {
+        val transport = FakeTransport().apply {
+            history = 2_500; page = 1_000
+            words = { when (it) { 3 -> "The **staging** key rotates"; 7 -> TeamText.UNREADABLE + "staging"; 2_400 -> "Staging\nkey is [here](https://example.com/vault)"; else -> "hi" } }
+        }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        val search = session.search()
+        search.match("staging key")
+        assertFalse("Nothing is read yet", search.complete)
+        search.read()
+        assertEquals(listOf(Int.MAX_VALUE, 1_500, 500), transport.befores)
+        search.match("staging key")
+        assertEquals("Newest first, in any case, as it reads", listOf("p2400", "p3"), search.hits.map { it.id })
+        assertTrue(search.complete); assertTrue("p7 did not decrypt", search.unreadable)
+        search.hits.last().excerpt.let { assertEquals("staging key", it.text.substring(it.mention!!)) }
+        search.match("example.com/VAULT")
+        assertEquals("A link's address", listOf("p2400"), search.hits.map { it.id })
+        search.match("nothing like it")
+        assertTrue(search.hits.isEmpty())
+
+        session.showOlder(search.postsAround("p3"))
+        assertEquals("p1", session.stored.first().id); assertEquals((1..2_500).map { "p$it" }, session.stored.map { it.id })
+        transport.stamp = "t2"; transport.history = 2_501
+        session.refresh(force = true)
+        assertEquals("The next read keeps the post in view", (1..2_501).map { "p$it" }, session.stored.map { it.id })
+        transport.stamp = "t3"; transport.history = 2_900
+        session.refresh(force = true)
+        assertEquals("A read past the ones shown leaves no gap", "p2701", session.stored.first().id)
+    }
+
+    @Test fun aSearchThatFailsGoesOnFromThere() = runTest {
+        val transport = FakeTransport().apply { history = 60; words = { "post $it" } }
+        val search = ChannelSession("team", "chat-release", "Chat", transport).search()
+        transport.failDetail = true
+        search.read()
+        assertTrue(search.failed)
+        transport.failDetail = false
+        search.read()
+        assertFalse(search.failed)
+        search.match("post 1")
+        assertEquals(listOf(Int.MAX_VALUE, Int.MAX_VALUE, 20), transport.befores)
+        assertEquals((19 downTo 10).map { "p$it" } + "p1", search.hits.map { it.id })
+        assertTrue(search.complete); assertFalse(search.unreadable)
     }
 
     @Test fun aJumpToAPostNewerThanTheKeptCopyReadsTheChatAgain() = runTest {

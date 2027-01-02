@@ -1,11 +1,13 @@
+import { weekWindow } from '../../lib/runtimeQuota.ts'
+
 import { quotaBuckets } from './quotaHistoryRows.ts'
 
-import type { MetricGap, MetricPoint } from './MetricChart'
 import type {
   RuntimeQuota,
   RuntimeQuotaHistorySeries,
   RuntimeQuotaWindow,
 } from '../../types/runtime'
+import type { MetricGap, MetricPoint } from './MetricChart'
 
 export const WEEK_MS = 7 * 24 * 3_600_000
 /** Fewer hourly readings than this since the reset say too little about the pace. */
@@ -18,7 +20,7 @@ export type WeeklyPace =
   | { kind: 'onPace'; atReset: number }
   | { kind: 'tooFew' }
 
-/** The window the chart draws: the plan's weekly one, when the agent reports it. */
+/** The window the chart draws: the weekly one, when the agent reports it. */
 export function weeklyWindow(
   quota: RuntimeQuota | undefined,
   nowMs: number,
@@ -27,9 +29,7 @@ export function weeklyWindow(
 
   // A reading whose reset has passed is of a week that is over.
   return (
-    quota.windows.find(
-      (window) => window.label === 'Weekly' && Date.parse(window.resetsAt ?? '') > nowMs,
-    ) ?? null
+    weekWindow(quota.windows.filter((window) => Date.parse(window.resetsAt ?? '') > nowMs)) ?? null
   )
 }
 

@@ -173,7 +173,7 @@ private struct WidgetFace: View {
             .overlay {
                 if BotAvatars.enabled, let asset = bot.avatar.flatMap(BotAvatars.asset(named:)) {
                     Image(asset).resizable().widgetAccentedRenderingMode(.desaturated)
-                        .scaledToFit().padding(size * 0.075)
+                        .scaledToFit().padding(size * (1 - BotAvatars.artworkScale) / 2)
                 } else if let logo = BotAvatars.runtimeLogo(bot.runtime) {
                     Image(logo).resizable().widgetAccentedRenderingMode(.desaturated)
                         .scaledToFit().padding(size * 0.25)

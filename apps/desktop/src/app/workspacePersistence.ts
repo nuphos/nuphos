@@ -14,7 +14,7 @@ import {
 } from './workspaceTabState.ts'
 
 import type { WorkspaceTabState } from './workspaceTabState'
-import type { NavigationSnapshot, NuphosDashboardRef } from '../lib/appRoutes.ts'
+import type { NavigationSnapshot } from '../lib/appRoutes.ts'
 
 // Each tab persists only its navigation history (a list of plain-data
 // snapshots) plus the cursor and a label hint. Runtime-only fields — live SSH
@@ -167,34 +167,51 @@ function withoutConnectorsPage(snapshot: NavigationSnapshot): NavigationSnapshot
 }
 
 type LegacyNavigationSnapshot = NavigationSnapshot & {
-  costDashboard?: NuphosDashboardRef | null
+  nuphosDashboard?: { dashboardId: string } | null
+  nuphosDashboards?: unknown
+  costDashboard?: { dashboardId: string } | null
   linearIssue?: { bindingId: string; identifier: string; title?: string } | null
 }
 
-// Dashboards was called Cost Management, with its open dashboard in `costDashboard`;
-// the Linear page was an issue-only `team.linear-issue` page carrying `linearIssue`.
+// Dashboards (before that, Cost Management) became Boards, and a converted one kept its
+// id; the Linear page was an issue-only `team.linear-issue` page carrying `linearIssue`.
 export function withRenamedPage(snapshot: LegacyNavigationSnapshot): NavigationSnapshot {
-  const { costDashboard, linearIssue, ...rest } = snapshot
-  const renamed = renamedTeamNavKey(snapshot.active)
+  const { nuphosDashboard, nuphosDashboards, costDashboard, linearIssue, ...rest } = snapshot
+  const dashboardId = (nuphosDashboard ?? costDashboard)?.dashboardId
+  // Stats could hold a dashboard open on itself.
+  const renamed =
+    snapshot.active === 'team.home' && dashboardId
+      ? 'team.boards'
+      : renamedTeamNavKey(snapshot.active)
   // A tab saved on a page that now lives in Settings has nothing to show; it reopens as Inbox.
   const active =
     settingsSectionForPage(renamed) || renamed === 'team.triggers' || renamed === 'team.schedule'
       ? 'team.inbox'
       : renamed
 
-  if (active === snapshot.active && costDashboard === undefined && linearIssue === undefined) {
+  if (
+    active === snapshot.active &&
+    nuphosDashboard === undefined &&
+    nuphosDashboards === undefined &&
+    costDashboard === undefined &&
+    linearIssue === undefined
+  ) {
     return snapshot
   }
 
   return {
     ...rest,
     active,
-    nuphosDashboard: rest.nuphosDashboard ?? costDashboard ?? null,
+    ...(active === 'team.boards' &&
+      snapshot.active !== 'team.boards' && { filter: dashboardId ?? '' }),
     linearNav: rest.linearNav ?? (linearIssue ? { view: 'issue', ...linearIssue } : null),
   }
 }
 
-const RENAMED_PAGE_TITLES: Record<string, string> = { 'Cost Management': 'Dashboards' }
+const RENAMED_PAGE_TITLES: Record<string, string> = {
+  'Cost Management': 'Boards',
+  Dashboards: 'Boards',
+}
 
 /**
  * Only a Box desktop restores. A session's display is reopened from its conversation

@@ -20,12 +20,11 @@ import type { AgentConversation } from '@/lib/agent/db/shared'
 
 const SOON_MS = 24 * 3_600_000
 const MUCH_PERCENT_LEFT = 50
-/** Windows long enough that what is left at their reset is lost; a 5-hour one always resets soon. */
-const LONG_WINDOW = /week|month|billing|\d-day/iu
 
 /** The next reset of the long windows `model` draws on, and the least any of them has left. */
 function longUsage(quota: RuntimeQuota, model: string | undefined, now: number) {
-  const windows = windowsFor(quota, model).filter((window) => LONG_WINDOW.test(window.label))
+  // What is left at a long window's reset is lost; a day or less always resets soon.
+  const windows = windowsFor(quota, model).filter((window) => (window.hours ?? 0) > 24)
   const resets = windows.map((window) => Date.parse(window.resetsAt ?? '')).filter((at) => at > now)
 
   return {

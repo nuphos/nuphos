@@ -24,11 +24,11 @@ const devices: Record<string, Partial<AgentDevice>> = {
 
 useAgentDeviceStore({
   getAgentDevice: async (_userId, deviceId) =>
-    (devices[deviceId] ? { ...devices[deviceId], deviceId } : null) as AgentDevice | null,
+    devices[deviceId] ? { ...devices[deviceId], deviceId } : null,
 })
 
 describe('buildPreviewSystemPrompt', () => {
-  test('routes architecture and Dashboards through native skills', async () => {
+  test('routes architecture through native skills', async () => {
     const prompt = await buildPreviewSystemPrompt({
       userId: 'user-1',
       teamId: 'team-1',
@@ -40,9 +40,8 @@ describe('buildPreviewSystemPrompt', () => {
     // The mode's approval rules lead each turn instead: this text is read once.
     expect(prompt).not.toContain('category `approval`')
     expect(prompt).not.toContain('nuphos-plan')
-    expect(prompt).toContain('native `nuphos-dashboards` skill FIRST')
     expect(prompt).toContain('canonical Nuphos REST APIs')
-    expect(prompt).toContain('through its API script')
+    expect(prompt).not.toContain('nuphos-dashboards')
     expect(prompt).not.toContain('bound cost_dashboard_')
     expect(prompt).toContain('accepted by the ordinary `/teams/...` APIs')
     expect(prompt).toContain('canonical `_links`/resource paths')
@@ -157,12 +156,11 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
       locale: 'en',
     })
 
-  test('omits cloud, Kubernetes, Zeabur, and cloud-IAM sections when no matching credentials are selected', async () => {
+  test('omits cloud, Kubernetes, and cloud-IAM sections when no matching credentials are selected', async () => {
     const prompt = await build()
 
     expect(prompt).not.toContain('call `get_kubeconfig`')
     expect(prompt).not.toContain('## Connected cloud accounts (BYOC)')
-    expect(prompt).not.toContain('## Nuphos ≠ Zeabur')
     expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
     expect(prompt).not.toContain('NO setup step')
     expect(prompt).not.toContain('Never run a kubeconfig-loading script')
@@ -171,7 +169,6 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
     expect(prompt).not.toContain('Skill registry (authoritative)')
     expect(prompt).not.toContain('classic Nuphos sandbox')
     expect(prompt).not.toContain('bash access')
-    expect(prompt).not.toContain('Do NOT use the `zeabur` CLI')
   })
 })
 

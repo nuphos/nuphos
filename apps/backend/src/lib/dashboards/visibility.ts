@@ -61,22 +61,6 @@ export function canDo(
 }
 
 /**
- * Moving a dashboard between personal and team. Sharing a personal one takes its
- * holder, with a team write role, since a team dashboard is only edited by those.
- * Making a team dashboard personal again takes its creator.
- */
-export function canSetVisibility(
-  dashboard: Owned,
-  viewer: DashboardViewer,
-  to: DashboardVisibility,
-  creatorInTeam = true,
-): boolean {
-  if (to === 'personal') return dashboard.createdBy === viewer.userId
-
-  return holdsPersonal(dashboard, viewer, creatorInTeam) && writesTeam(viewer.role)
-}
-
-/**
  * The dashboards the list returns for a member: every team dashboard and their own
  * personal ones. A dashboard with no visibility stored is a team dashboard.
  */

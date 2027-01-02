@@ -1,13 +1,11 @@
 import { ObjectId } from 'mongodb'
 
 import { canSeeBinding, isPrivateAccess } from '@/lib/byos/access'
-import { visibleZeaburBindings } from '@/lib/byos/zeabur-provider-view'
 import {
   findGrafanaInstance,
   findGithubInstallation,
   findGitlabBinding,
   findCloudflareAccount,
-  listZeaburProviderBindings,
 } from '@/lib/byos/account'
 import { grafanaBindingToken } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
@@ -19,7 +17,6 @@ import type {
   GithubInstallationVariables,
   GitlabBindingVariables,
   GrafanaInstanceVariables,
-  ZeaburProviderVariables,
 } from '@/middleware/auth/types'
 import type { MiddlewareHandler } from 'hono'
 
@@ -104,48 +101,6 @@ export function requireGitlabBinding(): MiddlewareHandler<{
     }
     c.set('gitlabBindingId', param)
     c.set('gitlabBinding', binding)
-    await next()
-  }
-}
-
-export function requireZeaburProvider(): MiddlewareHandler<{
-  Variables: ZeaburProviderVariables
-}> {
-  return async (c, next) => {
-    const zeaburId = c.req.param('zeaburId')?.trim()
-
-    if (!zeaburId) {
-      throw new AppError(400, 'invalid_zeabur_id', 'zeaburId is required')
-    }
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const bindings = visibleZeaburBindings(
-      await listZeaburProviderBindings(teamId),
-      zeaburId,
-      c.get('userId'),
-    )
-    // Several tokens can reach one identity; take one this request may use.
-    const binding = bindings.find((item) => canRequestUseBinding(c, item.access)) ?? bindings[0]
-    const identity = binding?.identities?.find((item) => item.zeaburId === zeaburId)
-
-    if (!binding || !identity) {
-      throw new AppError(
-        404,
-        'zeabur_identity_not_bound',
-        `Zeabur identity ${zeaburId} is not bound to this team`,
-      )
-    }
-    // A shared connection's role rule is applied by the route itself.
-    if (isPrivateAccess(binding.access) && !canRequestUseBinding(c, binding.access)) {
-      throw new AppError(
-        403,
-        'zeabur_provider_access_denied',
-        'You are not allowed to use this Zeabur connection',
-      )
-    }
-    c.set('zeaburId', zeaburId)
-    c.set('zeaburKind', identity.kind)
-    c.set('zeaburName', identity.name)
-    c.set('zeaburEncryptedToken', binding.encryptedToken)
     await next()
   }
 }

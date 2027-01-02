@@ -11,7 +11,6 @@ import type {
 } from './app-types.ts'
 import type { SkillScope } from './plan-types.ts'
 import type { Diagram } from '../architecture/schema.ts'
-import type { DashboardViewRange } from '../dashboards/schema'
 import type { DesignOp, DesignPage } from '../design/schema.ts'
 import type {
   ChangelogState,
@@ -148,53 +147,6 @@ export const appApi = {
   designsApplyOps: (teamId: string, designId: string, ops: DesignOp[]) =>
     window.api.designsApplyOps(teamId, designId, ops),
   designsDelete: (teamId: string, designId: string) => window.api.designsDelete(teamId, designId),
-  dashboardsList: (teamId: string) => window.api.dashboardsList(teamId),
-  dashboardsFormerMembers: (teamId: string) => window.api.dashboardsFormerMembers(teamId),
-  dashboardsGet: (teamId: string, dashboardId: string, viewRange?: DashboardViewRange) =>
-    window.api.dashboardsGet(teamId, dashboardId, viewRange),
-  dashboardsUpdate: (
-    teamId: string,
-    dashboardId: string,
-    input: import('../dashboards/schema').UpdateDashboardInput,
-  ) => window.api.dashboardsUpdate(teamId, dashboardId, input),
-  dashboardsDelete: (teamId: string, dashboardId: string) =>
-    window.api.dashboardsDelete(teamId, dashboardId),
-  dashboardsRefresh: (
-    teamId: string,
-    dashboardId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ) => window.api.dashboardsRefresh(teamId, dashboardId, force, viewRange),
-  dashboardsCreatePanel: (
-    teamId: string,
-    dashboardId: string,
-    input: import('../dashboards/schema').CreatePanelInput,
-  ) => window.api.dashboardsCreatePanel(teamId, dashboardId, input),
-  dashboardsUpdatePanel: (
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    input: import('../dashboards/schema').UpdatePanelInput,
-  ) => window.api.dashboardsUpdatePanel(teamId, dashboardId, panelId, input),
-  dashboardsDeletePanel: (teamId: string, dashboardId: string, panelId: string) =>
-    window.api.dashboardsDeletePanel(teamId, dashboardId, panelId),
-  dashboardsExecutePanel: (
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    force?: boolean,
-    viewRange?: DashboardViewRange,
-  ) => window.api.dashboardsExecutePanel(teamId, dashboardId, panelId, force, viewRange),
-  dashboardsGetAlert: (teamId: string, dashboardId: string, panelId: string) =>
-    window.api.dashboardsGetAlert(teamId, dashboardId, panelId),
-  dashboardsSaveAlert: (
-    teamId: string,
-    dashboardId: string,
-    panelId: string,
-    input: import('../dashboards/schema').DashboardPanelAlertInput,
-  ) => window.api.dashboardsSaveAlert(teamId, dashboardId, panelId, input),
-  dashboardsDeleteAlert: (teamId: string, dashboardId: string, panelId: string) =>
-    window.api.dashboardsDeleteAlert(teamId, dashboardId, panelId),
   teamSkillsGetManifest: (teamId: string, scope?: SkillScope) =>
     window.api.teamSkillsGetManifest(teamId, scope),
   teamSkillsListObjects: (teamId: string, scope?: SkillScope) =>
@@ -215,6 +167,7 @@ export const appApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => window.api.voiceTranscribe(teamId, file, prompt),
+  voiceAccess: (teamId: string) => window.api.voiceAccess(teamId),
   voiceCallStart: (teamId: string, sessionId: string) =>
     window.api.voiceCallStart(teamId, sessionId),
   voiceCallRenew: (teamId: string, callId: string) => window.api.voiceCallRenew(teamId, callId),

@@ -138,23 +138,37 @@ test('an agent has one sign-in: who it runs as, or that it ended', () => {
   ).toEqual(at)
 })
 
-test('anyone losing access ends every sign-in on the computer and resets its agents', async () => {
-  const added: AgentSignIn = { agent: 'i1', userId: 'other', teamId: 'other-team', at }
+test('only those who lose access have their sign-ins ended, and those agents reset', async () => {
+  const added: AgentSignIn = { agent: 'i1', userId: 'user', teamId: 'team', at }
+  const stays: AgentSignIn = { agent: 'codex', userId: 'mate', teamId: 'team', at }
+  const owners: AgentSignIn = { agent: 'grok', userId: 'host', teamId: 'team', at }
+  // Made in another team, where its signer's access is not this change's.
+  const elsewhere: AgentSignIn = { agent: 'i2', userId: 'user', teamId: 'other-team', at }
 
   for (const [previous, next] of [
-    [grant(['user'], ['lead']), grant([], ['lead'])],
-    [grant([], [], true), grant(['user'], [])],
-    [grant(['user'], []), null],
+    [grant(['user', 'mate'], []), grant(['mate'], [])],
+    [grant([], [], true), grant(['mate'], [])],
+    [grant(['mate'], ['user']), grant(['mate'], [])],
   ] as const) {
     fresh()
-    await endSignInsAfter(device({ signIns: [lead, added] }), entry(previous, next), reset())
-    expect(ended()).toEqual(endedOnly('claude-code', 'i1'))
+    await endSignInsAfter(
+      device({ signIns: [added, stays, owners, elsewhere] }),
+      entry(previous, next),
+      reset(),
+    )
+    expect(ended()).toEqual(endedOnly('i1'))
     // As whoever changed the access, in the team it changed in.
-    expect(resets).toEqual([
-      onBox({ provider: 'claude-code' }, 'owner'),
-      onBox({ instanceId: 'i1' }, 'owner'),
-    ])
+    expect(resets).toEqual([onBox({ instanceId: 'i1' }, 'owner')])
   }
+
+  // Taking the computer out of the team takes it from everyone but its owner.
+  fresh()
+  await endSignInsAfter(
+    device({ signIns: [added, stays, owners, elsewhere] }),
+    entry(grant(['user', 'mate'], []), null),
+    reset(),
+  )
+  expect(ended()).toEqual(endedOnly('i1', 'codex'))
 })
 
 test('a default agent is reset only on a Box, Antigravity included', async () => {
@@ -181,7 +195,7 @@ test('a sign-in recorded while access changed is neither ended nor reset', async
   fresh()
   // Someone signed the agent in again after the change read it: its old record no longer matches.
   matched = 0
-  await endSignInsAfter(device(), entry(grant(['user'], ['lead']), grant([], ['lead'])), reset())
+  await endSignInsAfter(device(), entry(grant(['lead'], []), grant([], [])), reset())
   matched = 1
 
   expect(ended()).toEqual(endedOnly('claude-code'))
@@ -212,15 +226,15 @@ test('a change that takes no access away, or a computer with no current sign-in,
   // A Box changing hands keeps its sign-ins, as #2425 decided.
   await endSignInsAfter(
     device(),
-    entry(grant(['user'], []), grant(['user'], []), { from: 'a', to: 'b' }),
+    entry(grant(['lead'], []), grant(['lead'], []), { from: 'a', to: 'b' }),
     reset(),
   )
   await endSignInsAfter(
     device({ signIns: [{ ...lead, endedAt: at }] }),
-    entry(grant(['user'], []), null),
+    entry(grant(['lead'], []), null),
     reset(),
   )
-  await endSignInsAfter(device({ signIns: undefined }), entry(grant(['user'], []), null), reset())
+  await endSignInsAfter(device({ signIns: undefined }), entry(grant(['lead'], []), null), reset())
 
   expect(calls).toEqual([])
   expect(resets).toEqual([])
@@ -230,7 +244,7 @@ test('a host refusing the reset never fails the access change; the sign-in still
   fresh()
   await recordAccessChange(
     device(),
-    entry(grant(['user'], []), null),
+    entry(grant(['lead'], []), null),
     reset(new Error('The host refused')),
   )
 
@@ -239,10 +253,19 @@ test('a host refusing the reset never fails the access change; the sign-in still
   expect(resets).toHaveLength(1)
 })
 
-test('one who left the team ends the sign-ins of computers granted to everyone in it', async () => {
+test('one who left the team ends their own sign-ins, never someone else’s', async () => {
   fresh()
-  found = [device({ signIns: [lead, { ...lead, agent: 'codex', endedAt: at }] })]
-  await endSignInsOnLeave('team', { actorUserId: 'mate', via: 'team_leave' }, reset())
+  found = [
+    device({
+      signIns: [
+        lead,
+        { ...lead, agent: 'codex', endedAt: at },
+        { ...lead, agent: 'grok', userId: 'mate' },
+        { ...lead, agent: 'cursor', teamId: 'other-team' },
+      ],
+    }),
+  ]
+  await endSignInsOnLeave('team', 'lead', { actorUserId: 'mate', via: 'team_removal' }, reset())
   found = []
 
   expect(ended()).toEqual(endedOnly('claude-code'))

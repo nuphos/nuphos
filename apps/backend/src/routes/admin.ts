@@ -5,8 +5,6 @@ import { registerAdminAgentRoutes } from '@/routes/admin/agent'
 import { requireAdmin } from '@/routes/admin/auth'
 import { registerAdminDirectoryRoutes } from '@/routes/admin/directory'
 import { registerAdminFaceRoutes } from '@/routes/admin/faces'
-import { registerAdminFinopsRoutes } from '@/routes/admin/finops'
-import { registerAdminOverviewRoutes } from '@/routes/admin/overview'
 import { registerAdminTelemetryRoutes } from '@/routes/admin/telemetry'
 import { adminSkillsRouter } from '@/routes/admin-skills'
 import { createRouter } from '@/routes/registry/router'
@@ -40,8 +38,6 @@ router.include(adminSkillsRouter)
 registerAdminAgentRoutes(router)
 registerAdminDirectoryRoutes(router)
 registerAdminFaceRoutes(router)
-registerAdminFinopsRoutes(router)
-registerAdminOverviewRoutes(router)
 registerAdminTelemetryRoutes(router)
 
 export const adminRoutes = router.mount()

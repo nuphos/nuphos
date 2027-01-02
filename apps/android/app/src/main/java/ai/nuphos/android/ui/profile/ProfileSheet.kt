@@ -136,8 +136,8 @@ fun ProfileSheet(user: NuphosUser, team: ai.nuphos.android.model.Team? = null, t
                 user = auth.user ?: user,
                 onAccount = { accountPage = true },
                 onAppearance = { appearancePage = true },
-                language = AppLanguage.picked(context)?.name ?: stringResource(R.string.account_theme_system),
-                onLanguage = { languagePage = true },
+                language = if (AppLanguage.canPick) AppLanguage.picked(context)?.name ?: stringResource(R.string.account_theme_system) else null,
+                onLanguage = if (AppLanguage.canPick) ({ languagePage = true }) else null,
                 onVoice = { voicePage = true },
                 onDataSharing = { dataSharingPage = true },
                 onDevices = { devices = true },
@@ -265,7 +265,7 @@ internal fun ProfileContent(
     onAppearance: () -> Unit = {},
     /** The language Account shows as picked, under the Language row. */
     language: String? = null,
-    onLanguage: () -> Unit = {},
+    onLanguage: (() -> Unit)? = {},
     onVoice: () -> Unit = {},
     onDataSharing: () -> Unit = {},
     teamSection: (@Composable () -> Unit)? = null,
@@ -306,8 +306,10 @@ internal fun ProfileContent(
             }
             ProfileAction(stringResource(R.string.account_appearance), disclosure = true, icon = R.drawable.account_lucide_contrast, onClick = onAppearance)
             ProfileDivider()
-            ProfileAction(stringResource(R.string.welcome_language), subtitle = language, disclosure = true, icon = R.drawable.dock_lucide_globe, onClick = onLanguage)
-            ProfileDivider()
+            if (onLanguage != null) {
+                ProfileAction(stringResource(R.string.welcome_language), subtitle = language, disclosure = true, icon = R.drawable.dock_lucide_globe, onClick = onLanguage)
+                ProfileDivider()
+            }
             ProfileAction(stringResource(R.string.shell_voice_input), disclosure = true, icon = R.drawable.composer_lucide_mic, onClick = onVoice)
         }
         if (integrations != null) ProfileGroup(stringResource(R.string.account_integrations)) { integrations() }

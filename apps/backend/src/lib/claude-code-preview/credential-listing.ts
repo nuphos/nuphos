@@ -112,12 +112,6 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     idOf: (c) => c.clientId,
     details: (c, id) => ({ label: c.label, credentialPath: `tailscale-clients/${id}/credentials` }),
   }),
-  zeaburIds: lister({
-    provider: 'zeabur',
-    available: (o) => o.zeaburProviders,
-    idOf: (p) => p.zeaburId,
-    details: (p, id) => ({ label: p.name, credentialPath: `zeabur-providers/${id}/credentials` }),
-  }),
   vantaIntegrationIds: lister({
     provider: 'vanta',
     available: (o) => o.vantaIntegrations,

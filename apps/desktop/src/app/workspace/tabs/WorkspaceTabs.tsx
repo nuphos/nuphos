@@ -195,7 +195,7 @@ export function WorkspaceTabs({
         // macOS the leading margin clears the traffic lights it now sits beside;
         // off macOS there are none, so it sits flush left.
         <div className="titlebar-lead-ml titlebar-no-drag mr-0.5 flex flex-shrink-0 items-center">
-          <SidebarToggleButton collapsed onClick={onToggleSidebarCollapse} />
+          <SidebarToggleButton onClick={onToggleSidebarCollapse} />
           <CollapsedSidebarControls />
         </div>
       )}

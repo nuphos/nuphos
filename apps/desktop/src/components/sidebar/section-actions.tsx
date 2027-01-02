@@ -9,28 +9,10 @@ import {
   useAddedProjects,
 } from '../../lib/taskProjects'
 
-import { NewChatButton } from './NewChatButton'
-import { AddProjectButton, RowButton } from './project-actions'
+import { RowButton } from './project-actions'
 import { withProjects } from './task-projects'
 
 import type { Item, Section } from './types'
-import type { ReactNode } from 'react'
-
-/** The "+" beside Chats, which opens what it created, and Add project beside Tasks. */
-export function chatSectionActions(
-  teamId: string,
-  onSelect: (key: string) => void,
-): Record<string, ReactNode> {
-  return {
-    Channels: (
-      <NewChatButton
-        teamId={teamId}
-        onCreated={(sessionId) => onSelect(`agent-session:${sessionId}`)}
-      />
-    ),
-    Tasks: <AddProjectButton teamId={teamId} />,
-  }
-}
 
 /**
  * Groups Tasks under their projects; a project's "+" starts a new task in it,

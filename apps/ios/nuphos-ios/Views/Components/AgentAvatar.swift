@@ -14,7 +14,7 @@ struct AgentAvatar: View {
         Group {
             if enabled, let face = BotFaces.shared.face(for: agentId) {
                 let photoURL = BotAvatars.uploadedURL(face, apiBase: NuphosAPI.baseURL)
-                let artworkSize = size / 1.18
+                let artworkSize = size * BotAvatars.artworkScale
                 let badgeSize: CGFloat = size <= 24 ? 11 : size < 44 ? 14 : 18
                 // A face this build doesn't ship falls back to the one the id derives, as on Desktop.
                 Group {

@@ -3,7 +3,7 @@ import { createInflateRaw } from 'node:zlib'
 
 import { AppError } from '@/lib/errors'
 
-import { MIGRATION_LIMITS, MIGRATION_PARTS } from './format'
+import { MIGRATION_LIMITS, MIGRATION_PARTS, OPTIONAL_PARTS } from './format'
 
 export type ZipEntry = {
   name: string
@@ -70,7 +70,7 @@ export function inspectTeamZip(bytes: Buffer): ZipEntry[] {
   const directory = bytes.readUInt32LE(end + 16)
 
   if (
-    count !== names.size ||
+    count > names.size ||
     bytes.readUInt32LE(end + 4) !== 0 ||
     bytes.readUInt16LE(end + 8) !== count ||
     directory + bytes.readUInt32LE(end + 12) !== end
@@ -122,6 +122,8 @@ export function inspectTeamZip(bytes: Buffer): ZipEntry[] {
     at = next
   }
   if (at !== end) invalidArchive('directory length mismatch')
+  if ([...names].some((name) => !seen.has(name) && !OPTIONAL_PARTS.has(name)))
+    invalidArchive('invalid directory or entry count')
   let expected = 0
 
   for (const entry of [...found].sort((a, b) => a.offset - b.offset)) {

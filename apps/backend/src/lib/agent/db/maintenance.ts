@@ -7,6 +7,8 @@ import { teamCapabilities } from '@/lib/team-encryption'
 import { BOT_INSTRUCTIONS_LIMIT, carryBotPersona } from '../bot-persona'
 
 import { isBotChat } from './archive'
+import { asOnlyMove, isValidParent } from './conversation-move'
+import { keepsCredentialSource, moveNotAllowed } from './credential-source'
 import { pushTimelineEvent } from './participants'
 import { agentConversations, withTeamScope } from './shared'
 
@@ -80,16 +82,20 @@ export async function renameConversation(
 // A Bot's new face, and the tint it sits on when given (`none` clears it); null
 // takes the face away, so the Bot is a Task again. Only a Bot has a face to
 // change: a Task becomes one through claimBotAvatar. Clients own the catalog
-// and ignore a name they do not know.
+// and ignore a name they do not know. An agent takes a face away only from a Bot
+// that is not nested: any other would start to use what is above it.
 export async function setConversationAvatar(
   sessionId: string,
   avatar: string | null,
   actorId: string,
   background?: BotAvatarBackground,
+  byAgent = false,
 ): Promise<boolean> {
   const $push = botChanged({ actorId, via: 'avatar_route' }, avatar)
   const result = await agentConversations().updateOne(
-    avatar === null ? { sessionId } : { sessionId, avatar: { $exists: true } },
+    avatar === null
+      ? { sessionId, ...(byAgent && { parentSessionId: { $exists: false } }) }
+      : { sessionId, avatar: { $exists: true } },
     avatar === null
       ? { $unset: { avatar: '', avatarBackground: '' }, $push }
       : background === 'none'
@@ -97,10 +103,12 @@ export async function setConversationAvatar(
         : { $set: { avatar, ...(background ? { avatarBackground: background } : {}) }, $push },
   )
 
+  if (byAgent && avatar === null && result.matchedCount === 0) throw moveNotAllowed()
+
   return result.matchedCount > 0
 }
 
-// "Make this a Bot": the face is set only while there is none, so of two
+// "Make this a Bot": the face is set only while there is none and it is not nested, so of two
 // requests racing, exactly one wins and the other sees it already done.
 export async function claimBotAvatar(
   sessionId: string,
@@ -108,7 +116,7 @@ export async function claimBotAvatar(
   actorId: string,
 ): Promise<boolean> {
   const result = await agentConversations().updateOne(
-    { sessionId, avatar: { $exists: false } },
+    { sessionId, avatar: { $exists: false }, parentSessionId: { $exists: false } },
     // `botGreeting`: its first chat opens with a word from it, not blank (`greetFromTask`).
     {
       $set: { avatar, botGreeting: 'pending' },
@@ -197,63 +205,40 @@ export async function updateBotSelf(
   return bot !== null && update
 }
 
-// Nests a conversation under another one, or stops nesting it when
-// `parentSessionId` is null.
+// Nests a conversation under another one, or stops nesting it when `parentSessionId`
+// is null. An `agent`, the conversation that asks when there is one, may not change whose
+// credentials and mode the conversation uses, except to its own.
 export async function setConversationParent(
   sessionId: string,
   userId: string,
   teamId: string | undefined,
   parentSessionId: string | null,
+  agent?: { sessionId?: string },
 ): Promise<'ok' | 'not_found' | 'invalid_parent'> {
   const filter = {
     ...withTeamScope({ sessionId, userId }, teamId),
     external: { $exists: false },
   }
 
-  if (parentSessionId === null) {
-    const result = await agentConversations().updateOne(filter, {
-      $unset: { parentSessionId: '' },
-    })
+  return asOnlyMove(userId, async (session) => {
+    const projection = { sessionId: 1, userId: 1, teamId: 1, parentSessionId: 1 }
+    const found = await agentConversations().findOne(filter, { projection, session })
 
-    return result.matchedCount > 0 ? 'ok' : 'not_found'
-  }
-  const conversation = await agentConversations().findOne(filter, { projection: { teamId: 1 } })
+    if (!found) return 'not_found'
+    if (parentSessionId !== null && !(await isValidParent(found, parentSessionId, session)))
+      return 'invalid_parent'
+    if (agent && !(await keepsCredentialSource(found, parentSessionId, agent.sessionId, session)))
+      throw moveNotAllowed()
+    await agentConversations().updateOne(
+      filter,
+      parentSessionId === null
+        ? { $unset: { parentSessionId: '' } }
+        : { $set: { parentSessionId } },
+      { session },
+    )
 
-  if (!conversation) return 'not_found'
-  if (!(await isValidParent(sessionId, userId, conversation.teamId, parentSessionId))) {
-    return 'invalid_parent'
-  }
-  await agentConversations().updateOne(filter, { $set: { parentSessionId } })
-
-  return 'ok'
-}
-
-// The parent must be the same owner's conversation in the same team, and must
-// not sit below this one: the sidebars drop every row of a loop.
-async function isValidParent(
-  sessionId: string,
-  userId: string,
-  teamId: string | undefined,
-  parentSessionId: string,
-): Promise<boolean> {
-  const projection = { sessionId: 1, parentSessionId: 1, teamId: 1 }
-  let next = await agentConversations().findOne(
-    { sessionId: parentSessionId, userId },
-    { projection },
-  )
-
-  if (!teamId || next?.teamId !== teamId) return false
-  const seen = new Set([sessionId])
-
-  while (next) {
-    if (seen.has(next.sessionId)) return false
-    seen.add(next.sessionId)
-    next = next.parentSessionId
-      ? await agentConversations().findOne({ sessionId: next.parentSessionId }, { projection })
-      : null
-  }
-
-  return true
+    return 'ok'
+  })
 }
 
 export async function getCompactionSummary(

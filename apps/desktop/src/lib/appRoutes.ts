@@ -7,11 +7,7 @@
 // Runtime imports must stay free of React so this module remains loadable under
 // plain `node --test` (no JSX).
 import { kubernetesNavigation } from './app-routes/clusterParse.ts'
-import {
-  architectureDetailOf,
-  dashboardDetailOf,
-  designDetailOf,
-} from './app-routes/detailParse.ts'
+import { architectureDetailOf, designDetailOf } from './app-routes/detailParse.ts'
 import { linearNavigation } from './app-routes/linearParse.ts'
 import {
   agentSession,
@@ -53,7 +49,6 @@ export type {
   ConnectorInfoProvider,
   LinearNavState,
   LinearTeamRef,
-  NuphosDashboardRef,
   GrafanaSelection,
   NavigationSnapshot,
   PageLocation,
@@ -133,6 +128,9 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
       return emptyNavigation(teamScope, 'team.files', { filter: query.get('path') || undefined })
     case 'artifacts':
       return emptyNavigation(teamScope, 'team.artifact', { filter: rest[1] })
+    // Dashboards became Boards, and a converted one kept its id.
+    case 'cost-management':
+    case 'dashboards':
     case 'boards':
       return emptyNavigation(
         teamScope,
@@ -160,9 +158,6 @@ export function navigationFromAppPath(path: string): NavigationSnapshot | null {
       return emptyNavigation(teamScope, 'team.architecture', architectureDetailOf(rest[1]))
     case 'designs':
       return emptyNavigation(teamScope, 'team.designs', designDetailOf(rest[1]))
-    case 'cost-management': // Legacy name for Dashboards.
-    case 'dashboards':
-      return emptyNavigation(teamScope, 'team.dashboards', dashboardDetailOf(rest[1], query))
     case 'observability': {
       if (rest[1] === 'grafana' && rest[2]) {
         const grafanaInstance = { id: rest[2], name: rest[2], url: '' }

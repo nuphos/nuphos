@@ -6,7 +6,7 @@
 /// written, since a backslash would show there: fenced and indented code,
 /// code spans, `<scheme:…>` autolinks, bare URLs, and the math the renderer
 /// lifts out before parsing (`$$…$$`, `\[…\]`, `\(…\)`).
-enum SingleTilde {
+nonisolated enum SingleTilde {
     static func escaped(_ markdown: String) -> String {
         guard markdown.contains("~") else { return markdown }
         var escaper = SingleTildeEscaper(markdown)
@@ -14,7 +14,7 @@ enum SingleTilde {
     }
 }
 
-private struct SingleTildeEscaper {
+private nonisolated struct SingleTildeEscaper {
     private let text: [Unicode.Scalar]
     private var output = String.UnicodeScalarView()
     /// The open fence's character and length, while inside one: a fence

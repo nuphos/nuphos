@@ -45,7 +45,6 @@ function credentialAccessPayload(access: {
   asanaAccountIds: string[]
   sentryAccountIds?: string[]
   tailscaleClientIds: string[]
-  zeaburIds: string[]
   vantaIntegrationIds: string[]
   secureframeIntegrationIds: string[]
   resendIntegrationIds?: string[]
@@ -67,7 +66,6 @@ function credentialAccessPayload(access: {
     asana_account_ids: access.asanaAccountIds,
     sentry_account_ids: access.sentryAccountIds ?? [],
     tailscale_client_ids: access.tailscaleClientIds,
-    zeabur_ids: access.zeaburIds,
     vanta_integration_ids: access.vantaIntegrationIds,
     secureframe_integration_ids: access.secureframeIntegrationIds,
     resend_integration_ids: access.resendIntegrationIds ?? [],
@@ -135,7 +133,6 @@ const NAMED_CATEGORIES = {
   asanaAccountIds: 'asana_account_ids',
   sentryAccountIds: 'sentry_account_ids',
   tailscaleClientIds: 'tailscale_client_ids',
-  zeaburIds: 'zeabur_ids',
   vantaIntegrationIds: 'vanta_integration_ids',
   secureframeIntegrationIds: 'secureframe_integration_ids',
   resendIntegrationIds: 'resend_integration_ids',

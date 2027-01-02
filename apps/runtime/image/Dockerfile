@@ -40,7 +40,7 @@ RUN chmod -R a+rX /opt/nuphos-runtime \
  && chmod 755 /opt/nuphos-runtime/tools/nuphos-tools.mjs \
  && ln -s /opt/nuphos-runtime/tools/nuphos-tools.mjs /usr/local/bin/nuphos-tools \
  && nuphos-tools build /usr/local/bin \
- && kubectl version --client && zeabur version
+ && kubectl version --client
 
 COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth
@@ -100,6 +100,7 @@ COPY codex-acp/package.json codex-acp/package-lock.json \
      codex-acp/patch-adapter.mjs codex-acp/session-config.mjs codex-acp/steering.mjs \
      codex-acp/restore-history.mjs codex-acp/process-death.mjs codex-acp/ask-user-input.mjs \
      codex-acp/ultrafast.mjs codex-acp/turn-usage.mjs codex-acp/stderr-tail.mjs \
+     codex-acp/project-folder.mjs codex-acp/app-server.mjs \
      /opt/nuphos-codex-acp/
 RUN cd /opt/nuphos-codex-acp \
  && npm ci --omit=dev --ignore-scripts --cache /tmp/npm-cache \

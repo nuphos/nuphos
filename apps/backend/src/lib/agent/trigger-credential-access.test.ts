@@ -20,7 +20,6 @@ function access(overrides: Partial<AgentCredentialAccess> = {}): AgentCredential
     jiraSiteIds: [],
     asanaAccountIds: [],
     tailscaleClientIds: [],
-    zeaburIds: [],
     vantaIntegrationIds: [],
     secureframeIntegrationIds: [],
     updatedAt: new Date('2026-07-29T00:00:00.000Z'),

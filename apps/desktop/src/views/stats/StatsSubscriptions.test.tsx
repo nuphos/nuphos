@@ -41,6 +41,7 @@ async function card(usedPercent: number) {
   const window: RuntimeQuotaWindow = {
     id: 'seven_day',
     label: 'Weekly',
+    hours: 168,
     usedPercent,
     resetsAt: null,
   }

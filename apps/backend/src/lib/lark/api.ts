@@ -1,4 +1,5 @@
 import { readBoundedBody } from '@/lib/agent/inbound-files'
+import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { shownJson } from '@/lib/secrets/shown-text'
 
@@ -23,10 +24,19 @@ export type LarkMsgType = 'text' | 'interactive' | 'image' | 'file'
 // Inbound and outbound both go through the tenant token. Unlike the JSON APIs
 // above these are multipart / raw-bytes endpoints, so they bypass larkApi().
 //
-// Inbound needs `im:resource` (读取消息中的资源文件) on the customer's own
-// custom app; outbound needs `im:message:send_as_bot`, which every bound app
-// already has. A missing inbound permission surfaces as a non-zero code, which
-// the caller degrades into "I couldn't read your attachment".
+// Uploading needs `im:resource` or `im:resource:upload` on the customer's own
+// custom app; `im:message:send_as_bot` only covers sending the message after.
+// Apps bound before the wizard asked for it lack it until they are republished.
+const LARK_SCOPE_MISSING_CODE = 99991672
+
+function throwIfScopeMissing(json: LarkApiResponse | null): void {
+  if (json?.code !== LARK_SCOPE_MISSING_CODE) return
+  throw new AppError(
+    422,
+    'lark_scope_missing',
+    `${json.msg ?? 'The Lark app lacks a permission'} (code ${String(json.code)})`,
+  )
+}
 
 // Lark ids and keys are opaque tokens (`om_…`, `file_v3_…`, `img_v2_…`).
 // Anything outside this alphabet cannot be one, and could be a path.
@@ -34,7 +44,10 @@ export function isSafePathSegment(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value)
 }
 
-/** Downloads a file/image carried by a received message. */
+/**
+ * Downloads a file/image carried by a received message. Needs
+ * `im:message:readonly` on the custom app; `im:resource` does not cover it.
+ */
 export async function downloadLarkMessageResource(args: {
   ctx: LarkAppContext
   messageId: string
@@ -63,7 +76,16 @@ export async function downloadLarkMessageResource(args: {
   const contentType = response.headers.get('content-type')
 
   // Errors come back as a JSON envelope rather than a status code.
-  if (!response.ok || contentType?.includes('application/json')) return null
+  if (!response.ok || contentType?.includes('application/json')) {
+    // Bounded: a JSON file someone sent would land here too.
+    const body = await readBoundedBody(response, 64 * 1024)
+
+    throwIfScopeMissing(
+      (await new Response(body).json().catch(() => null)) as LarkApiResponse | null,
+    )
+
+    return null
+  }
   const bytes = await readBoundedBody(response, args.maxBytes)
 
   if (!bytes) return null
@@ -86,12 +108,13 @@ async function postLarkMultipart(args: {
   })
   const json = (await response.json().catch(() => null)) as LarkApiResponse | null
 
+  throwIfScopeMissing(json)
   if (!json || json.code !== 0) return null
 
   return (json.data?.[args.dataKey] as string | undefined) ?? null
 }
 
-/** Uploads an image and returns its image_key, or null on any failure. */
+/** Uploads an image and returns its image_key, or null. Throws when the app lacks the permission. */
 export async function uploadLarkImage(args: {
   ctx: LarkAppContext
   bytes: Uint8Array
@@ -116,7 +139,7 @@ export async function uploadLarkImage(args: {
   })
 }
 
-/** Uploads a non-image file and returns its file_key, or null on any failure. */
+/** Uploads a file and returns its file_key, or null. Throws when the app lacks the permission. */
 export async function uploadLarkFile(args: {
   ctx: LarkAppContext
   fileName: string

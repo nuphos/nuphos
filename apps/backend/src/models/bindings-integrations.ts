@@ -110,28 +110,6 @@ export type TailscaleOAuthClientBinding = {
   sandboxAccess?: TailscaleSandboxAccess
 }
 
-export type ZeaburIdentityBinding = {
-  zeaburId: string
-  kind: 'user' | 'team'
-  name: string
-}
-
-export type ZeaburProviderBinding = {
-  id: ObjectId
-  access?: BindingAccess
-  encryptedToken: {
-    v: 1
-    alg: 'A256GCM'
-    keyId: string
-    iv: string
-    authTag: string
-    ciphertext: string
-  }
-  identities: ZeaburIdentityBinding[]
-  createdAt: Date
-  lastSyncedAt?: Date
-}
-
 export type VantaIntegrationBinding = {
   id: ObjectId
   label: string

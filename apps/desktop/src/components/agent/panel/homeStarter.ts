@@ -2,11 +2,7 @@ import { api } from '../../../api'
 
 import { starterLayout } from './homeWidgetSettings'
 
-import type { HomeLayout, HomePanel, HomeRepo } from './homeWidgetSettings'
-
-// Panels a starter layout pins at most, so a large first dashboard does not
-// bury the rest of the page.
-const MAX_STARTER_PANELS = 4
+import type { HomeLayout, HomeRepo } from './homeWidgetSettings'
 
 /** The repository pushed to most recently, across the team's GitHub installations. */
 async function latestRepo(teamId: string): Promise<HomeRepo | null> {
@@ -41,23 +37,7 @@ async function repoActivity(teamId: string, repo: HomeRepo) {
   }
 }
 
-/** Panels of the team's first dashboard that already have a result to show. */
-async function firstDashboardPanels(teamId: string): Promise<HomePanel[]> {
-  const dashboards = await api.dashboardsList(teamId)
-  const first = dashboards
-    .filter((d) => !d.convertedAt)
-    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
-
-  if (!first) return []
-  const detail = await api.dashboardsGet(teamId, first.id)
-
-  return detail.panels
-    .filter((p) => p.lastSuccessfulSnapshot?.output ?? p.currentSnapshot?.output)
-    .slice(0, MAX_STARTER_PANELS)
-    .map((p) => ({ dashboardId: first.id, panelId: p.id }))
-}
-
-// Short enough that binding GitHub or creating a dashboard shows up the next
+// Short enough that binding GitHub shows up the next
 // time home opens, long enough that moving around the app does not refetch.
 const CACHE_MS = 60_000
 const cache = new Map<string, { at: number; result: Promise<HomeLayout> }>()
@@ -65,7 +45,7 @@ const cache = new Map<string, { at: number; result: Promise<HomeLayout> }>()
 /**
  * The layout a member sees before anyone has saved one: the activity heatmap,
  * plus, once the team has them, pull request and CI cards for its most
- * recently pushed repository and the panels of its first dashboard, so a new
+ * recently pushed repository, so a new
  * team discovers what the home page can hold. Each part is best effort; one
  * that fails to load is simply left out.
  */
@@ -74,13 +54,10 @@ export function loadStarterLayout(teamId: string): Promise<HomeLayout> {
 
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.result
   const result = (async () => {
-    const [repo, panels] = await Promise.all([
-      latestRepo(teamId).catch(() => null),
-      firstDashboardPanels(teamId).catch(() => []),
-    ])
+    const repo = await latestRepo(teamId).catch(() => null)
     const activity = repo ? await repoActivity(teamId, repo) : { hasPulls: false, hasRuns: false }
 
-    return starterLayout({ repo, ...activity, panels })
+    return starterLayout({ repo, ...activity })
   })()
 
   cache.set(teamId, { at: Date.now(), result })

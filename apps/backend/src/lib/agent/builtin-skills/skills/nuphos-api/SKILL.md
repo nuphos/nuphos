@@ -5,7 +5,7 @@ description: "Reference for Nuphos-native REST routes, when a task needs a Nupho
 
 # nuphos-api
 
-Nuphos backend exposes a REST API that wraps most BYOC and BYOS operations the agent needs. When a user asks about teams, accounts, projects, Cloud Run services, clusters, VPCs, firewalls, NACLs, kubeconfigs, credentials, Zeabur projects/servers, or bound integrations, start from this API before guessing cloud CLI commands.
+Nuphos backend exposes a REST API that wraps most BYOC and BYOS operations the agent needs. When a user asks about teams, accounts, projects, Cloud Run services, clusters, VPCs, firewalls, NACLs, kubeconfigs, credentials, or bound integrations, start from this API before guessing cloud CLI commands.
 
 The OpenAPI document is the source of truth for documented routes. Do not rely on a copied route list in this skill; fetch the current schema before choosing an endpoint or request shape. If a needed legacy BYOS route is not in OpenAPI yet, do not probe guessed paths. Use the exact setup script or documented route in the provider skill (`aws`, `gcloud`, `kubectl`, `cloudflare`) instead.
 
@@ -53,7 +53,7 @@ The script fetches `$NUPHOS_BACKEND_URL/openapi.json`, caches it at `/tmp/nuphos
 
 Always call Nuphos backend APIs through the `ac` helper or `${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}`. Never hard-code a backend origin such as `https://api.nuphos.ai`: the runtime sets `NUPHOS_BACKEND_URL` to the backend this conversation uses (in local dev, through the developer tunnel), and a call without it must fail rather than go elsewhere.
 
-Do not fetch raw provider credentials from Nuphos credential endpoints just to inspect a third-party provider. For Zeabur, use the documented Nuphos API routes under `/teams/{teamId}/zeabur-providers/...` for providers, projects, and servers. Do not put a Zeabur token into shell commands, logs, or external GraphQL calls.
+Do not fetch raw provider credentials from Nuphos credential endpoints just to inspect a third-party provider.
 
 ## Auth
 

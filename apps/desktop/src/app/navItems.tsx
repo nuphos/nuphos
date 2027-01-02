@@ -32,7 +32,6 @@ import {
   tencentAccountNavItems,
   uptimeKumaInstanceNavItems,
   volcengineAccountNavItems,
-  zeaburProviderNavItems,
 } from './nav/providerNavItems'
 
 import type { PageLocation } from '../lib/appRoutes'
@@ -56,7 +55,6 @@ export function activeNavItemsFor(scope: Scope, active: string): NavItemMeta[] {
   if (scope.kind === 'uptime-kuma-instance') return uptimeKumaInstanceNavItems()
   if (scope.kind === 'compliance-integration') return complianceIntegrationNavItems(scope)
   if (scope.kind === 'tailscale-client') return tailscaleClientNavItems()
-  if (scope.kind === 'zeabur-provider') return zeaburProviderNavItems()
   if (scope.kind === 'cloudflare-zone') return cloudflareZoneNavItems()
   if (scope.kind === 'aws-ecs-cluster') return awsEcsClusterNavItems()
   if (scope.kind === 'cluster') return clusterScopeNavItems(active)

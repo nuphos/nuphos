@@ -50,7 +50,6 @@ export const CONNECTABLE_PROVIDERS = {
   betterstack: 'betterStackIntegrationIds',
   'uptime-kuma': 'uptimeKumaInstanceIds',
   tailscale: 'tailscaleClientIds',
-  zeabur: 'zeaburIds',
   vanta: 'vantaIntegrationIds',
   secureframe: 'secureframeIntegrationIds',
   aws: 'awsRoleIds',

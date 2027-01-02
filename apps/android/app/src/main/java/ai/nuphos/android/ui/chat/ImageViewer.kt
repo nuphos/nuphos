@@ -1,6 +1,10 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.R
 import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.theme.LocalDarkTheme
+import ai.nuphos.android.ui.theme.NuphosTheme
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseIn
@@ -63,9 +67,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import ai.nuphos.android.R
-import ai.nuphos.android.ui.theme.LocalDarkTheme
-import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -220,8 +221,10 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
                 // The viewer draws its own scrim over the blurred conversation and runs its own motion.
                 it.setWindowAnimations(0)
                 it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                it.attributes = it.attributes.apply { blurBehindRadius = blur }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    it.attributes = it.attributes.apply { blurBehindRadius = blur }
+                }
                 WindowCompat.getInsetsController(it, view).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
@@ -280,7 +283,7 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
                 opening.cancelAndJoin()
                 // Blur and scrim go at once; an unzoomed image with its thumbnail on screen shrinks back
                 // into it as it fades, and anything else fades out.
-                window?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window?.let {
                     it.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     it.attributes = it.attributes.apply { blurBehindRadius = 0 }
                 }

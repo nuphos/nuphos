@@ -10,7 +10,6 @@ export type Provider =
   | 'betterstack'
   | 'uptime-kuma'
   | 'tailscale'
-  | 'zeabur'
   | 'vanta'
   | 'secureframe'
   | 'notion'

@@ -37,6 +37,11 @@ const LAYOUTS = {
   2: { a: 1.65, at: [106, 120], to: [0.58, 0.6], k: 1.5, field: ['#D9E5F1', '#B9CDE4'] },
   3: { a: 1.32, at: [109, 128], to: [0.5, 0.82], k: 2.0, field: ['#2A2A2A', '#101010'] },
 }
+// The icon layouts were composed on these drawings' framing from before the avatar was
+// recentred (#9678), so the icons keep it.
+const ICON_FRAMING = {
+  '01-vermeer-girl.svg': 'translate(18.0000 24.3953) scale(0.852713)',
+}
 const SIZE = 1024
 // Android draws a 108 dp adaptive layer and shows the middle 72 dp, so the field bleeds a
 // quarter of the icon size past it on every side.
@@ -57,10 +62,12 @@ const { withBotAvatarMotion } = await import(path.join(desktop, 'src/lib/botAvat
 
 /** One icon on a canvas that adds `bleed` px of field around it. */
 function page(file, layout, bleed, squircle) {
-  const svg = fs.readFileSync(
-    path.join(desktop, '../backend/src/lib/agent/bot-faces', file),
-    'utf8',
-  )
+  let svg = fs.readFileSync(path.join(desktop, '../backend/src/lib/agent/bot-faces', file), 'utf8')
+
+  // The first transform in a face is the one that frames it on the canvas.
+  if (ICON_FRAMING[file]) {
+    svg = svg.replace(/transform="[^"]*"/, `transform="${ICON_FRAMING[file]}"`)
+  }
   // The product's idle loop, paused `k` seconds in.
   const posed = withBotAvatarMotion(svg, file, false)
     .replace(/<\?xml[^>]*>/, '')

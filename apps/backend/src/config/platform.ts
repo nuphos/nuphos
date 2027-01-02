@@ -18,26 +18,10 @@ function relayTokenSecret(): string | undefined {
   return secret
 }
 
-function downloadHandoffRateLimitSecret(): string | undefined {
-  const secret = optional('DOWNLOAD_HANDOFF_RATE_LIMIT_SECRET')?.trim()
-
-  if (!secret) return undefined
-  if (Buffer.byteLength(secret, 'utf8') < 32) {
-    throw new Error('DOWNLOAD_HANDOFF_RATE_LIMIT_SECRET must be at least 32 bytes')
-  }
-
-  return secret
-}
-
 // How this replica reaches the rest of the cluster: the on-prem relay, the
 // SIGTERM drain budget, and the shared redis.
 export function platformConfig() {
   return {
-    downloadHandoff: {
-      // Shared only with the nuphos.ai server. It authenticates the landing
-      // page's requests to the cross-replica email-handoff rate limiter.
-      rateLimitSecret: downloadHandoffRateLimitSecret(),
-    },
     // On-prem Kubernetes clusters reached through apps/kube-relay. All three are
     // needed for the feature to work; with any of them unset it stays dormant and
     // no on-prem cluster can be enrolled.

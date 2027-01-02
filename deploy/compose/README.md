@@ -79,6 +79,26 @@ It joins as the team owner's computer. The compose runtime does this for you (se
 (`NUPHOS_API_URL=<backend-url> nuphos agent --join -`) and paste the token; see
 [the CLI README](../../apps/cli/README.md#on-a-server) for running it under systemd.
 
+## Converting Dashboards
+
+Run these from `deploy/compose`.
+
+Boards replaced Dashboards. No page shows a Dashboard anymore, so one that was
+never converted keeps its data but nobody can open it: its old link says the
+Board was deleted or is no longer shared, its panels are gone from Home, and its
+scheduled refreshes and alerts stop.
+
+Convert them after upgrading, or before on 0.214. If you run a release older than
+0.214, upgrade to 0.214 first. Run the script without `--apply` to see what it
+would do, back up MongoDB, then run it with `--apply`:
+
+```bash
+docker compose exec backend bun run scripts/convert-dashboards-to-boards.ts
+docker compose exec backend bun run scripts/convert-dashboards-to-boards.ts --apply
+```
+
+Empty Dashboards and ones with more than 25 panels are left as they are.
+
 ## Upgrading a console-paired runtime
 
 The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code, and `RUNTIME_PORT` is gone from `.env`. After upgrading, the old connection stops working: remove the runtime in Settings → Computers and join it as described in [Connect the runtime](#connect-the-runtime). Its volume and Claude login are kept.
@@ -143,7 +163,7 @@ Reset procedure only when you want to erase all local data.
 
 **Chat**: start a new conversation on the runtime you connected and send a message; a reply should arrive.
 
-**Dashboards panel**: create a dashboard and add a panel (for example, ask the agent to build one in chat), then refresh it; the panel runs inside the `runtime` container as a `panel` job.
+**Board runner**: ask the agent to build a Board with a runner, then run it; the runner runs inside the `runtime` container.
 
 Checking with curl:
 
@@ -209,6 +229,10 @@ bills the key's account. Voice input is off until a key is set:
 echo 'OPENAI_API_KEY=<key>' >> .env
 docker compose up -d backend
 ```
+
+Every team may use it. To decide which teams may, run a service of your own and set
+`NUPHOS_ENTITLEMENTS_URL` to it; see
+[Limit who may use voice input](https://docs.nuphos.ai/developers/self-host#limit-who-may-use-voice-input).
 
 ## Remote desktops over WebRTC (optional)
 

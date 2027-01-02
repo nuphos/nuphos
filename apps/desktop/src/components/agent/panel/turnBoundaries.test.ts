@@ -25,7 +25,6 @@ const credentialAccess: Tab['credentialAccess'] = {
   asanaAccountIds: [],
   sentryAccountIds: [],
   tailscaleClientIds: [],
-  zeaburIds: [],
   vantaIntegrationIds: [],
   secureframeIntegrationIds: [],
   resendIntegrationIds: [],

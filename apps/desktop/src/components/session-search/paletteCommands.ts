@@ -1,4 +1,13 @@
-import { ArrowLeftRight, Keyboard, PanelLeft, Plus, Settings, SquarePen, Users } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  History,
+  Keyboard,
+  PanelLeft,
+  Plus,
+  Settings,
+  SquarePen,
+  Users,
+} from 'lucide-react'
 
 import { t } from '../../i18n/index.ts'
 import { launcherMatchRank } from '../../lib/launcherMatch.ts'
@@ -21,6 +30,7 @@ export type PaletteAction = Extract<
   | 'open-settings'
   | 'open-team-settings'
   | 'shortcuts-help'
+  | 'show-history'
 >
 
 /** A page (its sidebar nav key) or an app action the ⌘K dialog can run. */
@@ -36,6 +46,7 @@ const ACTIONS: { id: PaletteAction; label: string; icon: LucideIcon }[] = [
   { id: 'new-chat', label: `${t('New Bot')} / ${t('New task')}`, icon: SquarePen },
   { id: 'new-tab', label: t('New tab'), icon: Plus },
   { id: 'toggle-sidebar', label: t('Toggle sidebar'), icon: PanelLeft },
+  { id: 'show-history', label: t('Show full history'), icon: History },
   { id: 'open-settings', label: t('User settings'), icon: Settings },
   { id: 'open-team-settings', label: t('Team settings'), icon: Users },
   { id: 'shortcuts-help', label: t('Keyboard shortcuts'), icon: Keyboard },

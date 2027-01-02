@@ -33,4 +33,3 @@ export {
   findVantaIntegration,
   removeGithubInstallationFromAllTeams,
 } from './account-integrations'
-export { listZeaburProviderBindings, syncZeaburProviderBindings } from './account-zeabur'

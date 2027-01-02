@@ -1,4 +1,4 @@
-import { Folder as FolderIcon, LayoutDashboard } from 'lucide-react'
+import { Folder as FolderIcon } from 'lucide-react'
 
 import { activeNavItemFor, activeNavItemsFor } from '../../../app/navItems'
 import { CloudLogo } from '../../../components/CloudLogo'
@@ -20,8 +20,6 @@ export function pushNavPickerCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     s3Detail,
     architectureDetail,
     designDetail,
-    nuphosDashboard,
-    nuphosDashboards,
     connectorDetail,
     agentSessionTitle,
     agentSessionId,
@@ -54,8 +52,6 @@ export function pushNavPickerCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
       scope.kind === 'team' && active === 'team.architecture' && Boolean(architectureDetail)
     const inDesignDetail =
       scope.kind === 'team' && active === 'team.designs' && Boolean(designDetail)
-    const inNuphosDashboardDetail =
-      scope.kind === 'team' && active === 'team.dashboards' && Boolean(nuphosDashboard)
     const inConnectorDetail =
       scope.kind === 'team' && isTeamIntegrationsActive(active) && Boolean(connectorDetail)
     // Chats sits under Agent, not beside Plans and Skills, so it gets no
@@ -102,13 +98,11 @@ export function pushNavPickerCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
               ? () => updateActiveTab((tab) => ({ ...tab, architectureDetail: null }))
               : inDesignDetail
                 ? () => updateActiveTab((tab) => ({ ...tab, designDetail: null }))
-                : inNuphosDashboardDetail
-                  ? () => updateActiveTab((tab) => ({ ...tab, nuphosDashboard: null }))
-                  : inConnectorDetail
-                    ? () => updateActiveTab((tab) => ({ ...tab, connectorDetail: null }))
-                    : inAgentConversation
-                      ? () => updateActiveTab((tab) => ({ ...tab, agentSessionId: null }))
-                      : undefined,
+                : inConnectorDetail
+                  ? () => updateActiveTab((tab) => ({ ...tab, connectorDetail: null }))
+                  : inAgentConversation
+                    ? () => updateActiveTab((tab) => ({ ...tab, agentSessionId: null }))
+                    : undefined,
     })
     if (inArchitectureDetail && architectureDetail) {
       out.push({
@@ -119,26 +113,6 @@ export function pushNavPickerCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     }
     if (inDesignDetail && designDetail) {
       out.push({ label: designDetail.designName, isResource: true, icon: currentNavItem.icon })
-    }
-    if (inNuphosDashboardDetail && nuphosDashboard) {
-      out.push({
-        label: nuphosDashboard.dashboardName,
-        isResource: true,
-        icon: <LayoutDashboard className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-        // Sibling switcher, like the breadcrumb cluster picker: jump between
-        // dashboards without going back through the list page.
-        options: (nuphosDashboards ?? []).map((d) => ({
-          key: d.id,
-          label: d.name,
-          icon: <LayoutDashboard className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-          selected: d.id === nuphosDashboard.dashboardId,
-          onPick: () =>
-            updateActiveTab((tab) => ({
-              ...tab,
-              nuphosDashboard: { dashboardId: d.id, dashboardName: d.name },
-            })),
-        })),
-      })
     }
     if (inAgentConversation) {
       out.push({

@@ -5,7 +5,6 @@ import type {
   CloudflareResourceDetailRef,
   ConnectorDetailRef,
   LinearNavState,
-  NuphosDashboardRef,
   GrafanaSelection,
   NavigationSnapshot,
   PageLocation,
@@ -51,7 +50,6 @@ import type {
   UptimeKumaInstance,
   VantaIntegration,
   VolcengineAccount,
-  ZeaburProvider,
 } from '../types'
 import type { DetailTarget } from '../views/DetailView'
 import type { GithubNavState } from '../views/GithubView'
@@ -92,7 +90,6 @@ export type AccountSet = {
   betterstack: BetterStackIntegration[]
   uptimeKuma: UptimeKumaInstance[]
   tailscale: TailscaleOAuthClient[]
-  zeabur: ZeaburProvider[]
   linear: LinearWorkspace[]
   jira: JiraSite[]
   asana: AsanaAccount[]
@@ -177,12 +174,6 @@ export type WorkspaceTabState = {
   architectureDetail?: { diagramId: string; diagramName: string } | null
   /** Open design drill-down; mirrors architectureDetail. */
   designDetail?: { designId: string; designName: string } | null
-  /** Open dashboard drill-down; mirrors architectureDetail. Null means
-   *  the Dashboards list page. */
-  nuphosDashboard?: NuphosDashboardRef | null
-  /** Dashboard list reported by the view (like `namespaces`): feeds the
-   *  breadcrumb switcher and the default-view crumb label. Never serialized. */
-  nuphosDashboards?: { id: string; name: string }[]
   /** Linear page drill-down (`team.linear`); null means its team list. */
   linearNav?: LinearNavState | null
   s3Detail: AwsS3Detail | null

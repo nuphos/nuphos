@@ -50,7 +50,8 @@ class ChatSession(
     title: String = Words(R.string.chat_new_task),
     private val transfers: AttachmentTransfers = AttachmentTransfers(),
     private val readDetail: suspend (String, String, String) -> AgentConversationDetail = NuphosApi::conversationDetail,
-    private val readBefore: suspend (String, String, String, Int) -> AgentConversationDetail = NuphosApi::messagesBefore,
+    private val readBefore: suspend (String, String, String, Int) -> AgentConversationDetail =
+        { token, team, session, before -> NuphosApi.messagesBefore(token, team, session, before) },
     private val aiAllowed: () -> Boolean = AiAccess.bind(token),
     val creationRuntimeBinding: ai.nuphos.android.data.RuntimeBinding? = null,
     private val moveRuntime: suspend (String, String, String, ai.nuphos.android.data.AgentRuntime) -> ai.nuphos.android.data.RuntimeBinding = ai.nuphos.android.data.ConversationRuntimeApi::move,

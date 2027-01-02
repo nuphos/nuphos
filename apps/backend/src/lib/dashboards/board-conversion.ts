@@ -52,6 +52,16 @@ export function orderedPanels(dashboard: NuphosDashboard, panels: DashboardPanel
   return [...panels].sort((a, b) => at(a) - at(b))
 }
 
+/** Which runner of its converted Board each panel became. */
+export function runnersByPanel(dashboard: NuphosDashboard, panels: DashboardPanel[], board: Board) {
+  return new Map(
+    orderedPanels(dashboard, panels).map((panel, index) => [
+      panel._id.toHexString(),
+      board.runners![index]!.id,
+    ]),
+  )
+}
+
 // The most runner cards a home layout can hold.
 const MAX_RUNNER_PINS = 50
 
@@ -89,9 +99,10 @@ export function withRunnerPins(
 }
 
 /**
- * The Board a team Dashboard becomes. It takes the Dashboard's id, so an old link
- * can find it. Each panel becomes a runner that runs as the same member on the
- * same schedule, with an item holding the panel's last successful result.
+ * The Board a Dashboard becomes. It takes the Dashboard's id, so an old link
+ * can find it. A personal Dashboard becomes its creator's private Board. Each
+ * panel becomes a runner that runs as the same member on the same schedule,
+ * with an item holding the panel's last successful result.
  */
 export function dashboardBoard(
   dashboard: NuphosDashboard,
@@ -131,6 +142,9 @@ export function dashboardBoard(
     title: dashboard.name.slice(0, 200),
     html: boardPageHtml(converted.map((panel) => panel.card)),
     botId: null,
+    ...(dashboard.visibility === 'personal'
+      ? { createdBy: dashboard.createdBy, visibility: 'private' as const }
+      : {}),
     items: converted.map((panel) => panel.item),
     runners: converted.map((panel) => panel.runner),
     createdAt: dashboard.createdAt,
