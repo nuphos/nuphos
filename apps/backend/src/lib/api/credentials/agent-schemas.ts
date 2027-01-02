@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { MANAGED_CONNECTOR_IDS } from '@/lib/managed-connector-types'
 import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models/personal-credential-providers'
 
-import { objectIdStringSchema, zeaburIdStringSchema } from './paths'
+import { objectIdStringSchema } from './paths'
 
 export const agentCredentialSelectionSchema = z.object({
   awsRoleIds: z.array(objectIdStringSchema).default([]),
@@ -19,7 +19,6 @@ export const agentCredentialSelectionSchema = z.object({
   betterStackIntegrationIds: z.array(objectIdStringSchema).default([]),
   uptimeKumaInstanceIds: z.array(objectIdStringSchema).default([]),
   tailscaleClientIds: z.array(objectIdStringSchema).default([]),
-  zeaburIds: z.array(zeaburIdStringSchema).default([]),
   vantaIntegrationIds: z.array(objectIdStringSchema).default([]),
   secureframeIntegrationIds: z.array(objectIdStringSchema).default([]),
   resendIntegrationIds: z.array(objectIdStringSchema).default([]),
@@ -60,7 +59,6 @@ export const agentCredentialAccessSchema = z.object({
   betterStackIntegrationIds: z.array(objectIdStringSchema),
   uptimeKumaInstanceIds: z.array(objectIdStringSchema),
   tailscaleClientIds: z.array(objectIdStringSchema),
-  zeaburIds: z.array(zeaburIdStringSchema),
   vantaIntegrationIds: z.array(objectIdStringSchema),
   secureframeIntegrationIds: z.array(objectIdStringSchema),
   resendIntegrationIds: z.array(objectIdStringSchema).optional(),
@@ -187,13 +185,6 @@ export const agentCredentialOptionsSchema = z.object({
       clientId: objectIdStringSchema,
       label: z.string().min(1),
       oauthClientId: z.string().min(1),
-    }),
-  ),
-  zeaburProviders: z.array(
-    z.object({
-      zeaburId: zeaburIdStringSchema,
-      kind: z.enum(['user', 'team']),
-      name: z.string().min(1),
     }),
   ),
   vantaIntegrations: z.array(

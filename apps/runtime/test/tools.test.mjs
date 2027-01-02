@@ -55,7 +55,7 @@ test('each command belongs to exactly one tool, and only plain binaries are bake
     }
     if (tool.baked) assert.equal(tool.kind, 'binary', `${name} is baked but needs an installer`)
   }
-  for (const core of ['kubectl', 'zeabur']) assert.ok(manifest[seen.get(core)].baked)
+  assert.ok(manifest[seen.get('kubectl')].baked)
 })
 
 test('every pip lock pins every requirement by hash', () => {

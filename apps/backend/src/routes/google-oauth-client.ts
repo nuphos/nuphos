@@ -171,7 +171,6 @@ googleOAuthClientRoutes.put(
             githubInstallations: [],
             cloudflareAccounts: [],
             tailscaleClients: [],
-            zeaburProviders: [],
           },
         },
         { upsert: !read },

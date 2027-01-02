@@ -6,14 +6,14 @@ import { pruneSelectionToAvailable } from './credentialSelection.ts'
 const available = {
   awsRoleIds: ['aws-1', 'aws-2'],
   azureAccountIds: ['az-1'],
-  zeaburIds: [] as string[],
+  gcpServiceAccountIds: [] as string[],
 }
 
 test('keeps ids that still exist', () => {
   assert.deepEqual(pruneSelectionToAvailable({ awsRoleIds: ['aws-1'] }, available), {
     awsRoleIds: ['aws-1'],
     azureAccountIds: [],
-    zeaburIds: [],
+    gcpServiceAccountIds: [],
   })
 })
 
@@ -31,7 +31,7 @@ test('fills in providers the stored selection never had', () => {
   assert.deepEqual(pruneSelectionToAvailable({}, available), {
     awsRoleIds: [],
     azureAccountIds: [],
-    zeaburIds: [],
+    gcpServiceAccountIds: [],
   })
 })
 
@@ -47,5 +47,8 @@ test('ignores a stored provider key that is gone from the options', () => {
 })
 
 test('a provider with nothing available keeps nothing', () => {
-  assert.deepEqual(pruneSelectionToAvailable({ zeaburIds: ['z-1'] }, available).zeaburIds, [])
+  assert.deepEqual(
+    pruneSelectionToAvailable({ gcpServiceAccountIds: ['gcp-1'] }, available).gcpServiceAccountIds,
+    [],
+  )
 })

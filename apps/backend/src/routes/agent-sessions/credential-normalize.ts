@@ -37,7 +37,6 @@ export function normalizeCredentialAccess(
     asanaAccountIds: credentialIds(access?.asanaAccountIds),
     sentryAccountIds: credentialIds(access?.sentryAccountIds),
     tailscaleClientIds: credentialIds(access?.tailscaleClientIds),
-    zeaburIds: credentialIds(access?.zeaburIds),
     vantaIntegrationIds: credentialIds(access?.vantaIntegrationIds),
     secureframeIntegrationIds: credentialIds(access?.secureframeIntegrationIds),
     resendIntegrationIds: credentialIds(access?.resendIntegrationIds),

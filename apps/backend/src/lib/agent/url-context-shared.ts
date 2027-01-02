@@ -23,7 +23,6 @@ export const urlContextSchema = z.object({
       'hetzner-account',
       'betterstack-integration',
       'tailscale-client',
-      'zeabur-provider',
       'cluster',
       'aws-ecs-cluster',
       'other',
@@ -31,7 +30,7 @@ export const urlContextSchema = z.object({
     .describe('The type of page the user is currently on'),
   teamId: z.string().optional(),
   provider: z
-    .enum(['aws', 'gcp', 'linode', 'hetzner', 'cloudflare', 'betterstack', 'tailscale', 'zeabur'])
+    .enum(['aws', 'gcp', 'linode', 'hetzner', 'cloudflare', 'betterstack', 'tailscale'])
     .optional(),
   parentKind: z
     .enum(['aws-account', 'gcp-project', 'linode-account', 'hetzner-account'])
@@ -45,7 +44,6 @@ export const urlContextSchema = z.object({
   hetznerAccountId: z.string().optional(),
   betterStackIntegrationId: z.string().optional(),
   tailscaleClientId: z.string().optional(),
-  zeaburProviderId: z.string().optional(),
   installationId: z.string().optional(),
   owner: z.string().optional(),
   repo: z.string().optional(),

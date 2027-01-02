@@ -54,7 +54,7 @@ describe('OpenAPI document', () => {
       return !route || entry?.method !== route.method || entry.path !== route.path
     })
 
-    expect({ wrong, count: openapiOrder.length }).toEqual({ wrong: [], count: 49 })
+    expect({ wrong, count: openapiOrder.length }).toEqual({ wrong: [], count: 46 })
   })
 
   test('lists operations in the given order', () => {

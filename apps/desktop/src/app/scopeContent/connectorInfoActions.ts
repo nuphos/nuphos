@@ -44,7 +44,6 @@ export type ConnectorInfoContext = Pick<
   | 'onOpenBetterStackIntegration'
   | 'onOpenUptimeKumaInstance'
   | 'onOpenTailscaleClient'
-  | 'onOpenZeaburProvider'
 > & { connectorDetail: ConnectorDetailRef | null }
 
 const primary = (label: string, onOpen: () => void): ConnectorInfoAction => ({
@@ -128,8 +127,6 @@ export function connectorInfoActions(
       return [primary(t('View monitors'), () => ctx.onOpenUptimeKumaInstance(connectorId))]
     case 'tailscale':
       return [primary(t('View devices'), () => ctx.onOpenTailscaleClient(connectorId))]
-    case 'zeabur':
-      return [primary(t('View projects'), () => ctx.onOpenZeaburProvider(connectorId))]
     case 'github': {
       const installation = ctx.githubInstallations.find(
         (item) => String(item.installationId) === connectorId,
@@ -226,7 +223,6 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       betterStackIntegrations: accounts.betterstack,
       uptimeKumaInstances: accounts.uptimeKuma,
       tailscaleClients: accounts.tailscale,
-      zeaburProviders: accounts.zeabur,
       onOpenConnectorInfo: ignoreOpen,
     }),
     ...buildSaasConnectorRows({

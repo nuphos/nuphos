@@ -13,7 +13,6 @@ import {
   linodeSections,
   tencentSections,
   volcengineSections,
-  zeaburSections,
 } from './sections-cloud'
 import { clusterSections, ecsClusterSections } from './sections-k8s'
 import {
@@ -113,8 +112,6 @@ export function sectionsFor(
           ],
         },
       ]
-    case 'zeabur-provider':
-      return zeaburSections()
     case 'cloudflare-zone':
       return cloudflareZoneSections()
     case 'cluster':
@@ -190,8 +187,6 @@ export function sidebarView(
       return { key: `compliance:${scope.provider}:${scope.integrationId}`, level: 1 }
     case 'tailscale-client':
       return { key: `tailscale:${scope.clientId}`, level: 1 }
-    case 'zeabur-provider':
-      return { key: `zeabur:${scope.zeaburId}`, level: 1 }
     case 'cloudflare-zone':
       return { key: `cloudflare-zone:${scope.zoneId}`, level: 2 }
     case 'cluster':

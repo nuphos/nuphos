@@ -19,7 +19,6 @@ export const CONNECTOR_COLLECTIONS = new Set([
   'asana-accounts',
   'sentry-accounts',
   'tailscale-clients',
-  'zeabur-providers',
   'vanta-integrations',
   'secureframe-integrations',
   'resend-integrations',

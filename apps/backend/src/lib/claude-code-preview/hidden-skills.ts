@@ -47,7 +47,6 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   trello: ['trello'],
   upstash: ['upstash'],
   vanta: ['vanta'],
-  zeabur: ['zeabur'],
   'google-workspace': [
     'gmail',
     'google-drive',

@@ -40,13 +40,22 @@ class CredentialDraftTest {
         assertEquals(JsonValue.Bool(true), draft.selection.json["allDevices"])
     }
 
+    @Test fun removedProviderKeysFromAnOlderServerAndSelectionAreIgnored() {
+        val old = catalog("""{"zeaburProviders":[{"zeaburId":"z","name":"Old","kind":"user"}],"awsRoles":[{"roleId":"cloud"}]}""")
+        assertEquals(listOf("cloud"), old.allItems.map { it.id })
+        // Left out of what is sent, so the server keeps it as stored.
+        val sent = CredentialSelection(JsonValue.parse("""{"zeaburIds":["z"],"awsRoleIds":["cloud"]}""")!!).json
+        assertNull(sent["zeaburIds"])
+        assertEquals(JsonValue.arr(JsonValue.Str("cloud")), sent["awsRoleIds"])
+    }
+
     @Test fun everyIosProviderIsSelectedAndSerializedUsingItsOwnIdentifierKey() {
         val providers = CredentialCatalog.NEW_CONVERSATION_PROVIDERS
         val all = CredentialCatalog(JsonValue.Obj(providers.associate {
             it.optionsKey to JsonValue.arr(JsonValue.obj(it.idKey to JsonValue.Str("id-${it.optionsKey}")))
         }), providers)
         val selection = loaded(all).selection
-        assertEquals(39, providers.size)
+        assertEquals(38, providers.size)
         providers.forEach {
             // Every kind, Resend, Trello and the member's own credentials included, as on the desktop (#4028, #4940).
             assertEquals(setOf("id-${it.optionsKey}"), selection.ids[it.selectionKey])

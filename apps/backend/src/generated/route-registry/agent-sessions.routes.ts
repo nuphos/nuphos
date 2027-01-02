@@ -65,7 +65,4 @@ export const agentSessionsRoutes = {
   'agentSessions.teams.uptimeKumaInstances.monitors.any.create': { method: 'post', path: "/agent-sessions/:sessionId/teams/:teamId/uptime-kuma-instances/:instanceId/monitors/*" },
   'agentSessions.teams.vercelIntegrations.execute.create': { method: 'post', path: "/agent-sessions/:sessionId/teams/:teamId/vercel-integrations/:integrationId/execute" },
   'agentSessions.teams.volcengineAccounts.credentials.list': { method: 'get', path: "/agent-sessions/:sessionId/teams/:teamId/volcengine-accounts/:accountId/credentials" },
-  'agentSessions.teams.zeaburProviders.credentials.list': { method: 'get', path: "/agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/credentials" },
-  'agentSessions.teams.zeaburProviders.projects.list': { method: 'get', path: "/agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/projects" },
-  'agentSessions.teams.zeaburProviders.servers.list': { method: 'get', path: "/agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/servers" },
 } as const satisfies RouteArea

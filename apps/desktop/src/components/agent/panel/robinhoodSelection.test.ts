@@ -29,7 +29,6 @@ const optionsWithRobinhood = {
   posthogIntegrations: [],
   plaudAccounts: [],
   tailscaleClients: [],
-  zeaburProviders: [],
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [],

@@ -39,7 +39,6 @@ describe('credentialAccessResponse', () => {
       jiraSiteIds: [],
       asanaAccountIds: [],
       tailscaleClientIds: [],
-      zeaburIds: [],
       vantaIntegrationIds: [],
       secureframeIntegrationIds: [],
       updatedAt: new Date(0),

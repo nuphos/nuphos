@@ -21,7 +21,6 @@ export function useTokenProviderState() {
   const [tailscaleClientId, setTailscaleClientId] = useState('')
   const [tailscaleClientSecret, setTailscaleClientSecret] = useState('')
   const [tailscaleFederated, setTailscaleFederated] = useState(true)
-  const [zeaburToken, setZeaburToken] = useState('')
   const [vantaLabel, setVantaLabel] = useState('')
   const [vantaClientId, setVantaClientId] = useState('')
   const [vantaClientSecret, setVantaClientSecret] = useState('')
@@ -57,7 +56,6 @@ export function useTokenProviderState() {
     setTailscaleClientId('')
     setTailscaleClientSecret('')
     setTailscaleFederated(true)
-    setZeaburToken('')
     setVantaLabel('')
     setVantaClientId('')
     setVantaClientSecret('')
@@ -113,8 +111,6 @@ export function useTokenProviderState() {
     setTailscaleClientSecret,
     tailscaleFederated,
     setTailscaleFederated,
-    zeaburToken,
-    setZeaburToken,
     vantaLabel,
     setVantaLabel,
     vantaClientId,

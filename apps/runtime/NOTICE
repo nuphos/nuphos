@@ -72,14 +72,13 @@ Agent CLIs and ACP adapters
 Command-line tools
 ------------------
 
-Listed in image/tools/manifest.json. kubectl and the Zeabur CLI are downloaded
-at build time and included in the images. The others are not in the images:
-the runtime downloads each from its vendor's public distribution point the
+Listed in image/tools/manifest.json. kubectl is downloaded at
+build time and included in the images. The others are not in the images: the
+runtime downloads each from its vendor's public distribution point the
 first time it is used. Each is governed by its vendor's licence. Refer to each
 project for the authoritative terms.
 
   kubectl                      Apache-2.0    https://github.com/kubernetes/kubernetes
-  Zeabur CLI                   See https://zeabur.com for terms.
   Helm                         Apache-2.0    https://github.com/helm/helm
   AWS CLI v2                   Apache-2.0    https://github.com/aws/aws-cli
   Google Cloud CLI             Apache-2.0 and other terms; portions are

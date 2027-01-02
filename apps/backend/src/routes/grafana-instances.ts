@@ -93,7 +93,6 @@ router.handle(
           cloudflareAccounts: [],
           linodeAccounts: [],
           tailscaleClients: [],
-          zeaburProviders: [],
         },
       },
       { upsert: true },

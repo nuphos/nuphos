@@ -26,7 +26,6 @@ export const options: AgentCredentialOptions = {
   asanaAccounts: [],
   sentryAccounts: [],
   tailscaleClients: [],
-  zeaburProviders: [],
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [{ integrationId: 'mail', label: 'Mail', permission: 'full_access' }],

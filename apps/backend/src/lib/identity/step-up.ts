@@ -79,7 +79,6 @@ const STEP_UP_ROUTES = [
   'teams.vantaIntegrations.create',
   'teams.vercelIntegrations.startOauth.create',
   'teams.volcengineAccounts.create',
-  'teams.zeaburProviders.create',
   'personalCredentials.complete.create',
   'personalCredentials.start.create',
   'whatsapp.put',

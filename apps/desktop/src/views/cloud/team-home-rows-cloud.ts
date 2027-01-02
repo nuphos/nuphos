@@ -14,7 +14,6 @@ import type {
   OnpremCluster,
   TailscaleOAuthClient,
   UptimeKumaInstance,
-  ZeaburProvider,
 } from '../../types'
 
 export function buildCloudConnectorRows({
@@ -28,7 +27,6 @@ export function buildCloudConnectorRows({
   betterStackIntegrations,
   uptimeKumaInstances,
   tailscaleClients,
-  zeaburProviders,
   onOpenConnectorInfo,
 }: {
   teamId: string
@@ -41,7 +39,6 @@ export function buildCloudConnectorRows({
   betterStackIntegrations: BetterStackIntegration[]
   uptimeKumaInstances: UptimeKumaInstance[]
   tailscaleClients: TailscaleOAuthClient[]
-  zeaburProviders: ZeaburProvider[]
   onOpenConnectorInfo: OpenConnectorInfo
 }): IntegrationPlatformRow[] {
   const awsAccountRows = Array.from(
@@ -216,20 +213,6 @@ export function buildCloudConnectorRows({
       onAction: () =>
         onOpenConnectorInfo({ provider: 'tailscale', connectorId: client.id, name: client.label }),
       onDelete: () => api.atlasUnbindTailscaleClient(teamId, client.id),
-    })),
-    ...zeaburProviders.map((provider) => ({
-      key: `zeabur:${provider.zeaburId}`,
-      provider: 'zeabur' as const,
-      account: provider.name,
-      principal: provider.zeaburId,
-      status: provider.kind === 'team' ? t('Zeabur team') : t('Zeabur user'),
-      onAction: () =>
-        onOpenConnectorInfo({
-          provider: 'zeabur',
-          connectorId: provider.zeaburId,
-          name: provider.name,
-        }),
-      onDelete: () => api.atlasUnbindZeaburProvider(teamId, provider.zeaburId),
     })),
   ]
 }

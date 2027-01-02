@@ -125,7 +125,6 @@ function selectedCredentialAccess(
       options.tailscaleClients,
       (client) => client.clientId,
     ),
-    zeaburIds: keep(selection.zeaburIds, options.zeaburProviders, (provider) => provider.zeaburId),
     vantaIntegrationIds: keep(
       selection.vantaIntegrationIds,
       options.vantaIntegrations,

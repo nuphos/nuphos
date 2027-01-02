@@ -22,7 +22,6 @@ export type AgentCredentialSelection = {
   asanaAccountIds?: string[]
   sentryAccountIds?: string[]
   tailscaleClientIds?: string[]
-  zeaburIds?: string[]
   vantaIntegrationIds?: string[]
   secureframeIntegrationIds?: string[]
   resendIntegrationIds?: string[]
@@ -140,11 +139,6 @@ export type AgentCredentialOptions = {
     clientId: string
     label: string
     oauthClientId: string
-  }[]
-  zeaburProviders: {
-    zeaburId: string
-    kind: 'user' | 'team'
-    name: string
   }[]
   vantaIntegrations: {
     integrationId: string

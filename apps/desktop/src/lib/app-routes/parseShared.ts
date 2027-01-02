@@ -93,9 +93,6 @@ export const SIMPLE_PROVIDER_ROUTES: Record<
   tailscale: {
     scope: (teamId, id) => ({ kind: 'tailscale-client', teamId, clientId: id }),
   },
-  zeabur: {
-    scope: (teamId, id) => ({ kind: 'zeabur-provider', teamId, zeaburId: id }),
-  },
 }
 
 export const PLAIN_ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/

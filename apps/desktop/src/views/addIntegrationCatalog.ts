@@ -26,7 +26,6 @@ export type AddIntegrationKey =
   | 'volcengine'
   | 'huawei'
   | 'azure'
-  | 'zeabur'
   | 'onprem-k8s'
   | 'betterstack'
   | 'uptime-kuma'
@@ -88,7 +87,6 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   volcengine: { name: 'Volcengine', description: t('VKE clusters & ECS instances.') },
   huawei: { name: 'Huawei Cloud', description: t('CCE clusters & ECS instances.') },
   azure: { name: 'Microsoft Azure', description: t('AKS clusters & subscription resources.') },
-  zeabur: { name: 'Zeabur', description: t('Zeabur projects & services.') },
   'onprem-k8s': {
     name: 'Kubernetes',
     description: t('Connect a Kubernetes cluster through an outbound-only tunnel.'),

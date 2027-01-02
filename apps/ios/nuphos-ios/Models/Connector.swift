@@ -128,13 +128,6 @@ extension Connector {
               detailKeys: ["roleArn"]),
         .init(key: "volcengine", title: "Volcengine", logo: "logo-volcengine", category: .infrastructure, bind: .desktopOnly,
               detailKeys: ["roleTrn"]),
-        .init(
-            key: "zeabur", title: "Zeabur", logo: "logo-zeabur", category: .infrastructure,
-            bind: .form(path: "zeabur-providers", fields: [
-                .init(key: "token", title: "API token", kind: .secret),
-            ]),
-            labelKeys: ["name"], detailKeys: ["kind"]
-        ),
         .init(key: "supabase", title: "Supabase", logo: "logo-supabase", category: .infrastructure,
               bind: .oauth(path: "supabase-integrations", callbackHost: "supabase-callback"), detailKeys: ["handle"]),
         .init(key: "vercel", title: "Vercel", logo: "logo-vercel", category: .infrastructure,
@@ -298,7 +291,7 @@ struct ConnectorInventory: Equatable, Sendable {
     }
 
     private static let idKeys = [
-        "id", "roleId", "serviceAccountId", "accountId", "providerId", "installationId", "clusterId",
+        "id", "roleId", "serviceAccountId", "accountId", "installationId", "clusterId",
     ]
 
     init(json: JSONValue) {
