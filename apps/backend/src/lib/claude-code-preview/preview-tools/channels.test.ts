@@ -7,6 +7,12 @@ import * as externalChat from '@/lib/agent/channel-external-post'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as entityRefs from '@/lib/agent/entity-refs'
+import { isBotChat } from '@/lib/agent/db/archive'
+import { conversationParticipantIds } from '@/lib/agent/db/participants'
+import { botGuestChats } from '@/lib/agent/bot-guest-chats'
+import { canAnswerIn } from '@/lib/agent/channel-chat'
+import { OWNER_ABSENT_NOTE } from '@/lib/agent/db/channel-notes'
+import { readChannelMessages } from '@/lib/agent/db/channels'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { AppError } from '@/lib/errors'
@@ -186,6 +192,99 @@ test('an agent posts in the channel it opened, as itself', async () => {
       },
     ],
   })
+})
+
+test('a Bot reaching one teammate opens their chat with it, without its owner', async () => {
+  const result = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Check',
+    people: ['alice'],
+  })
+  const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
+  const chat = (await agentConversations().findOne({ sessionId: channelId }))!
+
+  expect(conversationParticipantIds(chat)).toEqual(['alice'])
+  expect(isBotChat(chat)).toBe(true)
+  // A private Bot answers there, and its owner may read what is said.
+  expect(chat.guestAgentIds).toBeUndefined()
+  expect(
+    await canAnswerIn(chat, await agentConversations().findOne({ sessionId: 'agent-a' })),
+  ).toBe(true)
+  const audit = await botGuestChats('agent-a', 'owner', 'team')
+
+  expect(audit?.map((one) => one.sessionId)).toEqual([channelId])
+  const posted = await tools('agent-a').channel_post?.({ label: 'x', channelId, text: 'Hi' })
+
+  expect(posted).toMatchObject({ structuredContent: { posted: true } })
+
+  // How the teammate's post reads to the Bot.
+  await agentMessages().insertOne({
+    sessionId: channelId,
+    userId: 'alice',
+    index: 1,
+    messageId: 'ask',
+    role: 'user',
+    parts: [{ type: 'text', text: 'When is the launch?' }],
+    metadata: {
+      version: 1,
+      sender: { type: 'user', id: 'alice', displayName: 'Alice' },
+      source: 'nuphos',
+      sentAt: new Date().toISOString(),
+    },
+  } as never)
+  const read = await readChannelMessages(
+    (await agentConversations().findOne({ sessionId: channelId }))!,
+    'agent-a',
+    'owner',
+    true,
+    { before: 10 },
+  )
+  const asked = read.messages.at(-1)!.sender!
+
+  expect(asked).not.toHaveProperty('fromOwner')
+  expect(asked).not.toHaveProperty('fromRequester')
+  expect(read.note).toContain(OWNER_ABSENT_NOTE)
+})
+
+test('asking the same teammate again reuses the one chat', async () => {
+  const ask = async () =>
+    content(await tools('agent-a').channel_create?.({ label: 'x', name: 'A', people: ['alice'] }))
+      .channelId
+
+  expect(await ask()).toBe(await ask())
+})
+
+test('a chat the Bot no longer answers in is not reused', async () => {
+  // Alice opened it while the Bot was public; it is private now.
+  await seed(ALICE_DM, {
+    kind: 'channel',
+    userId: 'alice',
+    agentSessionIds: ['agent-a'],
+    guestAgentIds: ['agent-a'],
+  })
+  const result = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'A',
+    people: ['alice'],
+  })
+
+  expect(content(result).channelId).not.toBe(ALICE_DM)
+})
+
+test('when the run store cannot say whose chat a turn answers, a chat the Bot opened counts too', async () => {
+  runChannels = null
+  await tools('agent-a').channel_create?.({ label: 'x', name: 'A', people: ['alice'] })
+  const { members } = content(await tools('agent-a').team_directory?.({ label: 'x' })) as {
+    members: { id: string; bots: { sessionId: string }[] }[]
+  }
+
+  expect(members.find((member) => member.id === 'owner')?.bots).toEqual([])
+  expect(
+    await tools('agent-a').channel_create?.({ label: 'x', name: 'B', people: ['bob'] }),
+  ).toMatchObject({ isError: true })
+  expect(
+    await tools('agent-a').channel_invite?.({ label: 'x', channelId: CHANNEL, people: ['bob'] }),
+  ).toMatchObject({ isError: true })
 })
 
 // A named chat with the Bot alone would be its 1:1 chat, which is called by the Bot.

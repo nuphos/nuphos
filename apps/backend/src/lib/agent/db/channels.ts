@@ -137,6 +137,7 @@ export async function readChannelMessages(
     | 'group'
     | 'participantIds'
     | 'guestAgentIds'
+    | 'external'
   >,
   agentSessionId: string,
   /** The reading agent's owner, whose posts carry `fromOwner`. */
@@ -238,7 +239,7 @@ export async function readChannelMessages(
     ...(channel.leadAgentSessionId && channel.agentSessionIds?.includes(channel.leadAgentSessionId)
       ? { leadAgentSessionId: channel.leadAgentSessionId }
       : {}),
-    note: readNote(channel),
+    note: readNote(channel, agentSessionId, ownerId),
   }
 }
 
