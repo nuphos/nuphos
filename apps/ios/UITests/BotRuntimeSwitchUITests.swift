@@ -56,6 +56,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["agent-\(otherSignedOut)"].firstMatch.exists, "Another signed-out runtime is listed")
         for appearance in [XCUIDevice.Appearance.dark, .light] {
             XCUIDevice.shared.appearance = appearance
+            sleep(1)
             shot("picker-current-signed-out-\(appearance == .dark ? "dark" : "light")")
         }
         row.tap()

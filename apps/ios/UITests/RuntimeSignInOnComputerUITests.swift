@@ -168,8 +168,10 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
 
     private func attachInBothAppearances(_ app: XCUIApplication, _ name: String) {
         XCUIDevice.shared.appearance = .dark
+        sleep(1)
         attach(app, "\(name)-dark")
         XCUIDevice.shared.appearance = .light
+        sleep(1)
         attach(app, "\(name)-light")
     }
 
