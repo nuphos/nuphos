@@ -15,6 +15,8 @@ export const appConfigApi = {
   appMacPermissions: () => ipcRenderer.invoke('app:macPermissions'),
   appAskMacPermission: (permission: string) =>
     ipcRenderer.invoke('app:askMacPermission', permission),
+  // The OS region (TW, US…), which renderer locales do not carry.
+  appRegion: (): Promise<string> => ipcRenderer.invoke('app:region'),
   appRelaunch: () => ipcRenderer.invoke('app:relaunch'),
   pointState: () => ipcRenderer.invoke('point:state'),
   pointSetEnabled: (enabled: boolean) => ipcRenderer.invoke('point:setEnabled', enabled),

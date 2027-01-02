@@ -101,12 +101,24 @@ test('writes a Chinese transcript in Traditional characters, as the mobile apps 
   assert.equal(await dictationText({ text: '这里', language: null }, 'zh-TW', []), '这里')
 })
 
-test('keeps the transcript unless the first Chinese language listed is Traditional', async () => {
+test('without a Chinese language, converts only in a Traditional region', async () => {
+  const chinese = { text: '我们用 GitHub 发布软件', language: 'chinese' }
+
+  for (const region of ['TW', 'HK', 'MO']) {
+    assert.equal(
+      await dictationText(chinese, 'en', [`en-${region}`], region),
+      '我們用 GitHub 發佈軟件',
+    )
+  }
+  for (const region of ['US', 'CN', 'SG', 'JP', '']) {
+    assert.equal(await dictationText(chinese, 'en', ['en-US'], region), chinese.text)
+  }
+})
+
+test('keeps the transcript when the first Chinese language listed is Simplified', async () => {
   const chinese = { text: '我们用 GitHub 发布软件', language: 'chinese' }
   const traditional = '我們用 GitHub 發佈軟件'
 
-  assert.equal(await dictationText(chinese, 'en', ['en-US']), chinese.text)
-  assert.equal(await dictationText(chinese, 'en', []), chinese.text)
   assert.equal(await dictationText(chinese, 'zh-CN', ['zh-Hant-TW']), chinese.text)
   assert.equal(await dictationText(chinese, 'en', ['en-US', 'zh-Hans-US']), chinese.text)
   assert.equal(await dictationText(chinese, 'en', ['en-US', 'zh-Hans-HK']), chinese.text)

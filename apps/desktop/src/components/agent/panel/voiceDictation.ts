@@ -91,19 +91,24 @@ export function formatElapsed(ms: number): string {
 
 /**
  * Whisper writes Mandarin in Simplified characters. Like the iOS and Android
- * apps, they are converted to Traditional only when the first Chinese language
- * the app or the system lists is Traditional. The converter loads on the first
- * such take.
+ * apps, they are converted to Traditional when the first Chinese language the
+ * app or the system lists is Traditional, or, with none listed, in a Traditional
+ * region. The converter loads on the first such take.
  */
 export async function dictationText(
   { text, language }: { text: string; language: string | null },
   locale: string,
   preferred: readonly string[] = navigator.languages,
+  region?: string,
 ): Promise<string> {
   if (language !== 'chinese') return text
   const chinese = [locale, ...preferred].find((tag) => /^zh\b/i.test(tag))
 
-  if (!chinese || matchLocale(chinese) !== 'zh-TW') return text
+  const traditional = chinese
+    ? matchLocale(chinese) === 'zh-TW'
+    : ['TW', 'HK', 'MO'].includes(region ?? (await window.api.appRegion()))
+
+  if (!traditional) return text
   const { Converter } = await import('opencc-js/cn2t')
 
   return Converter({ from: 'cn', to: 'tw' })(text)

@@ -2,6 +2,7 @@ package ai.nuphos.android.voice
 
 import ai.nuphos.android.data.OnboardingLanguage
 import android.content.Context
+import android.content.res.Resources
 import android.icu.text.Transliterator
 import android.os.LocaleList
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -52,7 +53,8 @@ class VoiceServices(
     val newTake: () -> VoiceTake,
     val chineseScript: (String) -> String = { text ->
         val locales = LocaleList.getDefault()
-        if (wantsTraditional(List(locales.size()) { locales[it] })) Transliterator.getInstance("Hans-Hant").transliterate(text)
+        val region = Resources.getSystem().configuration.locales[0].country
+        if (wantsTraditional(List(locales.size()) { locales[it] }, region)) Transliterator.getInstance("Hans-Hant").transliterate(text)
         else text
     },
     val microphonePermissionGranted: () -> Boolean = { false },
@@ -69,11 +71,13 @@ fun deviceVoiceServices(context: Context): VoiceServices = VoiceServices(
 )
 
 /**
- * Whisper writes Mandarin in Simplified characters: converted to Traditional only when the first
- * Chinese language the app or the system lists is Traditional.
+ * Whisper writes Mandarin in Simplified characters: converted to Traditional when the first Chinese
+ * language the app or the system lists is Traditional, or, with none listed, in a Traditional region.
  */
-fun wantsTraditional(preferred: List<Locale>): Boolean =
-    preferred.firstOrNull { it.language == "zh" }?.let(OnboardingLanguage::code) == "zh-Hant"
+fun wantsTraditional(preferred: List<Locale>, region: String): Boolean {
+    val chinese = preferred.firstOrNull { it.language == "zh" } ?: return region in setOf("TW", "HK", "MO")
+    return OnboardingLanguage.code(chinese) == "zh-Hant"
+}
 
 fun appendDictation(draft: String, words: String): String {
     val clean = words.trim()
