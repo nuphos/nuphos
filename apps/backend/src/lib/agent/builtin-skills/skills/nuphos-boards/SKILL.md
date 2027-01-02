@@ -71,7 +71,7 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID/runners/$RUNNER_ID"
 
 - Create with `{"code":"...","cadence":"daily","credentialAccess":{"awsRoleIds":["..."]}}`; only `code` is required. Creating also creates the runner's empty item (`{}`), but does not run it: call `/run` once to fill it. `/run` answers 202 and the item changes when the run ends; `board_runner_running` (409) means one is already in flight.
 - A runner runs with the access of whoever last saved it, so saving one makes you its author. `credentialAccess` is checked against your own access and, in a conversation, against what the conversation holds; `null` on PATCH restores the default. Absent means what a new conversation gets.
-- Deleting a runner deletes its item. A Board holds up to 20 runners. Whoever can open the board can list its runners. Reading their code, saving, running or deleting one takes edit access to the board and an editor or administrator role, and a runner runs only while its author still has both.
+- Deleting a runner deletes its item. A Board holds up to 25 runners. Whoever can open the board can list its runners. Reading their code, saving, running or deleting one takes edit access to the board and an editor or administrator role, and a runner runs only while its author still has both.
 
 Starter page that shows every runner item as a number, a table or a bar chart, with its last error:
 
