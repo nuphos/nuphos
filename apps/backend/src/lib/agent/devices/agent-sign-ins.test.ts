@@ -261,6 +261,7 @@ test('one who left the team ends their own sign-ins, never someone else’s', as
         lead,
         { ...lead, agent: 'codex', endedAt: at },
         { ...lead, agent: 'grok', userId: 'mate' },
+        { ...lead, agent: 'cursor', teamId: 'other-team' },
       ],
     }),
   ]

@@ -174,9 +174,9 @@ export async function recordAccessChange(
 }
 
 /**
- * Someone left the team: ends their own sign-ins on its cloud computers, which pass on without
- * them, and on computers shared with everyone in it, which name no one. Their own computer
- * stays theirs.
+ * Someone left the team: ends the sign-ins they made from it on its cloud computers, which pass
+ * on without them, and on computers shared with everyone in it, which name no one. Their own
+ * computer stays theirs, and so do sign-ins they made from another team.
  */
 export async function endSignInsOnLeave(
   teamId: string,
@@ -188,7 +188,7 @@ export async function endSignInsOnLeave(
     .find({
       $or: [{ access: { $elemMatch: { teamId, everyone: true } } }, { 'box.teamId': teamId }],
       $nor: [{ userId, box: { $exists: false } }],
-      signIns: { $elemMatch: { userId, endedAt: { $exists: false } } },
+      signIns: { $elemMatch: { userId, teamId, endedAt: { $exists: false } } },
     })
     .toArray()
 
@@ -196,7 +196,7 @@ export async function endSignInsOnLeave(
     devices.map((device) =>
       endSignIns(
         device,
-        current(device).filter((signIn) => signIn.userId === userId),
+        current(device).filter((signIn) => signIn.userId === userId && signIn.teamId === teamId),
         { actorId: by.actorUserId, teamId },
         reset,
       ),

@@ -159,7 +159,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('who signed a computer’s agents
 
       return { userId: owner, deviceId }
     }
+    const otherTeam = new ObjectId().toHexString()
+    const twoTeams = await computer(OWNER, { t1: bob }, { everyone: true })
+
+    // Shared with everyone in both teams, with one account signed in from each.
+    await agentDevices().updateOne(twoTeams, {
+      $push: {
+        access: { teamId: otherTeam, everyone: true, userIds: [], managerIds: [] },
+        signIns: { agent: 't2', userId: bob, teamId: otherTeam, at },
+      },
+    })
     const computers = {
+      twoTeams,
       sharedBox: await computer(
         OWNER,
         { codex: alice, 'claude-code': bob },
@@ -209,6 +220,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('who signed a computer’s agents
 
     await agentDevices().deleteMany({ userId: bob })
     expect(after).toEqual({
+      // They still use it through the other team, so the account signed in from there stays.
+      twoTeams: { ended: ['t1'], queued: ['t1'] },
       sharedBox: { ended: ['claude-code'], queued: ['claude-code'] },
       namedMac: { ended: ['b1'], queued: ['b1'] },
       // Their computer stays theirs; a teammate's account on it went out of that teammate's reach.
