@@ -39,7 +39,7 @@ const READ_DESCRIPTION =
 const UPDATE_SELF_DESCRIPTION =
   'Change who you are, when this conversation is a Bot: your name, your face, or your standing instructions. ' +
   'People see the new name and face in the sidebar and titlebar; the instructions apply from your next turn. ' +
-  'Use it when the person you work for tells you what you are for, what to call you, how to behave, or asks you to change any of that — draft the instructions from the conversation, in the second person, and send the whole new text. ' +
+  'Use it when the person you work for tells you what you are for, what to call you, how to behave, corrects you in a way that should stick, or asks you to change any of that — draft the instructions from the conversation, in the second person, and send the whole new text. ' +
   'Pass only the fields that change. Only the owner of a Bot can change it, and a Task (a conversation without a face) cannot use it.'
 
 const face = z.string().regex(FACE_NAME).optional()

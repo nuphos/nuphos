@@ -43,7 +43,7 @@ fi
 mkdir -p "$dest_dir"
 url="${base}/agent-sessions/${session}/teams/${team_id}/file-transfers/${group_id}/download"
 fetch() {
-  printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL -H @- "$url"
+  printf 'Authorization: Bearer %s\n' "${token}" | curl -fsSL --max-time 20 --retry 2 -H @- "$url"
 }
 # An upload may still be travelling from the user's computer when its group id
 # arrives, so wait for it with short requests instead of one long one.
@@ -82,7 +82,10 @@ for f in ready:
         print(f"  skip unsafe path: {f.get('relPath')}", file=sys.stderr); continue
     out = os.path.join(dest, rel)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    rc = subprocess.run(["curl", "-fsSL", f["downloadUrl"], "-o", out]).returncode
+    # Limits silence, not total time: a large file may take as long as it needs.
+    rc = subprocess.run(["curl", "-fsSL", "--connect-timeout", "10",
+                         "--speed-limit", "1", "--speed-time", "30", "--retry", "2",
+                         f["downloadUrl"], "-o", out]).returncode
     if rc == 0:
         ok += 1
         pulled_paths.append(out)

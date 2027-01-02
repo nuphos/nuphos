@@ -1,7 +1,7 @@
 import { noteResetSuggestion } from '@/lib/claude-code-preview/runtime-reset-suggestion'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { capture, identify } from '@/lib/posthog'
-import { requestClient } from '@/lib/request-origin'
+import { requestClient, requestOrigin } from '@/lib/request-origin'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { AuthVariables } from '@/middleware/auth'
@@ -25,7 +25,8 @@ function identifyOnce(c: Context<{ Variables: AuthVariables }>): void {
 /**
  * Counts one genuine human action, once the server has accepted it, the same way for every
  * client. Agent tokens (a run's and a Bot's included) act for an agent, so they are not counted.
- * Only the surface, the app and the team are sent: no text, title or id of the conversation.
+ * Only the surface, the app, the team and the country are sent: no text, title or id of the
+ * conversation.
  */
 export function captureHumanInteraction(
   c: Context<{ Variables: AuthVariables }>,
@@ -35,12 +36,16 @@ export function captureHumanInteraction(
 ): void {
   if (isAgentCredential(c.get('cliToken'))) return
   identifyOnce(c)
+  // PostHog places no server event by itself; this is the property its own GeoIP sets on app events.
+  const country = requestOrigin(c)?.country
+
   capture('user_interaction', {
     distinctId: c.get('userId'),
     properties: {
       surface,
       platform: requestClient((name) => c.req.header(name)),
       team_id: teamId,
+      ...(country ? { $geoip_country_code: country } : {}),
       ...(channelKind ? { channel_kind: channelKind } : {}),
     },
   })

@@ -1,7 +1,7 @@
-// transfer-push.sh when a connection goes silent while it finalizes: file storage stops answering
-// the backend, or the backend's answer never reaches the computer. Real backend, MongoDB and store.
+// transfer-push.sh and transfer-pull.sh when a request is never answered, by file storage or by the
+// backend, and when a download is slow but still moving. Real backend, MongoDB and store.
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -16,14 +16,16 @@ const { MongoClient } = (await import(
   resolve(import.meta.dirname, '../../apps/backend/node_modules/mongodb')
 )) as typeof import('mongodb')
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
-const SKILL = 'src/lib/agent/builtin-skills/skills/file-transfer/scripts/transfer-push.sh'
+const SCRIPTS = join(BACKEND_DIR, 'src/lib/agent/builtin-skills/skills/file-transfer/scripts')
 // Long enough for every bounded attempt, and far short of a connection that waits forever.
 const LIMIT_MS = 50_000
+// A slow download outlasts the scripts' 30 s without data, so a limit on its total time fails it.
+const SLOW_SECONDS = 36
 
-/** Forwards to `target`. While `stalls` is positive, a connection whose first bytes match is
- *  accepted and never answered, and counts one down. */
-function startProxy(port: number, target: number, match: RegExp) {
-  const proxy = { stalls: 0, stalled: 0 }
+/** Forwards to `target`. The next request matching `silence` is accepted and never answered; the
+ *  answer to the next one matching `slow` arrives in pieces over SLOW_SECONDS. Each happens once. */
+function startProxy(port: number, target: number) {
+  const proxy: { silence?: RegExp; slow?: RegExp } = {}
 
   createServer((incoming) => {
     const upstream = connect(target, '127.0.0.1')
@@ -34,14 +36,34 @@ function startProxy(port: number, target: number, match: RegExp) {
     upstream.on('close', () => incoming.destroy())
     upstream.pipe(incoming)
     incoming.on('data', (chunk) => {
-      if (proxy.stalls > 0 && match.test(chunk.toString('latin1'))) {
-        proxy.stalls -= 1
-        proxy.stalled += 1
+      const text = chunk.toString('latin1')
+
+      if (proxy.silence?.test(text)) {
+        proxy.silence = undefined
         incoming.removeAllListeners('data')
         incoming.resume()
         // Silent, not closed: the far end letting go must not reach the caller.
         upstream.removeAllListeners('close')
         upstream.destroy()
+
+        return
+      }
+      if (proxy.slow?.test(text)) {
+        proxy.slow = undefined
+        upstream.unpipe(incoming)
+        upstream.removeAllListeners('close')
+        void (async () => {
+          const answer = Buffer.concat(await Array.fromAsync(upstream))
+          const piece = Math.ceil(answer.length / SLOW_SECONDS)
+
+          for (let at = 0; at < answer.length && !incoming.destroyed; at += piece) {
+            incoming.write(answer.subarray(at, at + piece))
+            await Bun.sleep(1000)
+          }
+          incoming.destroy()
+        })()
+        // The store closes after answering, so the whole answer is known to have arrived.
+        upstream.write(text.replace('\r\n\r\n', '\r\nConnection: close\r\n\r\n'), 'latin1')
 
         return
       }
@@ -56,12 +78,22 @@ let failed = false
 
 try {
   console.log(`Artifacts: ${artifacts}`)
-  const [mongoPort, backendPort, storagePort, storageProxyPort, apiProxyPort] = await freePorts(5)
+  const [mongoPort, backendPort, storagePort, storageProxyPort, publicProxyPort, ...apiPorts] =
+    await freePorts(8)
   const mongoUri = startMongo(mongoPort!)
   const apiUrl = `http://127.0.0.1:${String(backendPort)}`
   const storage = await startStorage(storagePort!)
-  const store = startProxy(storageProxyPort!, storagePort!, /^HEAD /u)
-  const api = startProxy(apiProxyPort!, backendPort!, /^POST \S+\/finalize /u)
+  // The backend's own requests to the store, and the presigned ones the scripts make.
+  const store = startProxy(storageProxyPort!, storagePort!)
+  const publicStore = startProxy(publicProxyPort!, storagePort!)
+  /** A backend address that leaves the first request matching `silence` unanswered. */
+  const backendSilentOn = (silence: RegExp) => {
+    const port = apiPorts.pop()!
+
+    startProxy(port, backendPort!).silence = silence
+
+    return `http://127.0.0.1:${String(port)}`
+  }
 
   await until('MongoDB to become primary', async () => initiateReplicaSet(mongoUri))
   spawn('backend', ['bun', 'run', 'src/index.ts'], {
@@ -69,8 +101,7 @@ try {
     env: {
       ...backendEnv(backendPort!, apiUrl, mongoUri),
       ...storage,
-      // Only the backend's own requests go through the proxy; the upload goes straight to the store.
-      NUPHOS_FILE_TRANSFER_S3_PUBLIC_ENDPOINT: storage.NUPHOS_FILE_TRANSFER_S3_ENDPOINT!,
+      NUPHOS_FILE_TRANSFER_S3_PUBLIC_ENDPOINT: `http://127.0.0.1:${String(publicProxyPort)}`,
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: `http://127.0.0.1:${String(storageProxyPort)}`,
     },
   })
@@ -105,12 +136,10 @@ try {
   })
   await mongo.close()
   const folder = mkdtempSync(join(tmpdir(), 'e2e-transfer-'))
-  const push = async (name: string, url: string) => {
-    const file = join(folder, `${name}.xlsx`)
-
-    writeFileSync(file, 'test')
+  const content = 'test'.repeat(10_000)
+  const run = async (name: string, url: string, script: string, args: string[]) => {
     const started = Date.now()
-    const child = Bun.spawn(['bash', join(BACKEND_DIR, SKILL), teamId, file], {
+    const child = Bun.spawn(['bash', join(SCRIPTS, script), teamId, ...args], {
       env: {
         PATH: process.env.PATH ?? '',
         NUPHOS_BACKEND_URL: url,
@@ -130,34 +159,70 @@ try {
     ])
 
     clearTimeout(limit)
+    const ms = Date.now() - started
 
-    console.log(
-      `${name}: exit ${String(code)} in ${String(Date.now() - started)} ms\n${stdout}${stderr}`,
-    )
+    console.log(`${name}: exit ${String(code)} in ${String(ms)} ms\n${stdout}${stderr}`)
 
-    return { code, stdout }
+    return { code, stdout, ms }
   }
-  const delivered = ({ code, stdout }: { code: number; stdout: string }) =>
-    code === 0 && / is ready /u.test(stdout)
+  const push = async (name: string, url = apiUrl) => {
+    const file = join(folder, `${name}.xlsx`)
+
+    writeFileSync(file, content)
+    const { code, stdout, ms } = await run(name, url, 'transfer-push.sh', [file])
+    const groupId = /group (\S+) is ready /u.exec(stdout)?.[1]
+
+    return { code, ms, groupId, ok: code === 0 && groupId !== undefined }
+  }
+  const healthy = await push('healthy')
+
+  must(healthy.ok, 'a push to succeed while nothing stalls')
+  const pull = async (name: string, url = apiUrl) => {
+    const into = join(folder, name)
+    const { code, ms } = await run(name, url, 'transfer-pull.sh', [healthy.groupId!, into])
+
+    return {
+      ms,
+      ok: code === 0 && readFileSync(join(into, 'healthy.xlsx'), 'utf8') === content,
+    }
+  }
   const check = (label: string, ok: boolean) => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`)
     if (!ok) failed = true
   }
 
-  const viaProxy = `http://127.0.0.1:${String(apiProxyPort)}`
+  // Side by side. Runs that share a proxy start once the one before has met its silence.
+  store.silence = /^HEAD /u
+  const headPush = push('silent-head')
 
-  must(delivered(await push('healthy', viaProxy)), 'a push to succeed while nothing stalls')
-  store.stalls = 1
-  api.stalls = 1
-  // Side by side: the second starts once the first has met the silent store.
-  const storagePending = push('storage', apiUrl)
+  await until('a silent HEAD', async () => store.silence === undefined)
+  publicStore.silence = /^PUT /u
+  const putPush = push('silent-upload')
 
-  await until('storage to leave a request unanswered', async () => store.stalled === 1)
-  const [storagePush, backendPush] = await Promise.all([storagePending, push('backend', viaProxy)])
+  await until('a silent upload', async () => publicStore.silence === undefined)
+  publicStore.silence = /^GET /u
+  const getPull = pull('silent-download')
 
-  must(api.stalled === 1, 'one finalize request to have been left unanswered')
-  check('a push is delivered when storage leaves one request unanswered', delivered(storagePush))
-  check('a push is delivered when one finalize goes unanswered', delivered(backendPush))
+  await until('a silent download', async () => publicStore.silence === undefined)
+  publicStore.slow = /^GET /u
+  const slowPull = pull('slow-download')
+
+  await until('a slow download', async () => publicStore.slow === undefined)
+  const [finalizePush, createPush, listPull] = await Promise.all([
+    push('silent-finalize', backendSilentOn(/^POST \S+\/finalize /u)),
+    push('silent-create', backendSilentOn(/^POST \S+\/file-transfers /u)),
+    pull('silent-list', backendSilentOn(/^GET \S+\/download /u)),
+  ])
+
+  check('a push is delivered when storage leaves one request unanswered', (await headPush).ok)
+  check('a push is delivered when one finalize goes unanswered', finalizePush.ok)
+  check('a push is delivered when one upload goes unanswered', (await putPush).ok)
+  check('a pull is delivered when one file list goes unanswered', listPull.ok)
+  check('a pull is delivered when one download goes unanswered', (await getPull).ok)
+  check('a push ends with an error when its create goes unanswered', createPush.code === 28)
+  const slow = await slowPull
+
+  check('a slow download that keeps moving is delivered', slow.ok && slow.ms > 31_000)
 } catch (error) {
   failed = true
   console.error(error)
