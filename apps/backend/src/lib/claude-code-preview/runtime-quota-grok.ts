@@ -19,10 +19,10 @@ const grokUsageSchema = z
   })
   .passthrough()
 
-const GROK_PERIODS: Record<string, string> = {
-  USAGE_PERIOD_TYPE_DAILY: 'Daily',
-  USAGE_PERIOD_TYPE_WEEKLY: 'Weekly',
-  USAGE_PERIOD_TYPE_MONTHLY: 'Monthly',
+const GROK_PERIODS: Record<string, { label: string; hours: number }> = {
+  USAGE_PERIOD_TYPE_DAILY: { label: 'Daily', hours: 24 },
+  USAGE_PERIOD_TYPE_WEEKLY: { label: 'Weekly', hours: 168 },
+  USAGE_PERIOD_TYPE_MONTHLY: { label: 'Monthly', hours: 720 },
 }
 
 export function normalizeGrokUsage(
@@ -43,7 +43,7 @@ export function normalizeGrokUsage(
     windows: [
       {
         id: 'period',
-        label: GROK_PERIODS[currentPeriod?.type ?? ''] ?? 'Current period',
+        ...(GROK_PERIODS[currentPeriod?.type ?? ''] ?? { label: 'Current period' }),
         usedPercent: clampPercent(creditUsagePercent),
         resetsAt: currentPeriod?.end ?? null,
       },

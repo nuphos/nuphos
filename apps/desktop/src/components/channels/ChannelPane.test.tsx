@@ -238,7 +238,7 @@ test('a listed Bot chat opens with its name, runtime and credentials before it l
     provider: 'claude-code',
     fetchedAt: '2026-01-01T00:00:00.000Z',
     available: true,
-    windows: [{ id: 'five_hour', label: '5-hour', usedPercent: 40, resetsAt: null }],
+    windows: [{ id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 40, resetsAt: null }],
   }
   const quotas = new Map([['runtime-1', quota]])
   const botControl = frames.at(-1)?.runtimeControl

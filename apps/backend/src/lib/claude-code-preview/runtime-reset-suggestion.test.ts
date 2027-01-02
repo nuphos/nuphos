@@ -30,10 +30,11 @@ const weekly = (runtimeId: string, used: number, hours: number): RuntimeQuota =>
   fetchedAt: '',
   available: true,
   windows: [
-    { id: 'five_hour', label: '5-hour', usedPercent: 0, resetsAt: null },
+    { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 0, resetsAt: null },
     {
       id: 'seven_day',
       label: 'Weekly',
+      hours: 168,
       usedPercent: used,
       resetsAt: new Date(Date.now() + hours * HOUR).toISOString(),
     },

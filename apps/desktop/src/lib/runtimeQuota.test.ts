@@ -29,8 +29,8 @@ function quota(windows: RuntimeQuota['windows'], available = true): RuntimeQuota
 
 test('summary follows the most constrained window', () => {
   const q = quota([
-    { id: 'five_hour', label: '5-hour', usedPercent: 38, resetsAt: null },
-    { id: 'seven_day', label: 'Weekly', usedPercent: 62.4, resetsAt: null },
+    { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 38, resetsAt: null },
+    { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 62.4, resetsAt: null },
   ])
 
   assert.equal(quotaSummary(q), '37% left')
@@ -69,8 +69,20 @@ test('unavailable quota has no summary or details', () => {
 test('detail lines carry usage and reset timing', () => {
   const lines = quotaDetailLines(
     quota([
-      { id: 'five_hour', label: '5-hour', usedPercent: 38, resetsAt: '2026-09-15T14:30:00Z' },
-      { id: 'seven_day', label: 'Weekly', usedPercent: 12, resetsAt: '2026-09-18T09:00:00Z' },
+      {
+        id: 'five_hour',
+        label: '5-hour',
+        hours: 5,
+        usedPercent: 38,
+        resetsAt: '2026-09-15T14:30:00Z',
+      },
+      {
+        id: 'seven_day',
+        label: 'Weekly',
+        hours: 168,
+        usedPercent: 12,
+        resetsAt: '2026-09-18T09:00:00Z',
+      },
       { id: 'x', label: 'Other', usedPercent: 5, resetsAt: null },
     ]),
     now,
@@ -124,7 +136,9 @@ test('an unavailable quota shows the reason the agent gave, and nothing else doe
   assert.equal(quotaNote({ ...offline, reason: undefined }), null)
   assert.equal(quotaNote(undefined), null)
   assert.equal(
-    quotaNote(quota([{ id: 'seven_day', label: 'Weekly', usedPercent: 12, resetsAt: null }])),
+    quotaNote(
+      quota([{ id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 12, resetsAt: null }]),
+    ),
     null,
   )
 })
@@ -141,9 +155,16 @@ test('only the probe finding no sign-in reads as signed out', () => {
 
 test('the tightest row is the tightest window a row shows, not one the tooltip keeps', () => {
   const q = quota([
-    { id: 'five_hour', label: '5-hour', usedPercent: 0, resetsAt: null },
-    { id: 'seven_day', label: 'Weekly', usedPercent: 82, resetsAt: null },
-    { id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: 88, resetsAt: null },
+    { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: 0, resetsAt: null },
+    { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 82, resetsAt: null },
+    {
+      id: 'seven_day_opus',
+      label: 'Weekly · Opus',
+      hours: 168,
+      scope: 'Opus',
+      usedPercent: 88,
+      resetsAt: null,
+    },
   ])
 
   assert.equal(tightestQuotaRow(q)?.window.id, 'seven_day')
