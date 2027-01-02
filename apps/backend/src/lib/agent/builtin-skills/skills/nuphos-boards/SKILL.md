@@ -32,6 +32,8 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID"
 
 Design the page as a finished product, not a data dump. Put the answer and any action needed first; use charts or bars for comparisons and fold detail away. Use a clear type scale, spacing and thin dividers rather than boxing everything in cards; make it work on a phone. Define your own colour variables for light and `[data-theme=dark]`. Everything is inline: unlike chat artifacts, a Board cannot load CDNs or web fonts.
 
+Insert item text with `textContent`, or escape it first; never put it into `innerHTML` as is.
+
 ## Board page API
 
 A Board's HTML runs in a sandbox with no network, so it reads and writes its own items through `window.nuphos.board`. Use it instead of `fetch`. The calls act as the signed-in viewer and reach only that Board's items.
