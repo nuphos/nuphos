@@ -110,6 +110,21 @@ test('the backend gets the admin team only when it is set', async () => {
   }
 })
 
+test('the backend gets the entitlements service only when it is set', async () => {
+  const backend = async () =>
+    (await dataTemplate(context, project)).resources.find((r) => r.name === 'backend').variables
+  assert.equal((await backend()).NUPHOS_ENTITLEMENTS_URL, undefined)
+  process.env.NUPHOS_ENTITLEMENTS_URL = 'https://entitlements.example.com'
+  try {
+    assert.equal(
+      (await backend()).NUPHOS_ENTITLEMENTS_URL.value,
+      'https://entitlements.example.com',
+    )
+  } finally {
+    delete process.env.NUPHOS_ENTITLEMENTS_URL
+  }
+})
+
 test('the backend gets the WebRTC settings only when they are set', async () => {
   const names = [
     'WEBRTC_STUN_URLS',

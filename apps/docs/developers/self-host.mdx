@@ -118,6 +118,37 @@ minutes each team may talk a month. The cap counts minutes in blocks of up to fi
 [Voice minutes](/billing#voice-minutes) describes. Each guide shows the
 settings.
 
+## Limit who may use voice input
+
+Every team on your server may use voice input. To decide yourself, run a small
+HTTP service, set `NUPHOS_ENTITLEMENTS_URL` to its address in your backend's
+environment and restart the backend. With Helm, set it through
+`backend.extraEnv`. The backend then asks the service before each
+transcription, and when an app checks before it records:
+
+```
+GET <url>/teams/<teamId>/allowed/voice-input
+```
+
+Answer with status 200 and one of these:
+
+```json
+{ "allowed": true }
+```
+
+```json
+{ "allowed": false, "code": "not_included", "message": "Ask IT for voice input." }
+```
+
+When you refuse, the app gets a 402 error with your `code` and `message`. Use the code
+`subscription_required` if the app should say that voice input needs a
+subscription.
+
+The backend waits up to three seconds. If the service does not answer, its last
+answer for that team stands, and a team it has not asked about since it started
+may use voice input. Each failure is logged as `entitlements.ask_failed`. The
+backend sends no credentials, so keep the service on a private network.
+
 ## Remote desktops over WebRTC
 
 A computer's desktop reaches its viewers over your backend's WebSocket stream.
@@ -190,7 +221,8 @@ deployment. See the [IAM trust model](/security/iam-trust).
   Docker Compose guide lists exactly what is sent.
 - Voice input in the mobile apps is off unless you set `OPENAI_API_KEY`. With
   it set, OpenAI transcribes the recordings with `gpt-transcribe`, and every
-  team on your server can use voice input. If you point `OPENAI_BASE_URL` at
+  team on your server can use voice input unless you
+  [limit it](#limit-who-may-use-voice-input). If you point `OPENAI_BASE_URL` at
   another server, it must accept the `gpt-transcribe` model.
 - Claude Code compacts a long conversation at about 167,000 tokens. To compact
   less often, set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` on the backend, not on the
