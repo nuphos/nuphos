@@ -173,3 +173,22 @@ test('a waiting send that would not be launched leaves the conversation on its a
   expect(await listPendingUserMessages(OWNER, SESSION)).toEqual([])
   expect(JSON.stringify(kept)).toContain('was not sent')
 })
+
+test('after a long lookup wait, a detached runtime still gets its own grace', async () => {
+  const uncheckedSince = new Date(Date.now() - 10 * 60_000).toISOString()
+
+  await enqueuePendingUserMessage(OWNER, SESSION, {
+    ...buildPendingUserMessage({
+      renderedText: 'wake',
+      source: 'agent.resource',
+      actorUserId: OWNER,
+    }),
+    uncheckedSince,
+  })
+  await startQueuedTurn(OWNER, SESSION)
+  const [head] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect(head?.offlineSince).toBeString()
+  expect(head?.uncheckedSince).toBe(uncheckedSince)
+  expect(kept).toEqual([])
+})

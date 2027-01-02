@@ -2,6 +2,7 @@ package ai.nuphos.android.voice
 
 import android.content.Context
 import android.media.MediaRecorder
+import android.os.Build
 import java.io.File
 import java.io.IOException
 
@@ -17,7 +18,8 @@ class MicrophoneTake(private val context: Context) : VoiceTake {
         }
         val audio = File.createTempFile("dictation-", ".m4a", context.cacheDir)
         file = audio
-        val media = MediaRecorder(context)
+        @Suppress("DEPRECATION")
+        val media = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
         recorder = media
         try {
             media.setAudioSource(MediaRecorder.AudioSource.MIC)

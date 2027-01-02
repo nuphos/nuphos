@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "ai.nuphos.android.phoneruntime"
     compileSdk = 37
-    defaultConfig { minSdk = 33 }
+    defaultConfig { minSdk = 29 }
     packaging.jniLibs.useLegacyPackaging = true
     // Executables are already pinned. Stripping would change the verified bytes.
     packaging.jniLibs.keepDebugSymbols += "**/*.so"

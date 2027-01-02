@@ -26,6 +26,12 @@
     <string name="chats_empty_title">還沒有 Bot</string>
     <string name="chats_empty_body">Bot 是可以聊天、交辦工作的隊友。點按 + 建立你的第一個 Bot。</string>
     <string name="chats_more_actions">更多動作</string>
+    <string name="chats_search">搜尋</string>
+    <string name="chats_search_placeholder">在對話中尋找</string>
+    <string name="chats_search_loading">正在載入較早的訊息…</string>
+    <string name="chats_search_failed">無法載入較早的訊息</string>
+    <string name="chats_search_none">沒有相符項目</string>
+    <string name="chats_search_unreadable">部分訊息無法解密，因此沒有搜尋。</string>
     <string name="chats_is_typing">%1$s 正在輸入</string>
     <string name="chats_is_thinking">%1$s 正在思考</string>
     <string name="chats_working_two">%1$s 和 %2$s 正在處理…</string>

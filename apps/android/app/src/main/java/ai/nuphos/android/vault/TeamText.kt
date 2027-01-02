@@ -143,7 +143,7 @@ class TeamText(
         if (id == null || (sessionId == null && id != NAME)) return@replaceRuns null
         val opened = try {
             val at = place(id, if (chatId == null) key else null)
-            run.joinToString("") { one -> TeamEnvelope.open({ keys[it] ?: throw NoKey() }, at, one) }
+            unmarked(run.joinToString("") { one -> TeamEnvelope.open({ keys[it] ?: throw NoKey() }, at, one) })
         } catch (_: NoKey) { UNREADABLE + unreadable(Why.NoKey) }
         catch (_: Exception) { UNREADABLE + unreadable(Why.Elsewhere) }
         // A chat's post inside other text is fenced there, in a JSON string, so its words can leave neither.
@@ -162,6 +162,9 @@ class TeamText(
 
         /** Starts a text that stands for one that did not open. Invisible, and never sent anywhere. */
         const val UNREADABLE = "\u2063\u2063"
+
+        /** [text] as it came, without [UNREADABLE]: only what this phone could not open starts with it. */
+        fun unmarked(text: String) = text.replace(UNREADABLE, "")
 
         /** What of a message leaves, besides its parts: the server keeps the rest itself. */
         private val MESSAGE = setOf("id", "role", "turnOrigin", "turnKind")

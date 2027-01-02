@@ -11,7 +11,10 @@ test('a page name finds its sidebar page', () => {
 })
 
 test('every action carries its shortcut from the cheat sheet', () => {
-  for (const command of PALETTE_COMMANDS.filter(({ group }) => group === 'Actions')) {
+  // The history list has no shortcut of its own.
+  for (const command of PALETTE_COMMANDS.filter(
+    ({ group, id }) => group === 'Actions' && id !== 'show-history',
+  )) {
     assert.ok(command.combo, command.id)
   }
 })

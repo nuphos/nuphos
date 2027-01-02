@@ -10,7 +10,11 @@ import type { BreadcrumbSegment } from '../Toolbar'
 import type { TeamMenuActions } from './avatar-team-section'
 import type { SidebarProps } from './types'
 
-type Props = { connectorsOpen: boolean; onSelect: (key: string) => void } & Pick<
+type Props = {
+  connectorsOpen: boolean
+  onSelect: (key: string) => void
+  onHideSidebar?: () => void
+} & Pick<
   SidebarProps,
   | 'user'
   | 'onOpenUserSettings'
@@ -38,6 +42,7 @@ export function SidebarFooter({
   onOpenTeamSettings,
   onOpenMyPreferences,
   onCreateTeam,
+  onHideSidebar,
 }: Props) {
   return (
     <div className="flex-shrink-0 flex items-center gap-2 px-2.5 py-2">
@@ -53,6 +58,8 @@ export function SidebarFooter({
           onOpenTeamSettings={onOpenTeamSettings}
           onOpenMyPreferences={onOpenMyPreferences}
           onCreateTeam={onCreateTeam}
+          onHideSidebar={onHideSidebar}
+          onOpenStats={() => onSelect('team.home')}
         />
       ) : (
         <div className="flex-1" />

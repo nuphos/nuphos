@@ -58,18 +58,19 @@ struct InboxMentions: View {
             // Without its Markdown's marks, as on Desktop.
             let excerpt = MentionExcerpt(String(ReasoningText.attributed(mention.preview).characters), viewerName: viewerName)
             // A button centers the lines of its label.
-            if !excerpt.text.isEmpty { Text(Self.emphasized(excerpt)).inboxDetail().multilineTextAlignment(.leading) }
+            if !excerpt.text.isEmpty { Text(excerpt.emphasized).inboxDetail().multilineTextAlignment(.leading) }
         } trailing: {
             EmptyView()
         }
     }
+}
 
-    private static func emphasized(_ excerpt: MentionExcerpt) -> AttributedString {
-        var text = AttributedString(excerpt.text)
-        if let mention = excerpt.mention, let range = Range(mention, in: text) {
-            text[range].foregroundColor = Theme.heading
-        }
-        return text
+extension MentionExcerpt {
+    /// Its name or words found stand out from the rest.
+    var emphasized: AttributedString {
+        var words = AttributedString(text)
+        if let mention, let range = Range(mention, in: words) { words[range].foregroundColor = Theme.heading }
+        return words
     }
 }
 

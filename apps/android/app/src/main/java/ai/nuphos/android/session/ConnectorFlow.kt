@@ -3,7 +3,6 @@ package ai.nuphos.android.session
 import ai.nuphos.android.model.ConnectorCatalog
 import java.net.URI
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.flow.MutableStateFlow
 
 // No provider credentials or authorization URL are stored in this record.
@@ -20,8 +19,8 @@ object ConnectorCallback {
     fun isConnectorUri(value: String): Boolean = runCatching { URI(value).let { it.scheme == "nuphos" && it.host in hosts } }.getOrDefault(false)
     fun state(value: String): String? = runCatching {
         URI(value).rawQuery.orEmpty().split('&').map { it.split('=', limit = 2) }
-            .filter { URLDecoder.decode(it[0], StandardCharsets.UTF_8) == "state" }
-            .singleOrNull()?.getOrNull(1)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8) }
+            .filter { URLDecoder.decode(it[0], "UTF-8") == "state" }
+            .singleOrNull()?.getOrNull(1)?.let { URLDecoder.decode(it, "UTF-8") }
     }.getOrNull()
     fun validate(value: String, pending: ConnectorPending, now: Long): ConnectorReturn {
         fun invalid() = ConnectorReturn.Invalid("Authorization return is invalid or expired. Refresh connections and try again.")
@@ -31,7 +30,7 @@ object ConnectorCallback {
         val query = runCatching {
             uri.rawQuery.orEmpty().split('&').filter(String::isNotEmpty).map { part ->
                 val pair = part.split('=', limit = 2)
-                URLDecoder.decode(pair[0], StandardCharsets.UTF_8) to URLDecoder.decode(pair.getOrElse(1) { "" }, StandardCharsets.UTF_8)
+                URLDecoder.decode(pair[0], "UTF-8") to URLDecoder.decode(pair.getOrElse(1) { "" }, "UTF-8")
             }.groupBy({ it.first }, { it.second })
         }.getOrNull() ?: return invalid()
         fun single(key: String) = query[key]?.singleOrNull()

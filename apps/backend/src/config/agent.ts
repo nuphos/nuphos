@@ -6,6 +6,8 @@ import { localStackTimers } from './local-stack-timers'
 const AGENT_OUTPUT_TOKEN_CONFIG_MAX = 128_000
 
 const TURN_OFFLINE_GRACE_MS = 60_000
+// An upstream account lookup outage lasts far longer than a tunnel's redial (#9715).
+const ACCOUNT_LOOKUP_GRACE_MS = 60 * 60_000
 const SESSION_REATTACH_DELAYS_MS = [0, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000]
 
 export function agentConfig() {
@@ -40,6 +42,7 @@ export function agentConfig() {
     // How long a turn waits for its agent host to come back, and the back-off that reattaches
     // the host's sessions. A local stack shortens them (see local-stack-timers.ts).
     turnOfflineGraceMs: fast?.turnOfflineGraceMs ?? TURN_OFFLINE_GRACE_MS,
+    accountLookupGraceMs: fast?.turnOfflineGraceMs ?? ACCOUNT_LOOKUP_GRACE_MS,
     sessionReattachDelaysMs: fast?.sessionReattachDelaysMs ?? SESSION_REATTACH_DELAYS_MS,
     // How often the backend pings a computer's runtime tunnel, and the silence that ends it.
     // Unset (everywhere but a local stack), the tunnel keeps its own defaults.

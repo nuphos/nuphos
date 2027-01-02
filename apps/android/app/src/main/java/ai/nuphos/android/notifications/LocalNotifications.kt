@@ -1,5 +1,7 @@
 package ai.nuphos.android.notifications
 
+import ai.nuphos.android.MainActivity
+import ai.nuphos.android.R
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,9 +13,8 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
-import ai.nuphos.android.MainActivity
-import ai.nuphos.android.R
 
 /** Local-only display adapter. No provider SDK, remote registration or message sender. */
 class LocalNotifications(
@@ -50,7 +51,7 @@ class LocalNotifications(
 
     fun postComputerAlert(alert: ComputerAlert) {
         if (alert.computerId.isBlank() || alert.computerId.length > 200 || (alert.collapseId?.length ?: 0) > 400 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
             !manager.areNotificationsEnabled()) return
         manager.createNotificationChannel(NotificationChannel(
             COMPUTER_CHANNEL, context.getString(R.string.account_computer_alerts), NotificationManager.IMPORTANCE_DEFAULT,
@@ -82,7 +83,7 @@ class LocalNotifications(
              sender: NotificationFace? = null): Boolean {
         if (LocalNotificationTarget.from(target.accountId, target.teamId, target.sessionId) != target ||
             account() != target.accountId || !aiAllowed() ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
             !manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.shell_notification_channel), NotificationManager.IMPORTANCE_DEFAULT))
         if (manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return false

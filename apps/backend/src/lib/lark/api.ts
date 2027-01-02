@@ -29,13 +29,25 @@ export type LarkMsgType = 'text' | 'interactive' | 'image' | 'file'
 // Apps bound before the wizard asked for it lack it until they are republished.
 const LARK_SCOPE_MISSING_CODE = 99991672
 
+function throwIfScopeMissing(json: LarkApiResponse | null): void {
+  if (json?.code !== LARK_SCOPE_MISSING_CODE) return
+  throw new AppError(
+    422,
+    'lark_scope_missing',
+    `${json.msg ?? 'The Lark app lacks a permission'} (code ${String(json.code)})`,
+  )
+}
+
 // Lark ids and keys are opaque tokens (`om_…`, `file_v3_…`, `img_v2_…`).
 // Anything outside this alphabet cannot be one, and could be a path.
 export function isSafePathSegment(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value)
 }
 
-/** Downloads a file/image carried by a received message. */
+/**
+ * Downloads a file/image carried by a received message. Needs
+ * `im:message:readonly` on the custom app; `im:resource` does not cover it.
+ */
 export async function downloadLarkMessageResource(args: {
   ctx: LarkAppContext
   messageId: string
@@ -64,7 +76,16 @@ export async function downloadLarkMessageResource(args: {
   const contentType = response.headers.get('content-type')
 
   // Errors come back as a JSON envelope rather than a status code.
-  if (!response.ok || contentType?.includes('application/json')) return null
+  if (!response.ok || contentType?.includes('application/json')) {
+    // Bounded: a JSON file someone sent would land here too.
+    const body = await readBoundedBody(response, 64 * 1024)
+
+    throwIfScopeMissing(
+      (await new Response(body).json().catch(() => null)) as LarkApiResponse | null,
+    )
+
+    return null
+  }
   const bytes = await readBoundedBody(response, args.maxBytes)
 
   if (!bytes) return null
@@ -87,13 +108,7 @@ async function postLarkMultipart(args: {
   })
   const json = (await response.json().catch(() => null)) as LarkApiResponse | null
 
-  if (json?.code === LARK_SCOPE_MISSING_CODE) {
-    throw new AppError(
-      422,
-      'lark_scope_missing',
-      `${json.msg ?? 'The Lark app lacks a permission'} (code ${String(json.code)})`,
-    )
-  }
+  throwIfScopeMissing(json)
   if (!json || json.code !== 0) return null
 
   return (json.data?.[args.dataKey] as string | undefined) ?? null

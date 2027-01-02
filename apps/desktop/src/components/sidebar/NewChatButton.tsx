@@ -24,6 +24,7 @@ import { toast } from '../ui/toast'
 
 import { BotStartIntro } from './BotStartIntro'
 import { NewGroupChatDialog } from './NewGroupChatDialog'
+import { addTriggerClass } from './project-actions'
 import { PublicBotsDialog } from './PublicBotsDialog'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
@@ -72,11 +73,11 @@ export function NewChatButton({
             title={t('New')}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
-            className="ml-auto inline-flex h-5 w-5 items-center justify-center rounded text-tertiary hover:bg-[var(--sidebar-overlay-hover)] hover:text-secondary"
+            className={addTriggerClass}
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+            <Plus className="size-4" strokeWidth={1.8} />
           </MenuTrigger>
-          <MenuContent>
+          <MenuContent align="end">
             <MenuItem icon={<Bot className="size-3.5" />} onClick={() => setOpen(true)}>
               {t('New Bot')}
             </MenuItem>

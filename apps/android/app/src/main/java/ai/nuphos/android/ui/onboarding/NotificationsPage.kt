@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.onboarding
 
+import ai.nuphos.android.MainActivity
+import ai.nuphos.android.R
+import ai.nuphos.android.session.TourNotificationAccess
+import ai.nuphos.android.ui.components.BotFace
+import ai.nuphos.android.ui.profile.CurrentAppIcon
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -56,15 +61,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import ai.nuphos.android.MainActivity
-import ai.nuphos.android.R
-import ai.nuphos.android.session.TourNotificationAccess
-import ai.nuphos.android.ui.components.BotFace
-import ai.nuphos.android.ui.profile.CurrentAppIcon
 
 private fun notificationsAllowed(context: Context): Boolean =
-    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 private fun readAccess(context: Context, activity: MainActivity?, allowed: (Context) -> Boolean): TourNotificationAccess =
     TourNotificationAccess.of(granted = allowed(context), asked = activity?.notificationPermissionAsked == true)

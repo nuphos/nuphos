@@ -4,7 +4,7 @@ import { client, must } from './binding-access-scenarios.ts'
 import { checkDockToggleClear } from './chat-presentation.ts'
 import { artifacts, until } from './processes.ts'
 import { screencast } from './question-scenarios.ts'
-import { openTeamList } from './team-menu.ts'
+import { avatarMenu, openTeamList } from './team-menu.ts'
 import { newTask, send, sizeWindow } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -92,7 +92,10 @@ export const sidebarScenarios: Scenario[] = [
         must(top >= now.bottom, `the peek to start under the titlebar, got its top at ${top}`)
         must(onTop === 'Show sidebar', `the toggle to stay uncovered, got ${String(onTop)} there`)
       }
-      const { x, y } = await toggleSpot(page.getByRole('button', { name: 'Hide sidebar' }))
+
+      // The avatar menu opens over the sidebar, so the pointer rests there as it hides.
+      await avatarMenu(page).click()
+      const { x, y } = await toggleSpot(page.getByRole('menuitem', { name: /^Hide sidebar/ }))
 
       await page.mouse.move(x, y)
       await page.mouse.click(x, y)
@@ -134,7 +137,7 @@ export const sidebarScenarios: Scenario[] = [
         await resize.restore()
       }
       await show.click()
-      await page.getByRole('button', { name: 'Hide sidebar' }).waitFor()
+      await show.waitFor({ state: 'hidden' })
     },
   },
 ]
@@ -190,7 +193,7 @@ export const botFoldScenarios: Scenario[] = [
       await show.click()
       await mustBeOpen('once opened')
       await page.getByRole('tab', { name: 'Tasks' }).click()
-      await page.getByRole('button', { name: 'New task', exact: true }).waitFor()
+      await page.getByRole('tab', { name: 'Tasks', selected: true }).waitFor()
       await page.getByRole('tab', { name: 'Bots' }).click()
       await mustBeOpen('after Tasks and back')
       await page.reload()

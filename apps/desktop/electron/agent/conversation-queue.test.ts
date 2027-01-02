@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
-import { sealField } from '../vault/envelope.ts'
+import { UNREADABLE, sealField } from '../vault/envelope.ts'
 
 const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
 const key = Buffer.alloc(32, 0x11)
-const sealed = sealField(
-  key,
-  1,
-  { teamId: TEAM, kind: 'message', recordId: 's1', field: 'text' },
-  'run the report',
-)
+const seal = (text: string) =>
+  sealField(key, 1, { teamId: TEAM, kind: 'message', recordId: 's1', field: 'text' }, text)
+const sealed = seal('run the report')
+const words = `It says "${UNREADABLE}"`
 
 mock.module('../account-request.ts', {
   namedExports: { signedIn: async () => ({ signal: new AbortController().signal }) },
@@ -32,7 +30,13 @@ mock.module('./http.ts', {
     teamQuery: () => '',
     callJson: async (method: string) =>
       method === 'GET'
-        ? { messages: [{ id: 'q1', text: sealed }], held: { reason: 'usage_limit' } }
+        ? {
+            messages: [
+              { id: 'q1', text: sealed },
+              { id: 'q2', text: seal(words), unreadable: true },
+            ],
+            held: { reason: 'usage_limit' },
+          }
         : { ok: true, text: sealed },
   },
 })
@@ -48,8 +52,14 @@ test('a message that cannot be opened is marked, and opens on a later read', asy
   keyLoads = true
   const read = (await listConversationQueue('s1', TEAM)).messages[0]
 
-  assert.equal(read.unreadable, undefined)
+  assert.equal(read.unreadable, false)
   assert.equal(read.text, 'run the report')
+})
+
+test('a waiting message that opened is not marked for its words, nor as the server sent it', async () => {
+  const { text, unreadable } = (await listConversationQueue('s1', TEAM)).messages[1]
+
+  assert.deepEqual({ text, unreadable }, { text: words, unreadable: false })
 })
 
 test('a sealed waiting message is listed and taken back as its text', async () => {

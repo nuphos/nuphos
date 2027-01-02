@@ -1,4 +1,4 @@
-import { Profiler, useEffect, useMemo } from 'react'
+import { Profiler, useEffect } from 'react'
 
 import { pageLocationForTab } from '../../app/workspaceTabFactory'
 import { Sidebar } from '../../components/Sidebar'
@@ -33,10 +33,6 @@ export function WorkspaceSidebarPanel({ ws, user }: { ws: WorkspaceController; u
     landingCelebration,
     grafanaInstance,
     sidebarRepositoryNav,
-    canGoBack,
-    canGoForward,
-    surfaceHistory,
-    surfaceHistoryIndex,
     updateActiveTab,
     navigateHistory,
     acceptInvitation,
@@ -59,7 +55,7 @@ export function WorkspaceSidebarPanel({ ws, user }: { ws: WorkspaceController; u
     workspaceActions,
   } = ws
 
-  // ⌘[ / ⌘] (Alt+← / Alt+→ off macOS) step the same history as Back and Forward.
+  // ⌘[ / ⌘] (Alt+← / Alt+→ off macOS) step back and forward through this pane's history.
   // A terminal or editor that handles the key keeps it, and an overlay pauses it.
   const historyKeysLive = ws.chatShortcutsLive && !ws.sessionSearchOpen
 
@@ -87,16 +83,6 @@ export function WorkspaceSidebarPanel({ ws, user }: { ws: WorkspaceController; u
     if (selectedSessionId === sessionId)
       workspaceActions.selectSession(null, { keepMainPage: true })
   })
-  const goBack = useStableCallback(() => navigateHistory(-1))
-  const goForward = useStableCallback(() => navigateHistory(1))
-  const history = useMemo(
-    () => ({
-      entries: surfaceHistory,
-      index: surfaceHistoryIndex,
-      onJump: workspaceActions.goToSurface,
-    }),
-    [surfaceHistory, surfaceHistoryIndex, workspaceActions.goToSurface],
-  )
   const sidebarBackToParent = useStableCallback(() => {
     // In a datasource explorer, back closes the explorer instead of leaving Grafana.
     if (inDatasourceExplorer)
@@ -160,11 +146,6 @@ export function WorkspaceSidebarPanel({ ws, user }: { ws: WorkspaceController; u
         }
         onConnectSlack={ws.connectSlack}
         celebrating={landingCelebration}
-        canGoBack={canGoBack}
-        canGoForward={canGoForward}
-        onBack={goBack}
-        onForward={goForward}
-        history={history}
         onSidebarBack={inDatasourceExplorer || sidebarBack ? sidebarBackToParent : undefined}
         hierarchy={breadcrumb}
         onOpenComputers={currentTeam ? openComputers : undefined}
