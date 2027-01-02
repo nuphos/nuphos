@@ -17,6 +17,8 @@ struct TeamTextTransportTests {
         nonisolated(unsafe) static var reply = "{}"
         nonisolated(unsafe) static var replyCode = 200
         nonisolated(unsafe) static var type = "application/json"
+        /// The path that never answers.
+        nonisolated(unsafe) static var silent: String?
 
         override class func canInit(with request: URLRequest) -> Bool {
             request.value(forHTTPHeaderField: "Authorization") == "Bearer team-text-transport"
@@ -31,6 +33,7 @@ struct TeamTextTransportTests {
                 while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { body.append(buffer, count: count) }
             }
             Self.sent.append((request.httpMethod ?? "", url.path, String(decoding: body, as: UTF8.self)))
+            if url.path == Self.silent { return }
             let about = url.path == "/api/teams/team-text-transport"
             client?.urlProtocol(self, didReceive: HTTPURLResponse(
                 url: url, statusCode: about ? Self.stateCode : Self.replyCode, httpVersion: "HTTP/1.1",
@@ -497,6 +500,23 @@ struct TeamTextTransportTests {
                 }
                 #expect(Backend.sent.last?.path == "/api/agent/chat")
                 #expect(asked == expected, "\(code)")
+            }
+        }
+    }
+
+    /// Whichever step the network stalls on, a notification reply gives up while the app can still say so.
+    @Test(.timeLimit(.minutes(1))) func aReplyThatGetsNoAnswerGivesUp() async throws {
+        NuphosAPI.rememberOrigin("https://nuphos.test/api", token: Self.team)
+        defer { Backend.silent = nil }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for path in ["/api/teams/team-text-transport", "/api/agent/chat"] {
+                Backend.silent = path
+                await #expect {
+                    try await AgentChatAPI.reply(
+                        token: Self.team, teamId: Self.team, sessionId: "s-1", text: "plain", within: .milliseconds(200))
+                } throws: { ($0 as? URLError)?.code == .cancelled }
+                #expect(Backend.sent.last?.path == path)
             }
         }
     }

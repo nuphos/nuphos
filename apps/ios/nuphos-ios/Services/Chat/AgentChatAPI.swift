@@ -49,11 +49,21 @@ enum AgentChatAPI {
     /// Sends one message from outside the chat screen: a notification reply.
     /// The server reads the history itself, queues behind a running turn, and
     /// keeps the turn going after this returns, so only the headers are awaited.
-    static func reply(token: String, teamId: String, sessionId: String, text: String) async throws {
+    /// iOS ends the app 30 seconds after a notification action, so every step
+    /// together gets less: the caller still has time to say the reply was not sent.
+    static func reply(
+        token: String, teamId: String, sessionId: String, text: String, within limit: Duration = .seconds(25)
+    ) async throws {
         let message = ChatMessage(role: .user, parts: [.text(.init(text: text, state: .done))])
         let request = try chatRequest(token: token, body: .init(
             id: sessionId, teamId: teamId, messages: [message], streamId: UUID().uuidString.lowercased()))
-        let (bytes, response) = try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request))
+        let sending = Task { try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request)) }
+        let deadline = Task {
+            try await Task.sleep(for: limit)
+            sending.cancel()
+        }
+        defer { deadline.cancel() }
+        let (bytes, response) = try await sending.value
         bytes.task.cancel()
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         await TeamTextTransport.checkNotice(status)
