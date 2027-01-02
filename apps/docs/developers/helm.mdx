@@ -523,7 +523,7 @@ or Feishu and enters it in Nuphos. In that app, set the event request URL to
 `https://api.example.com/lark/events/<app-id>`, set an Encrypt Key, and
 subscribe to `im.message.receive_v1`, `im.chat.member.bot.added_v1` and
 `im.chat.member.bot.deleted_v1`. The app needs at least `im:message:send_as_bot`,
-`im:resource` and `contact:read`.
+`im:message:readonly`, `im:resource` and `contact:read`.
 
 On the server, set `LARK_TOKEN_ENCRYPTION_KEY` to an encryption key. It falls
 back to `LINEAR_TOKEN_ENCRYPTION_KEY`.
