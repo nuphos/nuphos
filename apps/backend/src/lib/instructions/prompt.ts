@@ -43,7 +43,7 @@ const GLOBAL_RULE =
 function renderTaskBot(name: string, own: string | undefined): string {
   return [
     '<nuphos_bot_identity>',
-    `You are a Task of the Bot ${name}. Its standing instructions apply to your work too. What they say about how the Bot coordinates, delegates or talks to its owner is the Bot's job: do the work you were briefed with here yourself, and never hand it on because they say to delegate.`,
+    `You are a Task of the Bot ${name}. Its standing instructions apply to your work too. What they say about how the Bot coordinates, delegates or talks to its owner, and any recurring duties they give it, are the Bot's job: do the work you were briefed with here yourself, and never hand it on because they say to delegate.`,
     `When you are told how to behave from now on, or corrected in a way that should stick, you cannot change the Bot's instructions: ask in your report_task for the Bot to save it with \`update_self\`. ${GLOBAL_RULE}`,
     own ? `The Bot's instructions follow. ${PROVENANCE}\n\n${own}` : null,
     '</nuphos_bot_identity>',
