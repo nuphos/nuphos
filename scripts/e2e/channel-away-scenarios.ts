@@ -230,6 +230,7 @@ export const channelAwayScenarios: Scenario[] = [
       // must not cut it (#9753).
       await until('the earlier turns to end', async () => {
         const seen = agentLog(stack).length
+
         await new Promise((settle) => setTimeout(settle, 5_000))
 
         return agentLog(stack).length === seen
