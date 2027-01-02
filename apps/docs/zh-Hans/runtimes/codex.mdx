@@ -97,7 +97,9 @@ OpenAI 也提供独立安装脚本（`curl -fsSL https://chatgpt.com/codex/insta
   </Accordion>
 </AccordionGroup>
 
-Nuphos 会以 `nuphos-tools` 和 `nuphos-credentials` 这两个名称把自己的 MCP 服务器加入每个会话。如果 Codex 的 `config.toml`（包括项目的 `.codex/config.toml`）定义了同名服务器，该处的会话无法打开。请将该条目改名或删除；错误信息会指出是哪个文件。
+Nuphos 会以 `nuphos-tools` 和 `nuphos-credentials` 这两个名称把自己的 MCP 服务器加入每个会话。如果你的 Codex `config.toml` 定义了同名服务器，会话将无法打开。请将该条目重命名或删除；错误信息会指出是哪个文件。
+
+Nuphos 中的 Codex 不会使用项目自己的 `.codex` 文件夹中的设置、hook 和规则。它仍会遵循项目的 `AGENTS.md` 文件；修改后的内容会在新对话中读取。
 
 ## 下一步
 

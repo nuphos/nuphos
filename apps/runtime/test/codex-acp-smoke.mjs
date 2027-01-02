@@ -30,56 +30,68 @@ const helper = readFileSync(
 
 writeFileSync(join(base, 'patched.mjs'), patchAdapter(readFileSync(source, 'utf8'), helper))
 writeFileSync(`${base}/requests.jsonl`, '')
-const child = spawn(process.execPath, [`${base}/patched.mjs`], {
-  env: {
-    PATH: process.env.PATH,
-    HOME: base,
-    GOMEMLIMIT: '6GiB',
-    NODE_OPTIONS: '--max-old-space-size=6144',
-    CODEX_PATH: fileURLToPath(new URL('./fixtures/codex-app-server.mjs', import.meta.url)),
-    NUPHOS_SMOKE_RECORD: `${base}/requests.jsonl`,
-    OPENAB_CREDENTIALS_DIR: base,
-  },
-  stdio: ['pipe', 'pipe', 'pipe'],
-})
-let next = 0
-const pending = new Map()
-const updates = []
-let stderr = ''
+const startAdapter = (record) => {
+  const child = spawn(process.execPath, [`${base}/patched.mjs`], {
+    env: {
+      PATH: process.env.PATH,
+      HOME: base,
+      GOMEMLIMIT: '6GiB',
+      NODE_OPTIONS: '--max-old-space-size=6144',
+      CODEX_PATH: fileURLToPath(new URL('./fixtures/codex-app-server.mjs', import.meta.url)),
+      NUPHOS_SMOKE_RECORD: record,
+      OPENAB_CREDENTIALS_DIR: base,
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  let next = 0
+  const pending = new Map()
+  const updates = []
+  let stderr = ''
 
-child.stderr.on('data', (b) => {
-  stderr += b
-})
-createInterface({ input: child.stdout }).on('line', (line) => {
-  const msg = JSON.parse(line)
-  if (msg.method === 'session/update') updates.push(msg.params.update)
+  child.stderr.on('data', (b) => {
+    stderr += b
+  })
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const msg = JSON.parse(line)
+    if (msg.method === 'session/update') updates.push(msg.params.update)
 
-  if (pending.has(msg.id)) {
-    pending.get(msg.id)(msg)
-    pending.delete(msg.id)
+    if (pending.has(msg.id)) {
+      pending.get(msg.id)(msg)
+      pending.delete(msg.id)
+    }
+  })
+  const request = async (method, params) => {
+    const id = ++next
+    const promise = new Promise((resolve) => pending.set(id, resolve))
+
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    const r = await Promise.race([
+      promise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`Timeout ${method}: ${stderr}`)), 10000).unref(),
+      ),
+    ])
+
+    return r
   }
-})
-const request = async (method, params) => {
-  const id = ++next
-  const promise = new Promise((resolve) => pending.set(id, resolve))
+  const rpc = async (method, params) => {
+    const r = await request(method, params)
 
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
-  const r = await Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Timeout ${method}: ${stderr}`)), 10000).unref(),
-    ),
-  ])
+    assert.equal(r.error, undefined, JSON.stringify(r.error))
 
-  return r
+    return r.result
+  }
+  const stop = async () => {
+    const exited = once(child, 'exit')
+
+    child.stdin.end()
+    child.kill()
+    await exited
+  }
+
+  return { updates, request, rpc, stop }
 }
-const rpc = async (method, params) => {
-  const r = await request(method, params)
-
-  assert.equal(r.error, undefined, JSON.stringify(r.error))
-
-  return r.result
-}
+const { updates, request, rpc, stop } = startAdapter(`${base}/requests.jsonl`)
 
 try {
   await rpc('initialize', {
@@ -259,6 +271,13 @@ try {
   assert.equal(start.params.config.shell_environment_policy.set.NUPHOS_TOKEN, 'actor-a')
   assert.equal(resume.params.config.developer_instructions, 'context actor-b')
   assert.equal(resume.params.config.shell_environment_policy.set.NUPHOS_TOKEN, 'actor-b')
+  for (const request of [start, ...resumes]) {
+    const { projects, approval_policy } = request.params.config
+
+    for (const dir of ['/workspace/conv-smoke', '/workspace', '/'])
+      assert.deepEqual(projects[dir], { trust_level: 'untrusted' })
+    assert.equal(approval_policy, 'on-request')
+  }
   for (const request of [start, resume]) {
     const { nuphos } = request.params.config.mcp_servers
 
@@ -457,26 +476,50 @@ child.on('exit', code => process.exit(code ?? 1));
     resumeCalls.slice(0, -1).every((call) => !call.params.excludeTurns),
     'a load still replays history',
   )
-  // A config file must not take a name Nuphos gives its own servers, even in a
-  // session that brings none.
-  const taken = await request('session/new', {
-    ...args('actor-a'),
-    cwd: '/workspace/configured',
-    mcpServers: [],
-  })
+  // App Server itself was started with every folder of this conversation.
+  const records = (path) => readFileSync(path, 'utf8').trim().split('\n').map(JSON.parse)
+  const lastStart = (calls) => calls.findLast((call) => call.method === 'started').params
+
+  assert.deepEqual(lastStart(records(`${base}/requests.jsonl`)).slice(0, 2), ['app-server', '-c'])
+  for (const dir of ['/workspace/conv-smoke', '/workspace', '/'])
+    assert.ok(lastStart(records(`${base}/requests.jsonl`))[2].includes(`"${dir}"={trust_level=`))
+  // Those marks can not change under an open thread, so another folder needs its own process.
+  const configured = { ...args('actor-a'), cwd: '/workspace/configured' }
+  const elsewhere = await request('session/new', configured)
+
+  assert.match(JSON.stringify(elsewhere.error), /already working in another folder/)
+  // The folder's own configuration is not loaded, so a name in it takes nothing.
+  const own = startAdapter(`${base}/own.jsonl`)
+
+  try {
+    await own.rpc('initialize', { protocolVersion: 1, clientCapabilities: {} })
+    await own.rpc('session/new', configured)
+  } finally {
+    await own.stop()
+  }
+  const opened = records(`${base}/own.jsonl`)
+
+  assert.ok(lastStart(opened)[2].includes('"/workspace/configured"={trust_level='))
+  assert.ok(opened.every((c) => c.method !== 'config/read' || c.params.cwd === undefined))
+  assert.deepEqual(
+    opened.findLast((c) => c.method === 'thread/start').params.config.projects[
+      '/workspace/configured'
+    ],
+    { trust_level: 'untrusted' },
+  )
+  // The account's config file must not take a name Nuphos gives its own servers,
+  // even in a session that brings none.
+  writeFileSync(`${base}/account-configured`, '')
+  const taken = await request('session/new', { ...args('actor-a'), mcpServers: [] })
 
   assert.match(
     JSON.stringify(taken.error ?? 'the session opened'),
-    /\/configured\/\.codex\/config\.toml defines mcp_servers\.nuphos-tools/,
+    /\/account\/config\.toml defines mcp_servers\.nuphos-tools/,
   )
   console.log(
     'PASS pinned codex-acp 1.1.4: initialize, session/new, session/load, session/resume without history, actor-scoped instructions/env/MCP, model/effort/fast and runtime defaults reach turn/start; model discovery reads the catalog without a prompt',
   )
 } finally {
-  const exited = once(child, 'exit')
-
-  child.stdin.end()
-  child.kill()
-  await exited
+  await stop()
   rmSync(base, { recursive: true, force: true })
 }
