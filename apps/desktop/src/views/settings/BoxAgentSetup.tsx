@@ -116,6 +116,7 @@ export function BoxAgentSetup({
   }
   const create = async () => {
     const chosen = name.trim()
+
     setCreating(true)
     try {
       // The provider's own name is the default the agent has without one.
