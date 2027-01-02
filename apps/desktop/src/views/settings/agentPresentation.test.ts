@@ -5,11 +5,11 @@ import {
   agentDisplayName,
   agentName,
   agentOffline,
+  agentsToSignIn,
   agentRunsOn,
   localRemovalId,
   localSignIn,
   managesRuntime,
-  newAgentAction,
   ownCliProvider,
   ownSignIn,
   signedInAs,
@@ -258,6 +258,9 @@ const hostAgent = (id: string, provider: RuntimeInstance['provider'], signedIn: 
     local: { deviceId: 'a', signedIn },
   }) as RuntimeInstance
 
+const toSignIn = (...args: Parameters<typeof agentsToSignIn>) =>
+  agentsToSignIn(...args).map(({ id }) => id)
+
 test('New Agent signs in a signed-out agent of that provider before it adds another', () => {
   const agents = [hostAgent('claude', 'claude-code', true), hostAgent('codex', 'codex', null)]
   const lapsed = [
@@ -269,17 +272,22 @@ test('New Agent signs in a signed-out agent of that provider before it adds anot
   // A new computer whose first sign-in was cancelled.
   const fresh = hostAgent('claude', 'claude-code', false)
 
-  assert.deepEqual(newAgentAction([fresh], 'claude-code'), { signIn: 'claude' })
-  assert.deepEqual(newAgentAction(lapsed, 'claude-code'), { signIn: 'claude' })
-  assert.deepEqual(newAgentAction(agents, 'codex'), { signIn: 'codex' })
+  assert.deepEqual(toSignIn([fresh], 'claude-code'), ['claude'])
+  assert.deepEqual(toSignIn(lapsed, 'claude-code'), ['claude'])
+  assert.deepEqual(toSignIn(agents, 'codex'), ['codex'])
+  // Two of them signed out: each is offered, as neither is listed.
+  assert.deepEqual(toSignIn([fresh, hostAgent('claude-2', 'claude-code', false)], 'claude-code'), [
+    'claude',
+    'claude-2',
+  ])
   // Every agent of the provider signed in: add one.
-  assert.deepEqual(newAgentAction(agents, 'claude-code'), { create: true })
+  assert.deepEqual(toSignIn(agents, 'claude-code'), [])
 })
 
 test('New Agent adds one to a computer that lists no agents yet', () => {
   // Its agents are not running yet, or no agent CLI is installed: nothing says the host is old.
-  assert.deepEqual(newAgentAction([], 'codex'), { create: true })
-  assert.deepEqual(newAgentAction([], 'claude-code'), { create: true })
+  assert.deepEqual(toSignIn([], 'codex'), [])
+  assert.deepEqual(toSignIn([], 'claude-code'), [])
 })
 
 test('AGY adds a second account like any other agent, and signs in a signed-out one first', () => {
@@ -289,14 +297,11 @@ test('AGY adds a second account like any other agent, and signs in a signed-out 
     local: { signedIn: true },
   } as RuntimeInstance
 
-  assert.deepEqual(newAgentAction([], 'antigravity'), { create: true })
-  assert.deepEqual(newAgentAction([signedIn], 'antigravity'), { create: true })
+  assert.deepEqual(toSignIn([], 'antigravity'), [])
+  assert.deepEqual(toSignIn([signedIn], 'antigravity'), [])
   assert.deepEqual(
-    newAgentAction(
-      [{ ...signedIn, local: { ...signedIn.local!, signedIn: false } }],
-      'antigravity',
-    ),
-    { signIn: 'agy' },
+    toSignIn([{ ...signedIn, local: { ...signedIn.local!, signedIn: false } }], 'antigravity'),
+    ['agy'],
   )
 })
 

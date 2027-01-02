@@ -18,7 +18,7 @@ final class CustomRuntimeUITests: XCTestCase {
         requests = live.appendingPathExtension("requests")
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         setDevice(["customProviders": ["claude-code", "codex", "opencode"], "customAgentRemote": true])
-        setRuntimes(signedIn: false)
+        setRuntimes(signedIn: nil)
         for instance in ["inst-1", "inst-2", "inst-3"] {
             responses["GET /agent/devices/mac-studio/agents/\(instance)/custom-provider"] = ["status": 200, "body": ["provider": NSNull()]]
             responses["PUT /agent/devices/mac-studio/agents/\(instance)/custom-provider"] = ["status": 200, "body": ["ok": true]]
@@ -183,7 +183,7 @@ final class CustomRuntimeUITests: XCTestCase {
         XCTAssertEqual(try body(of: "POST /auth/email/verify-code")["code"] as? String, "123456")
         // The computer reports it a moment after the answer: until then the list does not have it.
         XCTAssertFalse(command.waitForNonExistence(timeout: 4), "The form closes on a list without the runtime")
-        setRuntimes(signedIn: false, custom: true)
+        setRuntimes(signedIn: nil, custom: true)
         try write()
         XCTAssertTrue(command.waitForNonExistence(timeout: 20), "The form stays after the runtime was added")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Custom ACP'")).firstMatch.waitForExistence(timeout: 5), "The new runtime is not listed")
@@ -217,13 +217,13 @@ final class CustomRuntimeUITests: XCTestCase {
         responses["GET /agent/devices"] = ["status": 200, "body": ["devices": [device.merging(more) { $1 }]]]
     }
 
-    private func setRuntimes(signedIn: Bool, custom: Bool = false) {
+    private func setRuntimes(signedIn: Bool?, custom: Bool = false) {
         let providers = [("claude-code", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")] + (custom ? [("custom", "Custom ACP")] : [])
         let runtimes = providers.enumerated().map { index, item in
             ["id": "local_507f1f77bcf86cd799439011_mac-studio_\(item.0)_inst-\(index + 1)", "provider": item.0,
              "label": "\(item.1) in Studio Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-studio", "deviceLabel": "Studio Mac",
-                       "agentLabel": item.1, "instanceId": "inst-\(index + 1)", "online": true, "signedIn": signedIn]] as [String: Any]
+                       "agentLabel": item.1, "instanceId": "inst-\(index + 1)", "online": true, "signedIn": signedIn.map { $0 as Any } ?? NSNull()]] as [String: Any]
         }
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": runtimes]]
     }

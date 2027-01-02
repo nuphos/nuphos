@@ -3,8 +3,10 @@ package ai.nuphos.android.session
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.data.ComputerUpdate
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.RuntimeDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -14,9 +16,8 @@ import kotlinx.coroutines.coroutineScope
 data class SoftwareTarget(val deviceId: String, val runtimeId: String)
 
 /** One target per listed computer that has a runtime, as iOS's Runtimes page picks them. */
-fun softwareTargets(groups: List<RuntimeGroup>): List<SoftwareTarget> = groups.mapNotNull { group ->
-    val device = group.device ?: return@mapNotNull null
-    group.runtimes.firstOrNull()?.let { SoftwareTarget(device.id, it.id) }
+fun softwareTargets(runtimes: List<AgentRuntime>, devices: List<RuntimeDevice>): List<SoftwareTarget> = devices.mapNotNull { device ->
+    runtimes.firstOrNull { it.local?.deviceId == device.id }?.let { SoftwareTarget(device.id, it.id) }
 }
 
 /**

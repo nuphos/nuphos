@@ -70,6 +70,24 @@ useRuntimeCatalog({
       local: { deviceLabel: 'Laptop', online: false },
       createdAt: '',
     } as never,
+    {
+      id: 'signed-out',
+      provider: 'codex',
+      label: 'Signed out',
+      status: 'active',
+      kind: 'local',
+      local: { deviceLabel: 'Laptop', online: true, signedIn: false },
+      createdAt: '',
+    } as never,
+    {
+      id: 'unknown',
+      provider: 'grok',
+      label: 'Unknown sign-in',
+      status: 'active',
+      kind: 'local',
+      local: { deviceLabel: 'Laptop', online: true, signedIn: null },
+      createdAt: '',
+    } as never,
   ],
 })
 useRunCancel({
@@ -138,7 +156,7 @@ beforeEach(() => {
 })
 
 describe('nuphos_list_runtimes', () => {
-  test('lists the agents of a team the caller belongs to, with availability', async () => {
+  test('lists the agents of a team the caller belongs to, with availability, but none signed out', async () => {
     const result = await nuphosListRuntimes({ team_id: 't1' }, ctx)
 
     expect(body(result).runtimes).toEqual([
@@ -155,6 +173,14 @@ describe('nuphos_list_runtimes', () => {
         agent: 'claude-code',
         kind: 'local',
         available: false,
+        computer: 'Laptop',
+      },
+      {
+        runtime_id: 'unknown',
+        label: 'Unknown sign-in',
+        agent: 'grok',
+        kind: 'local',
+        available: true,
         computer: 'Laptop',
       },
     ])

@@ -309,7 +309,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                             runtime.local?.unavailableReason != null -> Text(stringResource(R.string.chats_presence_unavailable) + " · " + runtime.local.unavailableReason,
                                                 style = MaterialTheme.typography.bodySmall)
                                             runtime.local?.online == false || group.device?.online == false -> Text(stringResource(offlineWords(group.device)), style = MaterialTheme.typography.bodySmall)
-                                            runtime.signedIn == false || store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
+                                            store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
                                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         RuntimeInventoryQuota(store.quotas[runtime.id])

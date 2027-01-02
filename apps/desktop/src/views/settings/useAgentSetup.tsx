@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { newAgentAction } from './agentPresentation'
 import { BoxAgentSetup } from './BoxAgentSetup'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 
@@ -23,11 +22,9 @@ export function useAgentSetup(
 
   return {
     signIn: setSigningIn,
-    add: (provider: LocalAgentProvider) => {
-      const action = newAgentAction(agents, provider)
-
-      if ('signIn' in action) return setSigningIn(action.signIn)
-      setAdding(provider)
+    add: (provider: LocalAgentProvider, signIn?: string) => {
+      if (signIn) setSigningIn(signIn)
+      else setAdding(provider)
     },
     dialog: (
       <>

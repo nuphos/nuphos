@@ -167,18 +167,16 @@ export function ownCliProvider(
 }
 
 /**
- * What New Agent does for a provider: sign in the machine's signed-out one first, so a lapsed
- * sign-in never turns into a second agent; else add an agent, which has the computer install the
- * CLI it is missing. An older host is the backend's to refuse: the agents a computer lists
- * say nothing about what its host can do.
+ * The agents of a provider that New Agent signs in, each of them, as a signed-out one is listed
+ * nowhere else. A lapsed sign-in so never turns into a second agent; with none, New Agent adds one,
+ * which has the computer install the CLI it is missing. An older host is the backend's to refuse:
+ * the agents a computer lists say nothing about what its host can do.
  */
-export function newAgentAction(
+export function agentsToSignIn(
   agents: RuntimeInstance[],
   provider: LocalAgentProvider,
-): { create: true } | { signIn: string } {
-  const idle = agents.find((agent) => agent.provider === provider && agent.local?.signedIn !== true)
-
-  return idle ? { signIn: idle.id } : { create: true }
+): RuntimeInstance[] {
+  return agents.filter((agent) => agent.provider === provider && agent.local?.signedIn !== true)
 }
 
 /** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */

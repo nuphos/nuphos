@@ -23,8 +23,8 @@ const placeholderFits = (input: Locator) =>
     return context.measureText(box.placeholder).width <= room
   })
 
-// Seven made-up agents; with the Box's own Claude Code that is eight. One is signed out, so
-// the card says that something needs attention.
+// Seven made-up agents; with the Box's own Claude Code that is eight. One is signed out, so no
+// list shows it: seven are left.
 const SEVEN = ['codex', 'grok', 'claude-code', 'opencode', 'hermes', 'cursor', 'pi'].map(
   (provider, i) => ({
     provider,
@@ -57,7 +57,7 @@ const deskFit = (card: Locator) =>
     }
   })
 
-/** Checks the card's one button names all eight runtimes, then opens the last one from it. */
+/** Checks the card's one button names all seven listed runtimes, then opens the last one from it. */
 async function listOpens(page: Page, label: string, shot: string) {
   const card = await deskCard(page, label)
   const fit = await deskFit(card)
@@ -65,7 +65,7 @@ async function listOpens(page: Page, label: string, shot: string) {
   if (!fit.inside) throw new Error(`${label}'s panel (${String(fit.height)} px) leaves its art`)
   await page.screenshot({ path: join(artifacts, `${shot}.png`) })
   const list = card.getByRole('button', {
-    name: `8 runtimes · ${label} · Needs attention`,
+    name: `7 runtimes · ${label}`,
     exact: true,
   })
 
@@ -73,8 +73,8 @@ async function listOpens(page: Page, label: string, shot: string) {
   const rows = page.getByRole('menu').getByRole('menuitem')
 
   await until('the runtimes to be listed', async () => (await rows.count()) > 0)
-  if ((await rows.count()) !== 8)
-    throw new Error(`The menu lists ${String(await rows.count())} runtimes, not 8`)
+  if ((await rows.count()) !== 7)
+    throw new Error(`The menu lists ${String(await rows.count())} runtimes, not 7`)
   // The menu fades in; the picture is taken once it has.
   await page.waitForTimeout(500)
   await page.screenshot({ path: join(artifacts, `${shot}-menu.png`) })

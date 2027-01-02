@@ -58,7 +58,7 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "The menu dropped the press")
     }
 
-    /// Desktop's LOCAL_AGENT_PROVIDERS and newAgentAction: every provider, in that order,
+    /// Desktop's LOCAL_AGENT_PROVIDERS and agentsToSignIn: every provider, in that order,
     /// and a signed-out one offered its sign-in.
     func testTheListOffersDesktopsProvidersAndSignsInASignedOutOne() {
         let app = computers()

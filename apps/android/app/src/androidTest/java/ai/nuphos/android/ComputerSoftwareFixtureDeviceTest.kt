@@ -221,7 +221,7 @@ class ComputerSoftwareFixtureDeviceTest {
     /** The open sheet reads the computer again: Claude Code is on [current], and its last update failed for [reason]. */
     private fun reports(current: String?, reason: String) {
         update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(currentVersion = current, error = reason) else it })
-        runBlocking { software.load(softwareTargets(runtimeGroups(runtimes.runtimes, runtimes.devices))) }
+        runBlocking { software.load(softwareTargets(runtimes.runtimes, runtimes.devices)) }
         compose.waitForIdle()
     }
 
@@ -356,10 +356,10 @@ class ComputerSoftwareFixtureDeviceTest {
         }
     }
 
-    /** [twoBoxes], with a signed-out Claude Code, a disabled Codex and a Grok Build being deleted on the first. */
+    /** [twoBoxes], with Claude Code, a disabled Codex and a Grok Build being deleted on the first. */
     private fun rowStates() {
         twoBoxes()
-        catalog = listOf(runtime.copy(signedIn = false), runtime.copy(id = "rt-codex", provider = "codex", status = "disabled"),
+        catalog = listOf(runtime, runtime.copy(id = "rt-codex", provider = "codex", status = "disabled"),
             runtime.copy(id = "rt-gone", provider = "grok", deleting = true)) + catalog.filter { it.id == "rt-other" }
     }
 
@@ -379,7 +379,7 @@ class ComputerSoftwareFixtureDeviceTest {
         onUpdate = { update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(updating = true) else it }) }
         rowStates()
         render()
-        reads("rt-mac", "Signed out")
+        reads("rt-mac", null)
         updateHere("claude-code")
         reads("rt-mac", "Updating…")
         shot("software-row-cli-updating.png")
@@ -388,7 +388,7 @@ class ComputerSoftwareFixtureDeviceTest {
         reads("rt-other", null)
         update = update.copy(agents = update.agents.map { if (it.provider == "claude-code") it.copy(currentVersion = "2.0.3", updating = false) else it })
         compose.waitUntil(8_000) { ComputerUpdate.updating(software.updates["mac"]) == null }
-        reads("rt-mac", "Signed out")
+        reads("rt-mac", null)
     }
 
     /** A computer that drops mid-update reports nothing, so its last read still says installing (#8080). */
@@ -429,7 +429,7 @@ class ComputerSoftwareFixtureDeviceTest {
         update = update.copy(currentVersion = "1.5.0")
         compose.waitUntil(8_000) { software.restarts.isEmpty() }
         compose.waitUntil(5_000) { runtimes.devices.all { it.online } }
-        reads("rt-mac", "Signed out")
+        reads("rt-mac", null)
         reads("rt-codex", "Disabled")
     }
 

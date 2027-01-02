@@ -83,50 +83,53 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     reason: 'Sign in required',
     windows: [],
   } as RuntimeQuota
-  const groups = selectorBoxes(
-    [
-      agent('signed-out', 'box', { local: local('box', false) }),
-      agent('ready', 'box'),
-      agent('disabled', 'box', { status: 'disabled' }),
-      agent('not-ready', 'box', { notReady: true }),
-      agent('away', 'mac', { local: local('mac', true, false) }),
-      agent('away-signed-out', 'old', { local: local('old', false, false) }),
-      agent('only-signed-out', 'pc', { local: local('pc', false) }),
-      agent('only-disabled', 'nas', { status: 'disabled' }),
-      agent('cloud-ok'),
-      agent('cloud-out'),
-    ],
-    [],
-  )
+  const agents = [
+    agent('signed-out', 'box', { local: local('box', false) }),
+    agent('refused', 'box', { local: { ...local('box', false), signInRefused: true } }),
+    agent('ready', 'box'),
+    agent('disabled', 'box', { status: 'disabled' }),
+    agent('not-ready', 'box', { notReady: true }),
+    agent('away', 'mac', { local: local('mac', true, false) }),
+    agent('away-signed-out', 'old', { local: local('old', false, false) }),
+    agent('only-signed-out', 'pc', { local: local('pc', false) }),
+    agent('only-disabled', 'nas', { status: 'disabled' }),
+    agent('cloud-ok'),
+    agent('cloud-out'),
+  ]
+  const groups = selectorBoxes(agents)
 
   assert.deepEqual(
     groups.map((group) => [group.id, group.unavailable, group.agents.map((item) => item.id)]),
     [
-      ['device:box', null, ['signed-out', 'ready']],
-      ['device:pc', null, ['only-signed-out']],
+      ['device:box', null, ['refused', 'ready']],
       ['runtime:cloud-ok', null, ['cloud-ok']],
       ['runtime:cloud-out', null, ['cloud-out']],
       ['device:mac', 'Offline', ['away']],
-      ['device:old', 'Offline', ['away-signed-out']],
     ],
   )
+
+  // The selected agent stays though signed out, to be signed in again; the others stay hidden.
+  const boxAgents = (selectedId: string) =>
+    selectorBoxes(agents, [], selectedId)
+      .filter((group) => ['device:box', 'device:pc'].includes(group.id))
+      .map((group) => group.agents.map((item) => item.id))
+
+  assert.deepEqual(boxAgents('signed-out'), [['signed-out', 'refused', 'ready']])
+  assert.deepEqual(boxAgents('only-signed-out'), [['refused', 'ready'], ['only-signed-out']])
+  assert.deepEqual(boxAgents('disabled'), [['refused', 'ready']])
 
   const quotas = new Map([['cloud-out', signedOutQuota]])
   const ids = ({ listed, signIn }: ReturnType<typeof signInChoices>) => [
     listed.map((item) => item.id),
     signIn.map((item) => item.id),
   ]
-  const [box, pc, , cloudOut] = groups.map((group) => group.agents)
+  const [box, , cloudOut] = groups.map((group) => group.agents)
 
-  // Only runnable agents are listed; the signed-out ones wait behind one sign-in entry.
-  assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['signed-out']])
-  assert.deepEqual(ids(signInChoices(pc ?? [])), [[], ['only-signed-out']])
+  // Only runnable agents are listed; the refused ones wait behind one sign-in entry.
+  assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['refused']])
   assert.deepEqual(ids(signInChoices(cloudOut ?? [], quotas)), [[], ['cloud-out']])
-  // The selected agent stays listed even when signed out, so its check shows.
-  assert.deepEqual(ids(signInChoices(box ?? [], quotas, 'signed-out')), [
-    ['signed-out', 'ready'],
-    [],
-  ])
+  // The selected agent stays listed even when refused, so its check shows.
+  assert.deepEqual(ids(signInChoices(box ?? [], quotas, 'refused')), [['refused', 'ready'], []])
 })
 
 /** A Claude Code runtime's usage: its 5-hour and weekly windows, and an Opus one if given. */

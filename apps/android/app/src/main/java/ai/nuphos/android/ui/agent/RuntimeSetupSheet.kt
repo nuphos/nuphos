@@ -88,6 +88,8 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     var managing by remember(store) { mutableStateOf(initialManaging) }
     var detailId by remember(store) { mutableStateOf<String?>(null) }
     var removing by remember(store) { mutableStateOf(false) }
+    var signingIn by remember(store) { mutableStateOf<AgentRuntime?>(null) }
+    signingIn?.let { runtime -> RuntimeSignInSheet(runtime, devices) { signingIn = null; store.refresh() } }
     val initialCatalogRevision = remember(store) { store.state.catalogRevision }
     var pendingSignIn by remember(store) { mutableStateOf(initialSignInRuntimeId) }
     val detail = remember(store, detailId) { detailId?.let(store::detail) }
@@ -152,10 +154,12 @@ Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).nuphosSheetTopI
                 if (state.busy) NuphosLoading(Modifier.fillMaxWidth())
                 if (selection.reselectionRequired) Text(stringResource(R.string.agent_reselect_runtime))
                 if (!managingNow) {
-                    val ready = selection.catalog.filter { it.selectable && it.local?.online != false && quotas[it.id]?.needsSignIn != true }
+                    val ready = selection.catalog.filter { it.signsInFromPicker(selection.selectedId, quotas) ||
+                        it.selectable && it.local?.online != false && quotas[it.id]?.needsSignIn != true }
                     RuntimeChoiceList(ready, selection.selectedId, quotas,
                         enabled = !state.busy && state.catalogLoaded, devices = devices,
                         onDetail = { runtime -> detailId = runtime.id },
+                        onSignIn = { signingIn = it },
                         onSelect = { runtime -> code = ""; store.select(runtime.id); if (store.selection.selectedId == runtime.id && store.selection.valid) onDismiss() })
                     if (state.catalogLoaded && ready.isEmpty()) Text(stringResource(R.string.agent_no_available_runtimes))
                     NuphosTextButton(onClick = { code = ""; browserError = false; managing = true }) { Text(stringResource(R.string.agent_manage_computers_runtimes)) }

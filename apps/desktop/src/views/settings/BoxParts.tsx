@@ -14,7 +14,7 @@ import { t } from '../../i18n'
 import { awayWord } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
-import { agentDisplayName, agentOffline, newAgentAction } from './agentPresentation'
+import { agentDisplayName, agentOffline, agentsToSignIn } from './agentPresentation'
 import { accessHint, machineLine, seenFrom } from './boxPresentation'
 import { cliGroups } from './computerDetail'
 import { CustomAgentDialog } from './CustomAgentDialog'
@@ -28,7 +28,7 @@ import type { RuntimeInstance } from '../../types/runtime'
 /** An agent's name, and why it is greyed out when it is. */
 function runtimeLabel(agent: RuntimeInstance) {
   if (agentOffline(agent)) return `${agentDisplayName(agent)} · ${awayWord(agent.local)}`
-  // Signed out after a sign-in, it stays in the list: its page is where it signs in again.
+  // Listed while signed out only when its sign-in was refused: its page is where it signs in again.
   if (agent.local?.signedIn === false) return `${agentDisplayName(agent)} · ${t('Sign in')}`
 
   return agentDisplayName(agent)
@@ -182,7 +182,8 @@ export function NewAgentMenu({
   busy: boolean
   /** This is the computer the app runs on. */
   here: boolean
-  onAdd: (provider: LocalAgentProvider) => void
+  /** Adds an agent of this provider, or signs in the one with this id. */
+  onAdd: (provider: LocalAgentProvider, signIn?: string) => void
   /** A "+ New runtime" link instead of the plus button. */
   text?: boolean
 }) {
@@ -215,21 +216,26 @@ export function NewAgentMenu({
                 device.platform === 'win32' &&
                 WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
               ),
-          ).map((provider) => {
-            const action = newAgentAction(agents, provider)
+          ).flatMap((provider) => {
+            const signedOut = agentsToSignIn(agents, provider)
             const { label, preview } = agentProvider(provider)
 
-            return (
+            return (signedOut.length > 0 ? signedOut : [undefined]).map((agent) => (
               <MenuItem
-                key={provider}
+                key={agent?.id ?? provider}
                 disabled={busy}
                 icon={<AgentProviderIcon provider={provider} className="h-4 w-4" />}
-                onClick={() => onAdd(provider)}
+                onClick={() => onAdd(provider, agent?.id)}
               >
-                {'create' in action ? label : t('Sign in to {provider}', { provider: label })}
+                {agent
+                  ? t('Sign in to {provider}', {
+                      // Its own name only where the provider's would not tell it apart.
+                      provider: signedOut.length > 1 ? agentDisplayName(agent) : label,
+                    })
+                  : label}
                 {preview && <PreviewTag />}
               </MenuItem>
-            )
+            ))
           })}
           {custom && (
             <MenuItem

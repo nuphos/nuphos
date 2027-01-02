@@ -93,6 +93,17 @@ test('a signed-out Antigravity is offered to sign in', () => {
   )
 })
 
+test('each signed-out runtime of one provider is offered to sign in, by its own name', () => {
+  const codex = (id: string, agentLabel?: string) =>
+    ({ id, provider: 'codex', local: { signedIn: false, agentLabel } }) as RuntimeInstance
+  const rows = items([codex('one'), codex('two', 'Work')]).map((row) => row.text)
+
+  assert.deepEqual(
+    rows.filter((text) => /Codex|Work/.test(text)),
+    ['Sign in to Codex', 'Sign in to Work'],
+  )
+})
+
 test('the custom ACP item is offered to the owner, elsewhere only while the computer has none', () => {
   const offered = (...args: Parameters<typeof items>) =>
     items(...args).some((row) => row.text === 'Custom ACP')

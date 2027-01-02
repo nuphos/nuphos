@@ -25,14 +25,15 @@ export type SelectorBox = {
 
 /**
  * Listed runtimes, grouped by device id (never display name); a computer that is offline is one
- * row and goes last. `signInChoices` folds each computer's signed-out ones away.
+ * row and goes last. `signInChoices` folds away those whose provider refused the sign-in.
  */
 export function selectorBoxes(
   agents: RuntimeInstance[],
   devices: AgentDevice[] = [],
+  selectedId?: string,
 ): SelectorBox[] {
   const groups = new Map<string, SelectorBox>()
-  const listed = listedAgents(agents)
+  const listed = listedAgents(agents, selectedId)
 
   for (const agent of listed) {
     const deviceId = agent.local?.deviceId
@@ -67,8 +68,8 @@ export function selectorBoxes(
 }
 
 /**
- * A computer's menu offers the agents that can run now; the signed-out ones are sign-in choices
- * behind one entry. The selected agent stays listed, so its check stays visible.
+ * A computer's menu offers the agents that can run now; those whose provider refused the sign-in
+ * are sign-in choices behind one entry. The selected agent stays listed, so its check stays visible.
  */
 export function signInChoices(
   agents: readonly RuntimeInstance[],

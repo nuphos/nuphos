@@ -48,6 +48,11 @@ struct RuntimesPage: View {
         return grouped + empty.map { SelectorBox(id: "device:\($0.deviceId)", label: $0.label, device: $0, agents: []) }
     }
 
+    /// Every runtime on a computer, with the signed-out ones its box leaves out: New runtime signs those in.
+    private func runtimes(on device: AgentDevice) -> [RuntimeInstance] {
+        store.runtimes.filter { $0.local?.deviceId == device.deviceId }
+    }
+
     var body: some View {
         // Pushed views do not inherit the store here, so they are handed this one.
         let store = store
@@ -250,8 +255,8 @@ struct RuntimesPage: View {
 
     /// The computers whose software can be read, by any of their runtimes.
     private var softwareTargets: [SoftwareTarget] {
-        boxes.compactMap { box in
-            guard let device = box.device, let runtime = box.agents.first else { return nil }
+        store.agentDevices.compactMap { device in
+            guard let runtime = runtimes(on: device).first else { return nil }
             return SoftwareTarget(deviceId: device.deviceId, runtimeId: runtime.id)
         }
     }
@@ -338,7 +343,7 @@ struct RuntimesPage: View {
                         .accessibilityIdentifier("desktop-\(box.id)")
                     }
                     if addsRuntime {
-                        Button { adding = .init(device: device, existing: box.agents) } label: {
+                        Button { adding = .init(device: device, existing: runtimes(on: device)) } label: {
                             Label("New runtime", image: "lucide-plus")
                         }
                         .accessibilityIdentifier("new-runtime-\(box.id)")
@@ -364,7 +369,7 @@ struct RuntimesPage: View {
     /// The page renders with every load reading, every few seconds, and an open menu that is built again
     /// drops the tap being made on it: this one is built again only when what it offers can change.
     private func menu(_ box: SelectorBox) -> some View {
-        Steady(device: box.device?.withoutMetrics, agents: box.agents, waits: waitsForThisIPhone(box),
+        Steady(device: box.device?.withoutMetrics, agents: box.device.map(runtimes(on:)) ?? [], waits: waitsForThisIPhone(box),
                restarting: box.device.map { restarts[$0.deviceId] != nil } ?? false, menu: actions(box))
             .equatable()
     }
@@ -410,7 +415,7 @@ struct RuntimesPage: View {
 
 /// Where a runtime row leads: its own page, its sign-in, or how to sign it in elsewhere.
 /// A view of its own, so it reads the store where it is shown.
-private struct RuntimeDestination: View {
+struct RuntimeDestination: View {
     @Environment(AgentStore.self) private var store
     let runtime: RuntimeInstance
 

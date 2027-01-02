@@ -82,14 +82,16 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                 path.endsWith("/login") && starts.get() == 0 -> 404 to """{"error":{"code":"runtime_login_not_found","message":"none"}}"""
                 path.endsWith("/login") -> 200 to login
                 path.endsWith("/agent-runtimes") -> 200 to """{"runtimes":[
+                    {"id":"own-work-runtime","provider":"antigravity","label":"Antigravity Work in Synthetic Mac","status":"active","kind":"local",
+                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","agentLabel":"Antigravity Work","online":true,"signedIn":false}},
                     {"id":"own-runtime","provider":"antigravity","label":"Antigravity in Synthetic Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":false}},
+                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","agentLabel":"Antigravity","online":true,"signedIn":false}},
                     {"id":"teammate-runtime","provider":"claude-code","label":"Claude Code in Teammate Mac","status":"active","kind":"local",
                      "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}},
                     {"id":"unknown-runtime","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}},
+                     "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":null}},
                     {"id":"unlisted-runtime","provider":"codex","label":"Codex in Unlisted Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"unlisted-mac","deviceLabel":"Unlisted Mac","online":true,"signedIn":false}},
+                     "local":{"deviceId":"unlisted-mac","deviceLabel":"Unlisted Mac","online":true,"signedIn":null}},
                     {"id":"signed-in-runtime","provider":"grok","label":"Grok in Synthetic Mac","status":"active","kind":"local",
                      "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":true}}]}"""
                 path.endsWith("/agent-runtimes/quota") -> 200 to quotas
@@ -138,7 +140,7 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
 
     private val dark = mutableStateOf(false)
 
-    private fun showRuntimes(id: String) {
+    private fun showRuntimes(tag: String) {
         compose.setContent {
             NuphosTheme(darkTheme = dark.value) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) { RuntimesPage() }
@@ -147,7 +149,7 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         // The list is lazy: on a small screen a row below the fold is not composed until scrolled to.
         compose.waitUntil(10_000) {
             try {
-                compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-$id"))
+                compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag(tag))
                 true
             } catch (_: AssertionError) {
                 false
@@ -156,22 +158,36 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
     }
 
     private fun openRuntime(id: String) {
-        showRuntimes(id)
+        showRuntimes("runtime-row-$id")
         shot("runtimes-list")
         compose.onNodeWithTag("runtime-row-$id").performScrollTo().performClick()
     }
 
+    /** No list shows a runtime its computer reports signed out: New runtime signs that one in. */
+    private fun openSignedOut(id: String, deviceId: String, provider: String) {
+        showRuntimes("new-runtime-$deviceId")
+        compose.onNodeWithTag("runtime-row-$id").assertDoesNotExist()
+        shotInBothThemes("signed-out-not-listed-$deviceId")
+        compose.onNodeWithTag("new-runtime-$deviceId").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("new-runtime-provider-$provider").fetchSemanticsNodes().isNotEmpty() }
+        // Your Mac has two signed-out Antigravity accounts, each offered: the last is own-runtime.
+        val choice = compose.onAllNodesWithTag("new-runtime-provider-$provider").onLast()
+        choice.performScrollTo()
+        shotInBothThemes("new-runtime-$deviceId")
+        choice.performClick()
+    }
+
     private val signInRequired = """{"quotas":[
-        {"runtimeId":"own-runtime","available":false,"reason":"Sign in required"},
-        {"runtimeId":"teammate-runtime","available":false,"reason":"Sign in required"}]}"""
+        {"runtimeId":"signed-in-runtime","available":false,"reason":"Sign in required"},
+        {"runtimeId":"unknown-runtime","available":false,"reason":"Sign in required"}]}"""
 
     /** As on iOS (#5881): the row says "Signed out", and under it "Sign in required" when the quota says so. */
-    @Test fun aSignedOutRowSaysSignedOutAndSignInRequired() {
+    @Test fun aRowWhoseProviderRefusesItSaysSignedOutAndSignInRequired() {
         quotas = signInRequired
-        showRuntimes("teammate-runtime")
+        showRuntimes("runtime-row-unknown-runtime")
         for (theme in listOf("light", "dark")) {
             dark.value = theme == "dark"
-            for (id in listOf("own-runtime", "teammate-runtime")) {
+            for (id in listOf("signed-in-runtime", "unknown-runtime")) {
                 compose.waitUntil(10_000) {
                     compose.onAllNodes(hasTestTag("runtime-row-$id") and hasText("Sign in required")).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -184,7 +200,7 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
     }
 
     @Test fun aSignedOutRuntimeOnYourComputerSignsInFromThePhone() {
-        openRuntime("own-runtime")
+        openSignedOut("own-runtime", "own-mac", "antigravity")
         try {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-sign-in-start").fetchSemanticsNodes().isNotEmpty() }
         } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -200,7 +216,7 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
 
     /** Whoever a computer is shared with signs its runtime in (#7535). */
     @Test fun aComputerSharedWithYouSignsInFromThePhone() {
-        openRuntime("teammate-runtime")
+        openSignedOut("teammate-runtime", "teammate-mac", "claude-code")
         try {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-sign-in-start").fetchSemanticsNodes().isNotEmpty() }
         } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -253,6 +269,13 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
         assertEquals(0, starts.get())
+    }
+
+    private fun shotInBothThemes(name: String) {
+        for (theme in listOf("dark", "light")) {
+            dark.value = theme == "dark"
+            shot("$name-$theme")
+        }
     }
 
     /** Into the run's additional test output, which CI uploads with the report. */

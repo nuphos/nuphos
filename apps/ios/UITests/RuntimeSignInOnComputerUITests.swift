@@ -7,6 +7,7 @@ import XCTest
 /// Offline fixture.
 final class RuntimeSignInOnComputerUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
+    private let ownWorkRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_antigravity_inst-3"
     private let ownRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_antigravity_inst-1"
     private let teammateRuntimeId = "local_507f1f77bcf86cd799439012_teammate-mac"
     private let unlistedRuntimeId = "local_507f1f77bcf86cd799439012_unlisted-mac"
@@ -21,16 +22,20 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         live = fixture.deletingLastPathComponent().appending(path: "runtime-sign-in-on-computer-\(UUID().uuidString).json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
+            ["id": ownWorkRuntimeId, "provider": "antigravity", "label": "Antigravity Work in Mac mini", "status": "active", "kind": "local",
+             "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
+                       "agentLabel": "Antigravity Work", "instanceId": "inst-3", "online": true, "signedIn": false]],
             ["id": ownRuntimeId, "provider": "antigravity", "label": "Antigravity in Mac mini", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
-                       "instanceId": "inst-1", "online": true, "signedIn": false]],
+                       "agentLabel": "Antigravity", "instanceId": "inst-1", "online": true, "signedIn": false]],
             ["id": teammateRuntimeId, "provider": "claude-code", "label": "Claude Code in Robin's Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "teammate-mac", "deviceLabel": "Robin's Mac",
                        "online": true, "signedIn": false, "shared": ["level": "full"]]],
-            // The device list does not have this computer: it is not shared with the viewer.
+            // The device list does not have this computer: it is not shared with the viewer. Whether
+            // this one is signed in is unknown, so it is listed.
             ["id": unlistedRuntimeId, "provider": "opencode", "label": "OpenCode in Studio Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "unlisted-mac", "deviceLabel": "Studio Mac",
-                       "online": true, "signedIn": false]],
+                       "online": true, "signedIn": NSNull()]],
             ["id": signedInRuntimeId, "provider": "codex", "label": "Codex in Mac mini", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
                        "instanceId": "inst-2", "online": true, "signedIn": true]],
@@ -55,43 +60,45 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    /// The row says only that it is signed out, as Desktop's does: where it signs in is the
-    /// page it opens, from the phone on a computer you manage (#5852).
-    func testASignedOutRuntimeOnYourComputerSaysOnlySignedOutAndSignsInFromThePhone() {
-        let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The signed-out runtime is not listed")
-        XCTAssertTrue(row.label.contains("Signed out"), "The row does not say it is signed out: \(row.label)")
-        XCTAssertFalse(row.label.contains("on that computer"), "The row says to sign in on that computer: \(row.label)")
-        attach(app, "signed-out-row")
-        row.tap()
+    /// No list shows a runtime its computer reports signed out: New runtime signs that one in, from
+    /// the phone on a computer you manage (#5852).
+    func testASignedOutRuntimeOnYourComputerIsNotListedAndSignsInFromNewRuntime() {
+        for style in ["dark", "light"] {
+            let app = launch(style: style)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Codex")).firstMatch.waitForExistence(timeout: 30),
+                          "The signed-in runtime is not listed")
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists,
+                           "The signed-out runtime is listed")
+            attach(app, "signed-out-not-listed-\(style)")
+            newRuntime(app, on: "mac-mini", provider: "antigravity", style: style)
 
-        let start = app.buttons["Sign In"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15),
-                      "A runtime on a computer you manage only says to sign it in on that computer")
-        attach(app, "own-computer-sign-in")
-        start.tap()
-        let page = app.buttons["Open Sign-In Page"]
-        let code = app.textFields["Authorization code"]
-        XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
-        attach(app, "own-computer-sign-in-started")
+            let start = app.buttons["Sign In"]
+            XCTAssertTrue(start.waitForExistence(timeout: 15),
+                          "A runtime on a computer you manage only says to sign it in on that computer")
+            attach(app, "own-computer-sign-in")
+            start.tap()
+            let page = app.buttons["Open Sign-In Page"]
+            let code = app.textFields["Authorization code"]
+            XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+            attach(app, "own-computer-sign-in-started")
+        }
     }
 
     /// Whoever a computer is shared with signs its runtime in (#7535).
     func testAComputerSharedWithYouSignsInFromThePhone() {
-        let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The teammate's runtime is not listed")
-        row.tap()
+        for style in ["dark", "light"] {
+            let app = launch(style: style)
+            newRuntime(app, on: "teammate-mac", provider: "claude-code", style: style)
 
-        let start = app.buttons["Sign In"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "A runtime on a computer shared with you offers no sign-in")
-        XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
-        attach(app, "shared-computer-sign-in")
-        start.tap()
-        let page = app.buttons["Open Sign-In Page"]
-        let code = app.textFields["Authorization code"]
-        XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+            let start = app.buttons["Sign In"]
+            XCTAssertTrue(start.waitForExistence(timeout: 15), "A runtime on a computer shared with you offers no sign-in")
+            XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
+            attach(app, "shared-computer-sign-in")
+            start.tap()
+            let page = app.buttons["Open Sign-In Page"]
+            let code = app.textFields["Authorization code"]
+            XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+        }
     }
 
     func testAComputerNotSharedWithYouAsksItsOwner() {
@@ -138,12 +145,30 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launch() -> XCUIApplication {
+    private func launch(style: String = "light") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]
+        // The app's own theme setting: the CI simulator ignores a system appearance change.
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes", "-appTheme", style]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         return app
+    }
+
+    /// New runtime offers a signed-out runtime its sign-in instead of adding another.
+    private func newRuntime(_ app: XCUIApplication, on device: String, provider: String, style: String) {
+        let actions = app.buttons["actions-device:\(device)"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 30), "\(device) has no menu")
+        actions.tap()
+        let add = app.buttons["new-runtime-device:\(device)"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "\(device) offers no New runtime")
+        add.tap()
+        let choices = app.buttons.matching(identifier: "provider-\(provider)")
+        // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
+        if !choices.firstMatch.waitForExistence(timeout: 5), add.exists { add.tap() }
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
+        attach(app, "new-runtime-\(device)-\(style)")
+        // The Mac mini has two signed-out Antigravity accounts, each offered: the last is ownRuntimeId.
+        choices.element(boundBy: choices.count - 1).tap()
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {

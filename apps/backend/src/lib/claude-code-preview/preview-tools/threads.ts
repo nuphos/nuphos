@@ -176,7 +176,8 @@ export function threadToolModule(
           'usage quota and the models it offers. Use it to pick a runtimeId or model for create_thread ' +
           "or update_task, for example when a thread has hit its agent's usage limit. " +
           'Agents listed in sharesQuotaWith are signed in to the same account and run out ' +
-          'together: moving to one of them does not get past a limit. One a thread cannot use says why in unavailable.',
+          'together: moving to one of them does not get past a limit. One a thread cannot use says why in unavailable; ' +
+          'one signed out on its computer is not listed, unless this conversation runs on it.',
         inputSchema: toolInputJsonSchema(list),
       },
       {

@@ -1,5 +1,9 @@
 import { authRefusedRuntimes } from '@/lib/claude-code-preview/runtime-auth-refusal'
-import { listRuntimeInstances, listRuntimeQuotas } from '@/lib/claude-code-preview/runtime-catalog'
+import {
+  listedRuntimes,
+  listRuntimeInstances,
+  listRuntimeQuotas,
+} from '@/lib/claude-code-preview/runtime-catalog'
 import { runtimeModelCatalog } from '@/lib/claude-code-preview/runtime-models'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { conversationSessionConfig } from '@/lib/claude-code-preview/session-config'
@@ -28,7 +32,7 @@ export function unavailableReason(
   if (instance.local?.shared)
     return "A teammate's computer: its owner can see the work, so only you can move a conversation there, from the Desktop."
   if (instance.local?.signedIn === false)
-    return `Signed out: sign in to ${runtimeLabel(instance.provider)} from the Runtimes page first.`
+    return `Signed out: sign in to ${runtimeLabel(instance.provider)} from New runtime first.`
 
   return authRefused
     ? `Sign-in refused: ${runtimeLabel(instance.provider)} refused this agent's sign-in on its last turn. Sign it in again first.`
@@ -68,7 +72,10 @@ export async function threadRuntimes(
   actor: { teamId: string; userId: string },
   currentRuntimeId: string | undefined,
 ) {
-  const instances = await listRuntimeInstances(actor.teamId, actor.userId)
+  const instances = listedRuntimes(
+    await listRuntimeInstances(actor.teamId, actor.userId),
+    currentRuntimeId,
+  )
   const [quotas, models, refused] = await Promise.all([
     listRuntimeQuotas(instances),
     Promise.all(instances.map((instance) => offeredModels(actor, instance.id))),

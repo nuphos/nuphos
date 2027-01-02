@@ -80,7 +80,7 @@ class RuntimePickerParityDeviceTest {
             compose.waitForIdle()
             catalogGate.countDown()
         }
-        try { compose.waitUntil(10000) { compose.onAllNodesWithText("Cloud Codex").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("No available runtimes.").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("Runtime request was rejected (503).").fetchSemanticsNodes().isNotEmpty() } }
+        try { compose.waitUntil(10000) { compose.onAllNodesWithText("Cloud Codex").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("Sign in required").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("No available runtimes.").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("Runtime request was rejected (503).").fetchSemanticsNodes().isNotEmpty() } }
         catch (e: Throwable) { throw AssertionError("Events: $events Threads: " + Thread.getAllStackTraces().filter { it.key.name.contains("DefaultDispatcher") }.map { it.key.name to it.value.take(12).toString() } + " Picker initial state: " + compose.onNodeWithTag("conversation-runtime-sheet").printToString(), e) }
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         compose.onNodeWithText("Choose runtime").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
@@ -101,7 +101,8 @@ class RuntimePickerParityDeviceTest {
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
         val bitmap=compose.onNodeWithTag("conversation-runtime-sheet").captureToImage().asAndroidBitmap()
-        java.io.File(compose.activity.getExternalFilesDir(null),name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        listOfNotNull(compose.activity.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) })
+            .forEach { dir -> java.io.File(dir,name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) } }
     }
     @Test fun lightGroupsMetricsAndManagementRemainReachable() {
         render()
@@ -144,6 +145,20 @@ class RuntimePickerParityDeviceTest {
         compose.onNodeWithContentDescription("Selected Cloud Codex").performClick()
         compose.runOnIdle { Assert.assertEquals(1,dismisses.get()); Assert.assertEquals(0,moves.get()) }
     }
+    /** The conversation's own runtime stays though signed out, to be signed in again; another signed out stays hidden. */
+    private fun currentSignedOut(dark: Boolean) {
+        body = body.replace(""""id":"cloud","provider":"codex","label":"Cloud Codex","status":"active","kind":"external"""",
+            """"id":"cloud","provider":"codex","label":"Codex in Synthetic Laptop","status":"active","kind":"local","local":{"deviceId":"laptop","deviceLabel":"Synthetic Laptop","online":true,"signedIn":false}""")
+            .replace(""""kind":"external","local":{"signedIn":false}""", """"kind":"local","local":{"deviceId":"laptop","deviceLabel":"Synthetic Laptop","online":true,"signedIn":false}""")
+        render(dark=dark)
+        compose.onNodeWithContentDescription("Selected Codex in Synthetic Laptop").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Sign in required").assertExists()
+        compose.onNodeWithContentDescription("Use Local Claude").assertExists()
+        compose.onNodeWithContentDescription("Use Unsigned").assertDoesNotExist()
+        capture("runtime-picker-current-signed-out-${if (dark) "dark" else "light"}.png")
+    }
+    @Test fun lightCurrentRuntimeSignedOutStays() = currentSignedOut(dark=false)
+    @Test fun darkCurrentRuntimeSignedOutStays() = currentSignedOut(dark=true)
     @Test fun localCancelThenConfirmMovesExactlyOnceAndUpdatesMetadata() {
         render(); local()
         compose.onNodeWithText("Cancel").performClick()

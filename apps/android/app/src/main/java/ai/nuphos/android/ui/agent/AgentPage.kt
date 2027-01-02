@@ -815,9 +815,12 @@ fun NewChatComposer(nav: NavHostController) {
     ai.nuphos.android.ui.chat.NewTaskLauncher(nav)
 }
 
-/** The "Choose runtime" picker for [selection] in the current workspace, as New Task and New Bot ask for it. */
+/**
+ * The "Choose runtime" picker for [selection] in the current workspace, as New Task and New Bot ask for it.
+ * With [signInId], it only signs that runtime in.
+ */
 @Composable
-internal fun rememberRuntimeChoice(selection: ai.nuphos.android.session.RuntimeSelections.Selection?): ai.nuphos.android.session.RuntimeSetupStore? {
+internal fun rememberRuntimeChoice(selection: ai.nuphos.android.session.RuntimeSelections.Selection?, signInId: String? = null): ai.nuphos.android.session.RuntimeSetupStore? {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
     val auth = ai.nuphos.android.ui.LocalAuthSession.current
@@ -826,14 +829,35 @@ internal fun rememberRuntimeChoice(selection: ai.nuphos.android.session.RuntimeS
     val revision = store.workspaceRevision
     val consentRevision = ai.nuphos.android.session.AiAccess.revision
     val authGeneration = auth.generation
-    return remember(account, team, revision, consentRevision, authGeneration, selection) {
+    val administrator = { store.selectedTeam == team && store.selectedTeam?.isAdministrator == true }
+    return remember(account, team, revision, consentRevision, authGeneration, selection, signInId) {
         if (team != null && selection != null && auth.token != null) ai.nuphos.android.session.RuntimeSetupStore(
             ai.nuphos.android.data.AgentRuntimeApi(auth.token!!, team.id), scope,
             { auth.generation == authGeneration && auth.user?.id == account && auth.aiAllowed &&
                 ai.nuphos.android.session.AiAccess.revision == consentRevision && store.workspaceRevision == revision && store.selectedTeam == team },
-            { store.selectedTeam == team && store.selectedTeam?.isAdministrator == true }, selection,
-            { if (auth.generation == authGeneration && auth.user?.id == account) auth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) }) else null
+            administrator, selection,
+            { if (auth.generation == authGeneration && auth.user?.id == account) auth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) },
+            loginAllowed = { if (signInId != null) it.id == signInId else administrator() && it.kind == "external" },
+            useSelectedRuntime = signInId == null) else null
     }
+}
+
+/** Signs the picker's selected [runtime] in again, as the Runtimes page does, over the picker. */
+@Composable
+internal fun RuntimeSignInSheet(runtime: ai.nuphos.android.data.AgentRuntime, devices: List<ai.nuphos.android.data.RuntimeDevice>, onDismiss: () -> Unit) {
+    val auth = ai.nuphos.android.ui.LocalAuthSession.current
+    val team = LocalAgentStore.current.selectedTeam ?: return
+    val account = auth.user?.id ?: return
+    val token = auth.token ?: return
+    val destination = ai.nuphos.android.session.inventoryDestination(runtime, team.isAdministrator, devices)
+    // Devices read empty while loading and after a failed poll: a sign-in once offered stays.
+    var offered by remember(runtime.id) { mutableStateOf(false) }
+    if (destination == ai.nuphos.android.session.InventoryDestination.ProviderSignIn) offered = true
+    val setup = rememberRuntimeChoice(remember(account, team.id) { auth.runtimeSelections.bind(account, team.id) }, runtime.id) ?: return
+    if (offered) RuntimeSetupSheet(setup, onDismiss, initialManaging = true, initialSignInRuntimeId = runtime.id,
+        inventoryMode = true, devices = devices, computer = remember(token, team.id) { ai.nuphos.android.data.AgentRuntimeApi(token, team.id) })
+    else RuntimeInventoryInstructions(runtime, destination, onClose = onDismiss,
+        teammate = runtime.local?.let { local -> devices.none { it.id == local.deviceId } } == true)
 }
 
 /** [RuntimeSetupSheet] with the workspace's quotas and computers, for a sheet that doesn't already read them. */

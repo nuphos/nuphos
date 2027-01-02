@@ -111,7 +111,7 @@ class AntigravityQuotaFixtureDeviceTest {
         compose.setContent {
             val quotas by produceState(emptyMap<String, RuntimeQuota>()) { value = api.quotas() }
             RuntimeFixtureTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Box(Modifier.padding(16.dp)) { RuntimeChoiceList(listOf(antigravity, claude), antigravity.id, quotas, enabled = true) {} }
+                Box(Modifier.padding(16.dp)) { RuntimeChoiceList(listOf(antigravity, claude), antigravity.id, quotas, enabled = true, onSignIn = {}) {} }
             } }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText(left(40), substring = true).fetchSemanticsNodes().isNotEmpty() }
