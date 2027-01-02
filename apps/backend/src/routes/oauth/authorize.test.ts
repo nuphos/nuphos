@@ -127,6 +127,13 @@ const authorizeGet = (fields: Record<string, string | string[]> = {}, cookie = '
 const hiddenValue = (html: string, name: string) =>
   new RegExp(`name="${name}" value="([^"]+)"`).exec(html)?.[1]
 
+/** The team-choice fields a page sends back when its form is submitted untouched. */
+const resubmitted = (html: string): Record<string, string> => {
+  const required = hiddenValue(html, 'require_team_choice')
+
+  return required ? { require_team_choice: required } : {}
+}
+
 const text = async (response: Response) => response.text()
 
 beforeEach(() => {
@@ -186,6 +193,50 @@ describe('oauth authorize team scoping', () => {
     expect(html).toContain('type="hidden" name="require_team_choice" value="1"')
     expect(issued).toEqual([])
   })
+
+  test('a wrong email code keeps an explicit all-teams choice', async () => {
+    teams = []
+    installEmailOtp({
+      verifyEmailOtp: async () => {
+        throw new AppError(401, 'invalid_code', 'Incorrect or expired code')
+      },
+    })
+    const wrong = await authorize({ require_team_choice: '1', all_teams: '1' })
+
+    expect(wrong.status).toBe(400)
+    const retry = resubmitted(await text(wrong))
+
+    expect(issued).toEqual([])
+
+    installEmailOtp(defaultEmailOtp)
+    const done = await authorize(retry)
+
+    expect(done.status).toBe(302)
+    expect(issued).toHaveLength(1)
+    expect(issued[0]).not.toHaveProperty('teamIds')
+  })
+
+  test.each(['consent_token', 'team_choice_token'])(
+    'an unverifiable %s keeps an explicit all-teams choice for the next sign-in',
+    async (token) => {
+      teams = []
+      const expired = await authorize({
+        [token]: 'expired-or-invalid',
+        require_team_choice: '1',
+        all_teams: '1',
+      })
+
+      expect(expired.status).toBe(400)
+      const retry = resubmitted(await text(expired))
+
+      expect(issued).toEqual([])
+
+      const done = await authorize(retry)
+
+      expect(done.status).toBe(302)
+      expect(issued[0]).not.toHaveProperty('teamIds')
+    },
+  )
 
   test('a user with no teams skips the picker', async () => {
     teams = []
@@ -623,6 +674,47 @@ describe('oauth authorize two-factor flow', () => {
     expect(choiceHtml).toContain(`name="team_ids" value="${TEAM_A}"`)
     expect(choiceHtml).toContain('name="require_team_choice" value="1"')
     expect(choiceHtml).toContain('name="all_teams"')
+    expect(issued).toEqual([])
+  })
+
+  test('a person with no teams finishes an all-teams choice by email through two-factor', async () => {
+    teams = []
+    mfaEnabled = true
+    const step1 = await authorize({ require_team_choice: '1', all_teams: '1' })
+
+    expect(step1.status).toBe(200)
+    const mfaHtml = await text(step1)
+
+    expect(mfaHtml).toContain('Two-factor authentication')
+    expect(issued).toEqual([])
+
+    const done = await authorize({
+      ...resubmitted(mfaHtml),
+      mfa_token: hiddenValue(mfaHtml, 'mfa_token')!,
+      mfa_code: '123456',
+      email: '',
+      code: '',
+    })
+
+    expect(done.status).toBe(302)
+    expect(issued).toHaveLength(1)
+    expect(issued[0]).not.toHaveProperty('teamIds')
+  })
+
+  test('email sign-in through two-factor still requires a team choice that was not made', async () => {
+    teams = []
+    mfaEnabled = true
+    const mfaHtml = await text(await authorize({ require_team_choice: '1' }))
+    const refused = await authorize({
+      ...resubmitted(mfaHtml),
+      mfa_token: hiddenValue(mfaHtml, 'mfa_token')!,
+      mfa_code: '123456',
+      email: '',
+      code: '',
+    })
+
+    expect(refused.status).toBe(400)
+    expect(await text(refused)).toContain('Choose at least one team')
     expect(issued).toEqual([])
   })
 })

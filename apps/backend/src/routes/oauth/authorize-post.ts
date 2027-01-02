@@ -83,8 +83,10 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
   const clientName = client?.clientName ?? null
   // For a challenge made below: dated before either first factor is checked.
   const signedInAt = signInTime()
-  const requireTeamChoice = get('require_team_choice') === '1'
-  const allTeamsSelected = requireTeamChoice && get('all_teams') === '1'
+  const explicitTeamChoice = get('require_team_choice') === '1'
+  const allTeamsSelected = explicitTeamChoice && get('all_teams') === '1'
+  // Choosing all teams is the choice, so no later page asks for it again.
+  const requireTeamChoice = explicitTeamChoice && !allTeamsSelected
   const requestedTeams = allTeamsSelected ? [] : (validation.params.teamIds ?? [])
   let grantApprovedAt = approvedAt
   let userId: string
@@ -112,7 +114,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
     userId = identity.user.id
     flow = { kind: 'one-click', email: identity.user.email, consentToken }
 
-    if (requireTeamChoice && !allTeamsSelected && requestedTeams.length === 0) {
+    if (requireTeamChoice && requestedTeams.length === 0) {
       const page = await teamSelectionErrorPage({
         flow,
         params: validation.params,
@@ -148,7 +150,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
         mfaPage(withTeamIds(validation.params, requestedTeams), {
           clientName,
           mfaToken,
-          explicitTeamChoice: requireTeamChoice && !allTeamsSelected,
+          explicitTeamChoice: requireTeamChoice,
         }),
       )
     }
@@ -196,7 +198,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
       params: validation.params,
       clientName,
       approvedAt,
-      explicitTeamChoice: requireTeamChoice && !allTeamsSelected,
+      explicitTeamChoice: requireTeamChoice,
     })
 
     if (choice) return c.html(choice.html, choice.status)
@@ -239,7 +241,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
       params: validation.params,
       clientName,
       approvedAt,
-      explicitTeamChoice: requireTeamChoice && !allTeamsSelected,
+      explicitTeamChoice: requireTeamChoice,
     })
 
     if (choice) return c.html(choice.html, choice.status)
@@ -259,7 +261,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
     return c.html(page.html, page.status)
   }
 
-  if (requireTeamChoice && !allTeamsSelected && requestedTeams.length === 0)
+  if (requireTeamChoice && requestedTeams.length === 0)
     return renderTeamError([], EXPLICIT_TEAM_ERROR)
   const teams = await teamOptions(userId)
   const allowed = new Set(teams.map((team) => team.id))
