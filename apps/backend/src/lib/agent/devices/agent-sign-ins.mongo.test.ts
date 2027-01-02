@@ -1,13 +1,21 @@
 // Who signed a computer's agents in, against a real MongoDB: it outlives forgetting the
-// computer, a late check ends only the sign-in it checked, and its owner's own CLI sign-in
-// replaces it.
+// computer, a late check ends only the sign-in it checked, its owner's own CLI sign-in
+// replaces it, and a member leaving the team ends only what went out of someone's reach.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
 
-import { endAgentSignIn, forgetOwnSignIn, recordAgentSignIn } from './agent-sign-ins'
+import {
+  endAgentSignIn,
+  endSignInsOnLeave,
+  forgetOwnSignIn,
+  recordAgentSignIn,
+} from './agent-sign-ins'
+import { dropFromTeamGrants, transferTeamComputers } from './device-grants'
+import { revokeTeamMemberAccess } from './local-share-revoke'
+import { dropOwnerTeamGrants } from './owner-grants'
 import {
   agentDevices,
   deleteAgentDevice,
@@ -112,5 +120,101 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('who signed a computer’s agents
     await agentDevices().updateOne(ref, { $set: { box: { provider: 'instabox', teamId: TEAM } } })
     expect(await forgetOwnSignIn(OWNER, deviceId, 'codex')).toBe(false)
     expect(await forgetOwnSignIn('someone-else', deviceId, 'codex')).toBe(false)
+  })
+
+  test('a member leaving signs out their own accounts, not other people’s', async () => {
+    const [bob, alice] = [new ObjectId().toHexString(), new ObjectId().toHexString()]
+    const team = new ObjectId().toHexString()
+    const box = { provider: 'instabox' as const, teamId: team }
+    const computer = async (
+      owner: string,
+      signedInBy: Record<string, string>,
+      grant: { everyone?: boolean; userIds?: string[] } | null,
+      cloud?: typeof box,
+    ) => {
+      const deviceId = new ObjectId().toHexString()
+
+      await upsertAgentDevice(owner, { ...registration, deviceId })
+      await agentDevices().updateOne(
+        { userId: owner, deviceId },
+        {
+          $set: {
+            signIns: Object.entries(signedInBy).map(([agent, userId]) => ({
+              agent,
+              userId,
+              teamId: team,
+              at,
+            })),
+            ...(grant
+              ? {
+                  access: [
+                    { teamId: team, everyone: false, userIds: [], managerIds: [], ...grant },
+                  ],
+                }
+              : {}),
+            ...(cloud ? { box: { ...cloud, createdBy: owner } } : {}),
+          },
+        },
+      )
+
+      return { userId: owner, deviceId }
+    }
+    const computers = {
+      sharedBox: await computer(
+        OWNER,
+        { codex: alice, 'claude-code': bob },
+        { everyone: true },
+        box,
+      ),
+      namedMac: await computer(OWNER, { a1: alice, b1: bob }, { userIds: [alice, bob] }),
+      bobsMac: await computer(bob, { a2: alice, b2: bob }, { everyone: true }),
+      bobsBox: await computer(bob, { grok: bob }, null, box),
+    }
+
+    await revokeTeamMemberAccess(
+      team,
+      bob,
+      { actorUserId: OWNER, via: 'team_removal' },
+      {
+        revokeTeamBoxStreams: () => Promise.resolve(),
+        listGranted: listDevicesGrantedInTeam,
+        revokeStreams: () => Promise.resolve(),
+        dropFromGrants: dropFromTeamGrants,
+        dropOwnerGrants: dropOwnerTeamGrants,
+        transferComputers: transferTeamComputers,
+        endSignIns: endSignInsOnLeave,
+        teamOwner: () => Promise.resolve(OWNER),
+        dropTrusts: () => Promise.resolve(),
+        memberIds: () => Promise.resolve([OWNER, alice]),
+      },
+    )
+    // None of these computers is online, so each reset asked for waits on its record.
+    await Bun.sleep(500)
+
+    const state = async (ref: { userId: string; deviceId: string }) => {
+      const device = await agentDevices().findOne(ref)
+
+      return {
+        ended: (device?.signIns ?? []).filter((s) => s.endedAt).map((s) => s.agent),
+        queued: (device?.pendingResets ?? [])
+          .map((r) => ('instanceId' in r.agent ? r.agent.instanceId : r.agent.provider))
+          .sort((a, b) => a.localeCompare(b)),
+      }
+    }
+    const after = Object.fromEntries(
+      await Promise.all(
+        Object.entries(computers).map(async ([name, ref]) => [name, await state(ref)] as const),
+      ),
+    )
+
+    await agentDevices().deleteMany({ userId: bob })
+    expect(after).toEqual({
+      sharedBox: { ended: ['claude-code'], queued: ['claude-code'] },
+      namedMac: { ended: ['b1'], queued: ['b1'] },
+      // Their computer stays theirs; a teammate's account on it went out of that teammate's reach.
+      bobsMac: { ended: ['a2'], queued: ['a2'] },
+      // A cloud computer of the team passes on to its owner, without their account.
+      bobsBox: { ended: ['grok'], queued: ['grok'] },
+    })
   })
 })
