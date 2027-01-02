@@ -27,7 +27,7 @@ import {
   owner,
   speakerIn,
   teammates,
-  openGroup,
+  openChannel,
 } from './channel-members'
 import { post } from './channel-post-input'
 import { requestOwner } from './decision-requests'
@@ -74,8 +74,9 @@ const create = z
   .strict()
 
 /**
- * Opens a channel as the owner would from the app: theirs, with this agent (or
- * its Bot) in it, the people invited and the owner's other Bots.
+ * Opens a channel with this agent (or its Bot) in it. With one teammate and no one else it is
+ * that teammate's 1:1 chat with the Bot: the Bot's owner is not in it but may read it. Anything
+ * more is the owner's group, with the people invited and the Bots.
  */
 async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof create>) {
   const self = await owner(ctx)
@@ -89,14 +90,17 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
     throw new Error(
       'Invite a person or a Bot other than yourself. A Task speaks in chats as the Bot above it, so it reports to that Bot with report_task.',
     )
-  const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
+  const [first, ...rest] = new Set(people.map((member) => member.id))
+  const alone = agents.length === 0 && rest.length === 0 && first && first !== self.userId
+  const chatOwner = alone ? first : self.userId
+  const invitees = people.flatMap((member) => (member.id !== chatOwner ? [member.id] : []))
   // Named, it is a group; one Bot asked by this Bot alone, the owner's or a teammate's, is their
   // Bot DM, which a pair of Bots has only one of (#7440).
   const bots = [speaker.sessionId, ...agents]
   const direct = invitees.length === 0 && agents.length === 1
   const sessionId = direct
     ? await openBotDmOf(ctx.teamId, self.userId, [bots[0]!, bots[1]!], input.name, ctx.sessionId)
-    : await openGroup(ctx.teamId, self.userId, input.name)
+    : await openChannel(ctx.teamId, chatOwner, input.name, !alone)
 
   if (!direct)
     for (const id of bots) {
@@ -167,8 +171,11 @@ export function channelToolModule(inChat = false): PreviewToolModule {
       {
         name: 'channel_create',
         description:
-          'Open a new Nuphos channel (a group chat in the Chats sidebar) and invite teammates ' +
-          'into it, with you in it as a member. Use it when the user asks you to start a ' +
+          'Open a new Nuphos channel (a chat in the Chats sidebar) with teammates or Bots, ' +
+          'with you in it as a member. With one teammate and no Bots it is a one-to-one chat ' +
+          'between you and them: your owner is not in it, though they can read it, so name your ' +
+          'owner in `people` too when they should take part. More than that is a group chat ' +
+          'your owner is in. Use it when the user asks you to start a ' +
           'channel or chat with people, or when work needs several teammates (or agents) to ' +
           'talk together; for a one-person question use request_user_decision instead. Only ' +
           'team members can be invited; Bots you add must be the owner’s or a teammate’s ' +

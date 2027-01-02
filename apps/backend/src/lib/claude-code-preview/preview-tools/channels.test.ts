@@ -7,6 +7,10 @@ import * as externalChat from '@/lib/agent/channel-external-post'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as entityRefs from '@/lib/agent/entity-refs'
+import { isBotChat } from '@/lib/agent/db/archive'
+import { conversationParticipantIds } from '@/lib/agent/db/participants'
+import { botGuestChats } from '@/lib/agent/bot-guest-chats'
+import { canAnswerIn } from '@/lib/agent/channel-chat'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { AppError } from '@/lib/errors'
@@ -186,6 +190,30 @@ test('an agent posts in the channel it opened, as itself', async () => {
       },
     ],
   })
+})
+
+test('a Bot reaching one teammate opens their chat with it, without its owner', async () => {
+  const result = await tools('agent-a').channel_create?.({
+    label: 'x',
+    name: 'Check',
+    people: ['alice'],
+  })
+  const { channelId } = (result as { structuredContent: { channelId: string } }).structuredContent
+  const chat = (await agentConversations().findOne({ sessionId: channelId }))!
+
+  expect(conversationParticipantIds(chat)).toEqual(['alice'])
+  expect(isBotChat(chat)).toBe(true)
+  // A private Bot answers there, and its owner may read what is said.
+  expect(chat.guestAgentIds).toBeUndefined()
+  expect(
+    await canAnswerIn(chat, await agentConversations().findOne({ sessionId: 'agent-a' })),
+  ).toBe(true)
+  const audit = await botGuestChats('agent-a', 'owner', 'team')
+
+  expect(audit?.map((one) => one.sessionId)).toEqual([channelId])
+  const posted = await tools('agent-a').channel_post?.({ label: 'x', channelId, text: 'Hi' })
+
+  expect(posted).toMatchObject({ structuredContent: { posted: true } })
 })
 
 // A named chat with the Bot alone would be its 1:1 chat, which is called by the Bot.

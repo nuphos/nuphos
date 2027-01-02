@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/errors'
 
 import { isBotChat, withdrawQuestionsAbout } from './archive'
-import { closeGuestSpan, guestOf } from './bot-guests'
+import { closeGuestSpan, guestOf, ownerAbsent } from './bot-guests'
 import { pushArchiveLog } from './archive-log'
 import { agentConversations } from './shared'
 
@@ -33,12 +33,17 @@ export async function addChannelAgent(
   const guest = addedBy !== undefined && addedBy !== ownerId
   const chat = { sessionId: channelId, kind: 'channel' as const, external: { $exists: false } }
 
-  if (guest) {
-    // Joining opens the span its owner may read; a Bot already in keeps the one it has.
+  const record = await agentConversations().findOne(chat)
+
+  if (guest || (record && ownerAbsent(record, ownerId))) {
+    // Joining a chat without its owner opens the span they may read; a Bot already in keeps it.
     const joined = await agentConversations().findOneAndUpdate(
       { ...chat, agentSessionIds: { $ne: agentSessionId } },
       {
-        $addToSet: { agentSessionIds: agentSessionId, guestAgentIds: agentSessionId },
+        $addToSet: {
+          agentSessionIds: agentSessionId,
+          ...(guest ? { guestAgentIds: agentSessionId } : {}),
+        },
         $push: { guestSpans: { agentSessionId, from: new Date() } },
       },
       { returnDocument: 'after' },

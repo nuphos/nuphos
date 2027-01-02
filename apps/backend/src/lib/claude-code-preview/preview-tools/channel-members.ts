@@ -127,8 +127,8 @@ export async function addableBots(
   return agents
 }
 
-/** A group chat's record, named and owned: with only its owner and one Bot it would be the Bot's own chat. */
-export async function openGroup(teamId: string, userId: string, title: string) {
+/** A chat's record, named and owned. Not a group, one with its owner and one Bot is the Bot's own chat. */
+export async function openChannel(teamId: string, userId: string, title: string, group: boolean) {
   const sessionId = randomUUID()
 
   await upsertConversationShell({
@@ -139,7 +139,7 @@ export async function openGroup(teamId: string, userId: string, title: string) {
     firstMessage: '',
     kind: 'channel',
   })
-  await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
+  if (group) await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
 
   return sessionId
 }
