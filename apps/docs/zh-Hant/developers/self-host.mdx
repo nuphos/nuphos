@@ -91,6 +91,10 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 
 在有桌面池的 Linux 電腦上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 編碼畫面。它會從 Cisco 下載一次 Cisco 自己建置的 OpenH264 2.7.0，存進它的資料目錄，並在每次使用前比對固定的 SHA-256。還沒有相符的版本之前，桌面會留在 WebSocket 串流上。在它的環境中設定 `NUPHOS_OPENH264=off`，就永遠不會下載或使用它。Cisco 對這個版本的授權條款附在 `rtc-host` 程式旁的 `rtc-host-LICENSES.txt`。
 
+## 事件迴圈卡頓
+
+後端超過半秒沒有執行時，會記錄 `backend.event_loop.stalled`。`stacks` 列出當時正在執行的函式、檔案和行號，不含引數或任何值。這需要一直執行取樣分析器；設定 `EVENT_LOOP_STALL_STACKS=false` 可以關閉。
+
 ## 雲端帳號
 
 AWS、GCP 與其他雲端供應商必須信任*你自己*後端的身分，而不是 nuphos.ai 的身分。請設定你後端的簽發者，並使用其綁定對話框中顯示的值。OAuth 回呼與你的公開後端位址必須和你的部署相符。請見[IAM 信任模型](/zh-Hant/security/iam-trust)。
