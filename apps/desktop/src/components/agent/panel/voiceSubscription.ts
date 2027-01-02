@@ -4,12 +4,9 @@ import { openInApp } from '../../../app/workspace/openInApp'
 import { t } from '../../../i18n'
 import { toast } from '../../ui/toast'
 
-import type { BoxUsage } from '../../../api/device-types'
-
 /**
- * Teams whose recordings the backend would refuse for want of a subscription, as this
- * app last saw: a refusal, or a read of the team's plan. A take for one of them asks
- * the plan again before it starts, since a teammate may have subscribed since.
+ * Teams whose recordings the backend last refused for want of a subscription. A take for
+ * one of them asks again before it starts, since a teammate may have subscribed since.
  */
 const unsubscribed = new Set<string>()
 
@@ -23,25 +20,23 @@ export function markVoiceUnsubscribed(teamId: string) {
   unsubscribed.add(teamId)
 }
 
-/** Records what the team's plan says about voice input; true when the backend would transcribe. */
-export function rememberVoicePlan(
-  teamId: string,
-  plan: Pick<BoxUsage, 'billingUrl' | 'subscribed'>,
-) {
-  // The backend's own gate: a billing service, and no subscription of the team's.
-  const allowed = plan.billingUrl === null || plan.subscribed
+/**
+ * Asks the backend whether the team's recordings would be transcribed. Any answer but a
+ * missing subscription lets the take go, and the backend decides then.
+ */
+export async function voiceAllowed(teamId: string): Promise<boolean> {
+  try {
+    await api.voiceAccess(teamId)
+  } catch (err) {
+    if (isSubscriptionRequired(err)) {
+      unsubscribed.add(teamId)
 
-  if (allowed) unsubscribed.delete(teamId)
-  else unsubscribed.add(teamId)
+      return false
+    }
+  }
+  unsubscribed.delete(teamId)
 
-  return allowed
-}
-
-/** Reads the team's plan now; one that can't be read lets the take go, and the backend decides. */
-export async function planAllowsVoice(teamId: string): Promise<boolean> {
-  const plan = await api.boxUsage(teamId).catch(() => null)
-
-  return plan ? rememberVoicePlan(teamId, plan) : true
+  return true
 }
 
 /** The backend refused a recording because the team has no subscription. */

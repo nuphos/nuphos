@@ -251,6 +251,7 @@ export type WindowAppApi = WindowMacPermissionsApi & {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ): Promise<{ text: string; language: string | null }>
+  voiceAccess(teamId: string): Promise<void>
   localSetupStatus(teamId: string): Promise<LocalSetupStatus>
   localSetupSync(teamId: string): Promise<LocalSetupResult>
   localSetupApproveLinks(

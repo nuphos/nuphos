@@ -6,6 +6,7 @@ export const voiceApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => ipcRenderer.invoke('voice:transcribe', teamId, file, prompt),
+  voiceAccess: (teamId: string) => ipcRenderer.invoke('voice:access', teamId),
   voiceCallStart: (teamId: string, sessionId: string) =>
     ipcRenderer.invoke('voice:callStart', teamId, sessionId),
   voiceCallRenew: (teamId: string, callId: string) =>
