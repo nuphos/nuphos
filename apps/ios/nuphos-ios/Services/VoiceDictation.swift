@@ -146,11 +146,11 @@ enum Whisper {
         return request
     }
 
-    /// Whisper writes Mandarin in Simplified characters: kept when the first Chinese language the
-    /// app or the system lists is Simplified, else converted to Traditional.
+    /// Whisper writes Mandarin in Simplified characters: converted to Traditional only when the
+    /// first Chinese language the app or the system lists is Traditional.
     static func chineseScript(_ text: String, preferred: [String] = Locale.preferredLanguages) -> String {
         let chinese = preferred.map { Locale.Language(identifier: $0) }.first { $0.languageCode == .chinese }
-        if chinese?.script == .hanSimplified { return text }
+        if chinese?.script != .hanTraditional { return text }
         return text.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? text
     }
 

@@ -52,8 +52,8 @@ class VoiceServices(
     val newTake: () -> VoiceTake,
     val chineseScript: (String) -> String = { text ->
         val locales = LocaleList.getDefault()
-        if (keepsSimplified(List(locales.size()) { locales[it] })) text
-        else Transliterator.getInstance("Hans-Hant").transliterate(text)
+        if (wantsTraditional(List(locales.size()) { locales[it] })) Transliterator.getInstance("Hans-Hant").transliterate(text)
+        else text
     },
     val microphonePermissionGranted: () -> Boolean = { false },
 )
@@ -69,11 +69,11 @@ fun deviceVoiceServices(context: Context): VoiceServices = VoiceServices(
 )
 
 /**
- * Whisper writes Mandarin in Simplified characters: kept when the first Chinese language the app or
- * the system lists is Simplified, else converted to Traditional.
+ * Whisper writes Mandarin in Simplified characters: converted to Traditional only when the first
+ * Chinese language the app or the system lists is Traditional.
  */
-fun keepsSimplified(preferred: List<Locale>): Boolean =
-    preferred.firstOrNull { it.language == "zh" }?.let(OnboardingLanguage::code) == "zh-Hans"
+fun wantsTraditional(preferred: List<Locale>): Boolean =
+    preferred.firstOrNull { it.language == "zh" }?.let(OnboardingLanguage::code) == "zh-Hant"
 
 fun appendDictation(draft: String, words: String): String {
     val clean = words.trim()
