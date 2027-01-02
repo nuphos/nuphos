@@ -385,6 +385,17 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func aRunningTurnIsReadWithoutTheMarkThatCameWithIt() async throws {
+        try await signedIn {
+            let quoted = TeamText.unreadable + "quoted"
+            Backend.type = "text/event-stream"
+            Backend.reply = "data: {\"delta\":\"\(quoted)\"}\n\ndata: {\"delta\":\"\(try sealed(quoted))\"}\n\ndata: [DONE]"
+            var read: [String] = []
+            for try await event in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) { read.append(event.data) }
+            #expect(read == [#"{"delta":"quoted"}"#, #"{"delta":"quoted"}"#, "[DONE]"])
+        }
+    }
+
     @Test func wordsThatCannotBeOpenedSaySoAndAreNeverSentBack() async throws {
         try await signedIn {
             Backend.reply = #"{"text":"\#(try sealed("SECRET"))","other":"\#(try sealed("SECRET", "s-9"))"}"#
@@ -405,6 +416,21 @@ struct TeamTextTransportTests {
             let got6 = try await call("PUT", "conversations/s-1/transcript", back).code
             #expect(got6 == 422)
             #expect(Backend.sent.allSatisfy { $0.method == "GET" })
+        }
+    }
+
+    @Test func wordsThatCameWithTheMarkOfWhatCannotBeOpenedAreReadWithoutIt() async throws {
+        try await signedIn {
+            let quoted = TeamText.unreadable + "quoted"
+            Backend.reply = #"{"text":"\#(quoted)","other":"\#(try sealed(quoted))","moved":"\#(try sealed("SECRET", "s-9"))"}"#
+            let read = try object(try await call("GET", "conversations/s-1").text)
+            #expect(read["text"] as? String == "quoted")
+            #expect(read["other"] as? String == "quoted")
+            #expect((read["moved"] as? String)?.hasPrefix(TeamText.unreadable) == true)
+            // Nothing in it is sealed, as in a team that does not encrypt.
+            Backend.reply = #"{"text":"\#(quoted)"}"#
+            let plain = try await call("GET", "conversations/s-1").text
+            #expect(plain == #"{"text":"quoted"}"#)
         }
     }
 
