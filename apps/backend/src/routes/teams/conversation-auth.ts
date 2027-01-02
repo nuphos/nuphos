@@ -98,7 +98,7 @@ export const requireUserOrConversationAuth: MiddlewareHandler<{
 }
 
 const PANEL_DENIAL =
-  'Dashboard panel scripts may only make GET requests for their selected credentials, connector metadata, billing usage, dashboards, and sign-in regions.'
+  'Dashboard panel scripts may only make GET requests for their selected credentials, connector metadata, billing usage, and dashboards.'
 
 function teamSuffix(path: string, teamId: string): string | null {
   const prefix = `/teams/${teamId}`

@@ -171,7 +171,11 @@ describe('the converted page', () => {
         { day: '2', a: -2, b: 3 },
       ],
     })
-    const root = { innerHTML: '' }
+    const toggles: ((event: object) => void)[] = []
+    const root = {
+      innerHTML: '',
+      addEventListener: (_: string, listener: (typeof toggles)[number]) => toggles.push(listener),
+    }
     const listeners: ((items: unknown[]) => void)[] = []
     const items = [
       { id: 's', data: { output: { kind: 'scalar', value: 5 }, ranAt: '2026-01-01T00:00:00Z' } },
@@ -205,6 +209,8 @@ describe('the converted page', () => {
     expect(root.innerHTML).toContain('$5')
     expect(root.innerHTML).toContain('&#60;i&#62;')
     expect(root.innerHTML).toContain('timeout: slow')
+    // The failure is the first thing on the page, above the number.
+    expect(root.innerHTML.indexOf('timeout: slow')).toBeLessThan(root.innerHTML.indexOf('$5'))
     expect(root.innerHTML).toContain('<rect')
     expect(root.innerHTML).toContain('&#34;other&#34;')
     expect(root.innerHTML).not.toContain('Removed')
@@ -214,6 +220,11 @@ describe('the converted page', () => {
       expect(root.innerHTML).toContain('<polyline')
       expect(root.innerHTML).not.toContain('NaN')
     }
+    // New data does not close a fold somebody opened.
+    expect(root.innerHTML).toContain('<details data-id="c">')
+    toggles[0]!({ target: { open: true, dataset: { id: 'c' } } })
+    listeners[0]!([{ id: 'c', data: { output: chart('line', false) } }])
+    expect(root.innerHTML).toContain('<details data-id="c" open>')
     unload()
   })
 })

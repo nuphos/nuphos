@@ -308,6 +308,13 @@ change rewrites.
 - Follow Material for behavior that has no visual opinion, such as
   accessibility semantics, back handling, insets, focus and gestures.
 
+### Usage and operations statistics
+
+Statistics about how our own hosted service is used or run go to PostHog. Don't
+add an environment variable, an API route or a page to this repository for
+them: everyone who self-hosts Nuphos would carry code that only we use. A
+feature people who self-host can use as well is fine.
+
 ### Backend environment variables
 
 `apps/backend/src/config.ts` and the section files under

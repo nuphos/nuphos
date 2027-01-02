@@ -104,6 +104,11 @@ does not apply:
   Cloud service, and its environment variables, configuration, setup and
   upgrade steps and error messages must make sense on a self-hosted deployment.
 
+Statistics that only serve the hosted service we run belong in PostHog, not in
+this repository. Reviewers request changes on a pull request that adds an
+environment variable, an API route or a page for them. See "Usage and operations
+statistics" in the README's Working Guidelines.
+
 ## Developer Certificate of Origin
 
 This project uses the [Developer Certificate of Origin 1.1](DCO). Sign off

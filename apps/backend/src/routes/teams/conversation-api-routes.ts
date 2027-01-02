@@ -161,16 +161,12 @@ export function conversationTeamApiRoute(
   return null
 }
 
-const PANEL_READS = [
-  /^\/(?:billing\/)?usage$/u,
-  /^\/(?:cost-)?dashboards(?:\/|$)/u,
-  /^\/sign-in-regions$/u,
-]
+const PANEL_READS = [/^\/(?:billing\/)?usage$/u, /^\/(?:cost-)?dashboards(?:\/|$)/u]
 
 /**
  * A dashboard panel script only reads: its selected credentials (enforced by the
- * session handlers), connector metadata, and the billing, dashboard and sign-in
- * region data a panel summarizes.
+ * session handlers), connector metadata, and the billing and dashboard data a
+ * panel summarizes.
  */
 export function dashboardPanelTeamApiRoute(
   method: string,

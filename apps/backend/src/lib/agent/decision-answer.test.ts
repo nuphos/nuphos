@@ -776,7 +776,7 @@ test("a Bot token's answer is not its owner's own, on the card or in the chat", 
     actor: {
       id: 'owner',
       displayName: bot.displayName,
-      sent: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+      sent: { sender: bot, cliTokenId: 'k1' },
     },
     teamId: 't1',
     byAgent: true,
@@ -785,7 +785,7 @@ test("a Bot token's answer is not its owner's own, on the card or in the chat", 
   expect(turns[0]!.text).toContain('not the owner')
   expect(turns[0]!.text).not.toContain('it is their own answer')
   expect(channelRecords[0]!.messages[0]).toMatchObject({
-    metadata: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+    metadata: { sender: bot, cliTokenId: 'k1' },
   })
 })
 
