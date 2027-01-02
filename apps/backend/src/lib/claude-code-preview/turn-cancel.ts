@@ -3,6 +3,8 @@ import { OpenAbAcpClient } from './openab-acp-client'
 
 import type { AgentConversation } from '@/lib/agent/db'
 
+import { AppError } from '@/lib/errors'
+
 /** Tells the runtime at this address to stop the conversation's turn. */
 export async function cancelRuntimeTurn(
   endpoint: { url: string; authKey: string },
@@ -15,16 +17,24 @@ export async function cancelRuntimeTurn(
     ...endpoint,
     connectTimeoutMs: 3_000,
     callTimeoutMs: 3_000,
+  }).catch((error: unknown) => {
+    // An agent that is not running has nothing left to end.
+    const stopped =
+      error instanceof AppError &&
+      (error.details as { agentStopped?: boolean } | undefined)?.agentStopped === true
+
+    if (!stopBackground || !stopped) throw error
   })
 
-  try {
-    await client.initialize()
-    client.cancel(openabSessionId, true, stopBackground)
-    // Round-trip after the notification confirms delivery, not completion.
-    await client.getSessionExecutionState(openabSessionId)
-  } finally {
-    client.close()
-  }
+  if (client)
+    try {
+      await client.initialize()
+      client.cancel(openabSessionId, true, stopBackground)
+      // Round-trip after the notification confirms delivery, not completion.
+      await client.getSessionExecutionState(openabSessionId)
+    } finally {
+      client.close()
+    }
   // A cancelled turn leaves no one to answer its cards: nothing stays parked.
   await abandonPendingPreviewWaits({
     userId: conversation.userId,

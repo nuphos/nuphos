@@ -7,6 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from '
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { RuntimeTunnelClient } from '../../../../desktop/electron/main/local-runtime/tunnel-client.ts'
+
 import { persistPreviewTurnContext } from './chat-preview-prepare'
 import { defaultDependencies } from './routes-device-runtime'
 import { createAgentDeviceRoutes } from './routes-devices'
@@ -24,6 +26,7 @@ import {
   parseLocalRuntimeUrl,
 } from '@/lib/agent/devices/local-runtime/address'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { attachRuntimeTunnel } from '@/lib/agent/devices/local-runtime/holder'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { revokeTeamMemberAccess } from '@/lib/agent/devices/local-share-revoke'
@@ -177,6 +180,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     defaultDependencies().holder.connectionChanged?.(userId, deviceId, true)
   }
   let connect: ReturnType<typeof spyOn>
+  let fakeConnect: (endpoint: { url: string }) => Promise<unknown>
+  const realConnect = OpenAbAcpClient.connect.bind(OpenAbAcpClient)
   const expectStopped = async (...turns: string[]) => {
     await Bun.sleep(500)
     expect(new Set(stopped)).toEqual(new Set(turns))
@@ -184,9 +189,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
   beforeAll(async () => {
     await connectDb()
-    connect = spyOn(OpenAbAcpClient, 'connect').mockImplementation((async (endpoint: {
-      url: string
-    }) => {
+    fakeConnect = async (endpoint: { url: string }) => {
       const to = parseLocalRuntimeUrl(endpoint.url)
 
       if (offline) throw new Error('The computer is offline')
@@ -209,7 +212,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
         },
         close: () => null,
       }
-    }) as never)
+    }
+    connect = spyOn(OpenAbAcpClient, 'connect').mockImplementation(fakeConnect as never)
   })
 
   beforeEach(async () => {
@@ -527,6 +531,87 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     connects(device)
     await Bun.sleep(500)
     expect(stopped).toEqual([theirs])
+  })
+
+  /** The computer's end as it really is: the Desktop's tunnel client, on the backend's holder. */
+  async function tunnelTo({ userId, deviceId }: AgentDevice) {
+    const opened: string[] = []
+    const listeners = new Map<string, ((event: { data?: unknown }) => void)[]>()
+    const emit = (type: string, event: { data?: unknown } = {}) => {
+      for (const listener of listeners.get(type) ?? []) listener(event)
+    }
+    const socket = {
+      readyState: 1,
+      addEventListener: (type: string, listener: (event: { data?: unknown }) => void) => {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener])
+      },
+      send: (data: string) => tunnel.receive(data),
+      close: () => null,
+    }
+    const tunnel = await attachRuntimeTunnel(
+      userId,
+      deviceId,
+      {
+        send: (frame) => emit('message', { data: JSON.stringify(frame) }),
+        close: () => null,
+      },
+      {
+        bus: tunnelBus(),
+        presence: runtimePresenceStore(),
+        isMember: isActiveTeamMember,
+        heartbeatMs: 60_000,
+      },
+    )
+    const client = new RuntimeTunnelClient({
+      connectBackend: () => socket,
+      // The agent that ran the turn is switched off.
+      connectRuntime: (_purpose, provider) => {
+        opened.push(provider)
+
+        return null
+      },
+      status: () => ({ agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } } }),
+    })
+
+    client.start()
+    emit('open')
+    await Bun.sleep(100)
+
+    return {
+      opened,
+      stop: () => {
+        client.stop()
+        tunnel.closed(1000, '')
+      },
+    }
+  }
+
+  test('a cancel for an agent that is not running is not sent again', async () => {
+    const device = await computer(owner)
+    const theirs = await turn(mate, device, undefined, { ended: true })
+
+    await agentDevices().updateOne(
+      { deviceId: device.deviceId },
+      { $set: { access: [{ teamId, ...nobodyBut, managerIds: [] }] } },
+    )
+    connect.mockImplementation(realConnect as never)
+    const tunnel = await tunnelTo(device)
+
+    try {
+      connects(device)
+      await Bun.sleep(500)
+      connects(device)
+      await Bun.sleep(500)
+      expect(tunnel.opened).toEqual(['claude-code'])
+      const stored = await agentConversations().findOne({
+        'claudeCodePreview.openabSessionId': theirs,
+      })
+
+      expect(stored?.claudeCodePreviewContext?.revokedStopAt).toBeInstanceOf(Date)
+    } finally {
+      tunnel.stop()
+      connect.mockImplementation(fakeConnect as never)
+    }
   })
 
   test('connecting leaves a turn begun after the lookup by someone who may use it', async () => {
