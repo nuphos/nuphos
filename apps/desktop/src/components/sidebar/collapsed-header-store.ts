@@ -1,18 +1,11 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 
-import type { ChatLookup, HistoryTimeline } from './historyRows'
-import type { SidebarStatsButtonProps } from './SidebarStatsButton'
+import type { SidebarBoards } from './header-tools'
 
-/** What the sidebar header offers beside its collapse toggle. */
+/** What the sidebar header offers that the titlebar takes over. */
 export type SidebarHeaderControls = {
   onSearch?: () => void
-  stats?: SidebarStatsButtonProps
-  canGoBack: boolean
-  canGoForward: boolean
-  onBack?: () => void
-  onForward?: () => void
-  history?: HistoryTimeline
-  chatOf?: ChatLookup
+  boards?: SidebarBoards
 }
 
 // The window has one sidebar, so one set of controls at a time.

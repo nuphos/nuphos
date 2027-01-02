@@ -12,7 +12,6 @@ import {
 import { snoozeQuestion } from '../../views/inbox/dismissQuestion'
 import { QuestionRail, SnoozedRail } from '../../views/inbox/QuestionRail'
 import { useInboxQuestions } from '../../views/inbox/useInboxQuestions'
-import { SIDEBAR_GROUP_TITLE_CLASS } from '../SidebarNavItem'
 import { SkeletonReveal } from '../SkeletonReveal'
 import { SearchBox } from '../toolbar-search'
 
@@ -51,19 +50,18 @@ export function SidebarInboxPage({
 
   return (
     <div className="sidebar-page-layout flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center px-2.5 pb-1">
-        <h3 className={SIDEBAR_GROUP_TITLE_CLASS}>{t('Inbox')}</h3>
-        <DismissAllButton
-          teamId={teamId}
-          questions={(rows ?? []).filter((row) => !isToolApprovalRow(row))}
-        />
-      </div>
       {any && (
-        <div data-inbox-search className="shrink-0 px-2.5 pb-1.5">
-          <SearchBox
-            filter={search}
-            onFilterChange={(query) => setInboxSearch(teamId, query)}
-            fill
+        <div data-inbox-search className="flex shrink-0 items-center gap-1 px-2.5 pb-1.5">
+          <div className="min-w-0 flex-1">
+            <SearchBox
+              filter={search}
+              onFilterChange={(query) => setInboxSearch(teamId, query)}
+              fill
+            />
+          </div>
+          <DismissAllButton
+            teamId={teamId}
+            questions={(rows ?? []).filter((row) => !isToolApprovalRow(row))}
           />
         </div>
       )}

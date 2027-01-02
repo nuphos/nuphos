@@ -36,6 +36,7 @@ export function useWorkspaceShortcuts(a: Args) {
     openSettingsSection,
     shortcutsHelpOpen,
     setShortcutsHelpOpen,
+    setHistoryOpen,
     toggleSidebarCollapsed,
     createOrJoinOpen,
     onboardingActive,
@@ -98,6 +99,12 @@ export function useWorkspaceShortcuts(a: Args) {
 
         return
       }
+      if (action === 'show-history') {
+        setSettingsOpen(false)
+        setHistoryOpen(true)
+
+        return
+      }
       if (action === 'new-chat') {
         setSettingsOpen(false)
         workspaceActions.selectSession(null)
@@ -145,6 +152,7 @@ export function useWorkspaceShortcuts(a: Args) {
     setSettingsInitialSection,
     openSettingsSection,
     setShortcutsHelpOpen,
+    setHistoryOpen,
   ])
 
   // The chat's ⋯ menu shortcuts (SessionHeaderMenu) stay off while Settings

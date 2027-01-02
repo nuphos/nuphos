@@ -33,15 +33,7 @@ test('the titlebar shows the sidebar header controls only while the sidebar is c
   const calls: string[] = []
   const controls: SidebarHeaderControls = {
     onSearch: () => calls.push('search'),
-    stats: {
-      teamId: 'team',
-      active: 'team.agent',
-      agentSessionId: null,
-      onSelect: (key) => calls.push(key),
-    },
-    canGoBack: true,
-    canGoForward: false,
-    onBack: () => calls.push('back'),
+    boards: { active: 'team.agent', onSelect: (key) => calls.push(key) },
   }
 
   function Publisher({ collapsed }: { collapsed: boolean }) {
@@ -68,9 +60,8 @@ test('the titlebar shows the sidebar header controls only while the sidebar is c
     assert.equal(button('Search'), null, 'the expanded sidebar keeps its controls')
 
     await render(true)
-    for (const label of ['Search', 'Stats', 'Boards']) await act(() => button(label)!.click())
-    assert.deepEqual(calls, ['search', 'team.home', 'team.boards'])
-    assert.ok(container.querySelectorAll('button').length >= 5, 'Back and Forward come along')
+    for (const label of ['Search', 'Boards']) await act(() => button(label)!.click())
+    assert.deepEqual(calls, ['search', 'team.boards'])
 
     await render(true, false)
     assert.equal(button('Search'), null, 'an unmounted sidebar takes its controls back')

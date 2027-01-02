@@ -3,7 +3,6 @@ import { nearestBot } from '../../lib/nearestBot.ts'
 import { nestItems } from './nest-items.ts'
 
 import type { Item, Section } from './types'
-import type { ReactNode } from 'react'
 
 /** The internal title of the Bots group (chats); the sidebar labels it Bots. */
 export const BOTS_SECTION = 'Channels'
@@ -139,38 +138,4 @@ const CHAT_SECTIONS = new Set<string | undefined>([BOTS_SECTION, 'Agents', 'Task
 /** The sections that hold chats, the only ones a split sidebar keeps. */
 export function isChatSection(section: Section): boolean {
   return CHAT_SECTIONS.has(section.title)
-}
-
-/** Chats carries its "+" beside the title. */
-export function withSectionActions(
-  sections: Section[],
-  actions: Partial<Record<string, ReactNode>>,
-): Section[] {
-  return sections.map((section) => {
-    const action = section.title ? actions[section.title] : undefined
-
-    return action ? { ...section, action } : section
-  })
-}
-
-/** Assemble the chat navigation in one place for the full and compact sidebar. */
-export function decorateChatSections(options: {
-  sections: Section[]
-  openBot: (botId: string) => void
-  projects: (tasks: Item[]) => Item[]
-  favorites: Item[]
-  compact: boolean
-  actions: Partial<Record<string, ReactNode>>
-}): Section[] {
-  const sections = withChatSections(options.sections, options.openBot, options.projects)
-
-  if (options.favorites.length)
-    sections.splice(1, 0, { title: 'Favorites', items: options.favorites })
-
-  return withSectionActions(
-    options.compact
-      ? sections.filter((section, index) => index === 0 || isChatSection(section))
-      : sections,
-    options.actions,
-  )
 }

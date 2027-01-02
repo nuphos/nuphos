@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { Plus } from 'lucide-react'
 import { useRef } from 'react'
 
 import { t } from '../../i18n'
@@ -7,10 +6,8 @@ import { SkeletonReveal } from '../SkeletonReveal'
 
 import { BOTS_SECTION, foldKey, unpinnedChatItems } from './chat-sections'
 import { SidebarSectionSkeleton } from './parts'
-import { AddProjectButton } from './project-actions'
 import { SidebarSectionList } from './sections-list'
 import { SidebarBotPins } from './SidebarBotPins'
-import { SidebarSectionHeading } from './SidebarSectionHeading'
 import { taskPageSections } from './task-page-sections'
 import { useTaskReflow } from './useTaskReflow'
 
@@ -78,32 +75,8 @@ export function SidebarPageList({
     </SkeletonReveal>
   )
 
-  const heading: Section = {
-    title: page === 0 ? 'Channels' : 'Tasks',
-    items: [],
-    nonCollapsible: true,
-  }
-
   return (
     <div className="sidebar-page-layout flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center px-2.5 pb-1">
-        <SidebarSectionHeading section={heading} collapsed={false} toggle={() => {}} />
-        {page === 0 ? (
-          source[0]?.action
-        ) : (
-          <div className="ml-auto flex items-center gap-1">
-            <AddProjectButton teamId={listProps.scope.teamId} />
-            <button
-              title={t('New task')}
-              aria-label={t('New task')}
-              onClick={() => listProps.onSelect('team.agent')}
-              className="flex size-7 items-center justify-center rounded-lg text-tertiary hover:bg-state-hover hover:text-main"
-            >
-              <Plus className="size-4" strokeWidth={1.8} />
-            </button>
-          </div>
-        )}
-      </div>
       <nav
         ref={taskList}
         onScroll={onScroll}
