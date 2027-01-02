@@ -4,6 +4,7 @@ import {
   renderInboundFileInstruction,
   renderInboundImagePart,
 } from '@/lib/agent/inbound-files'
+import { AppError } from '@/lib/errors'
 import { downloadLarkMessageResource } from '@/lib/lark/api'
 import { logError, logEvent } from '@/lib/observability'
 
@@ -45,9 +46,12 @@ export function parseLarkAttachments(message: {
   return [{ key: fileKey, type: 'file', fileName }]
 }
 
+const MISSING_SCOPE_NOTE =
+  '[Nuphos could not read them because this Feishu / Lark app lacks a permission. Tell the user that the owner of the app can fix this by adding the im:message:readonly permission in the developer console and publishing a new version.]'
+
 // Downloads whatever the message carried and puts it in the transfer store, so
 // the turn can tell the agent where to pull it from. Never throws: an
-// unreadable attachment (most often a custom app without `im:resource`)
+// unreadable attachment (most often a custom app without `im:message:readonly`)
 // degrades to a note rather than losing the message.
 export async function ingestLarkAttachments(args: {
   ctx: LarkAppContext
@@ -62,6 +66,7 @@ export async function ingestLarkAttachments(args: {
 
   const downloaded: InboundFile[] = []
   let failed = 0
+  let scopeMissing = false
 
   for (const ref of refs) {
     try {
@@ -84,6 +89,7 @@ export async function ingestLarkAttachments(args: {
       })
     } catch (err) {
       failed++
+      if (err instanceof AppError && err.code === 'lark_scope_missing') scopeMissing = true
       logError('lark.files.download.error', err, { lark_file_key: ref.key })
     }
   }
@@ -108,6 +114,7 @@ export async function ingestLarkAttachments(args: {
 
   if (ingested) notes.push(renderInboundFileInstruction(ingested))
   if (failed > 0 || (downloaded.length > 0 && !ingested)) notes.push(INBOUND_FILE_FAILURE_NOTE)
+  if (scopeMissing) notes.push(MISSING_SCOPE_NOTE)
 
   return {
     note: notes.join('\n'),

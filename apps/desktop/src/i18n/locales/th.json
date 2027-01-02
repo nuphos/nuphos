@@ -5187,7 +5187,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "รายการที่จะไม่ได้รับ อุปกรณ์ต้องขอสิทธิ์เข้าถึงอีกครั้ง และต้องสร้างรหัสกู้คืนใหม่:",
   "These files will be uploaded from this computer:": "จะอัปโหลดไฟล์เหล่านี้จากคอมพิวเตอร์เครื่องนี้:",
   "These get it:": "รายการที่จะได้รับ:",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "สิทธิ์เหล่านี้ให้ Nuphos ตอบกลับในนามบอต แสดงรายการกลุ่มที่บอตอยู่ และอ่านชื่อที่แสดงของผู้ส่ง สมาชิกเชื่อมโยงบัญชีของตนเองได้โดยส่งรหัสจับคู่ให้บอตทาง DM",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "สิทธิ์เหล่านี้ให้ Nuphos ตอบกลับในนามบอต อ่านข้อความและไฟล์ในแชทที่บอตอยู่ แสดงรายการกลุ่มของบอต และอ่านชื่อที่แสดงของผู้ส่ง สมาชิกเชื่อมโยงบัญชีของตนเองได้โดยส่งรหัสจับคู่ให้บอตทาง DM",
   "These skills link to files outside their own folder:": "สกิลเหล่านี้ลิงก์ไปยังไฟล์นอกโฟลเดอร์ของตัวเอง:",
   "They can reply once they can use the computer this task runs on.": "พวกเขาจะตอบกลับได้เมื่อใช้คอมพิวเตอร์ที่งานนี้ทำงานอยู่ได้",
   "They can view and reply": "ดูและตอบกลับได้",

@@ -5187,7 +5187,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "Ceux-ci ne la reçoivent pas. Un appareil redemande l’accès et un code de récupération est à recréer :",
   "These files will be uploaded from this computer:": "Ces fichiers seront envoyés depuis cet ordinateur :",
   "These get it:": "Ceux-ci la reçoivent :",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Ces autorisations permettent à Nuphos de répondre en tant que bot, de lister les groupes dont il fait partie et de lire le nom affiché d’un expéditeur. Les membres associent leur propre compte en envoyant un code d’appairage au bot en message privé.",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Ces autorisations permettent à Nuphos de répondre en tant que bot, de lire les messages et les fichiers des discussions dont il fait partie, de lister ses groupes et de lire le nom affiché d’un expéditeur. Les membres associent leur propre compte en envoyant un code d’appairage au bot en message privé.",
   "These skills link to files outside their own folder:": "Ces compétences renvoient à des fichiers situés hors de leur dossier :",
   "They can reply once they can use the computer this task runs on.": "Cette personne pourra répondre dès qu’elle aura accès à l’ordinateur sur lequel s’exécute cette tâche.",
   "They can view and reply": "Peut consulter et répondre",

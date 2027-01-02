@@ -5187,7 +5187,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "Estos no. Un dispositivo vuelve a solicitar acceso y un código de recuperación se vuelve a crear:",
   "These files will be uploaded from this computer:": "Se subirán estos archivos desde este equipo:",
   "These get it:": "La reciben:",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Esto permite a Nuphos responder como el bot, listar los grupos en los que está y leer el nombre visible del remitente. Los miembros vinculan su propia cuenta enviando al bot un código de emparejamiento por mensaje directo.",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Esto permite a Nuphos responder como el bot, leer los mensajes y archivos de los chats en los que está, listar sus grupos y leer el nombre visible del remitente. Los miembros vinculan su propia cuenta enviando al bot un código de emparejamiento por mensaje directo.",
   "These skills link to files outside their own folder:": "Estas skills enlazan a archivos fuera de su propia carpeta:",
   "They can reply once they can use the computer this task runs on.": "Podrán responder cuando puedan usar el ordenador en el que se ejecuta esta tarea.",
   "They can view and reply": "Puede ver y responder",

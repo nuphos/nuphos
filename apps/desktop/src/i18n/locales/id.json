@@ -5187,7 +5187,7 @@
   "These do not. A device asks for access again, and a recovery code is created again:": "Yang tidak mendapatkannya. Perangkat meminta akses lagi, dan kode pemulihan dibuat ulang:",
   "These files will be uploaded from this computer:": "File berikut akan diunggah dari komputer ini:",
   "These get it:": "Yang mendapatkannya:",
-  "These let Nuphos reply as the bot, list the groups it’s in, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Ini memungkinkan Nuphos membalas sebagai bot, mencantumkan grup tempat bot berada, dan membaca nama tampilan pengirim. Anggota menautkan akun mereka sendiri dengan mengirim DM kode pemasangan ke bot.",
+  "These let Nuphos reply as the bot, read messages and files in the chats it’s in, list its groups, and read a sender’s display name. Members link their own account by DMing the bot a pairing code.": "Ini memungkinkan Nuphos membalas sebagai bot, membaca pesan dan file di chat tempat bot berada, mencantumkan grupnya, dan membaca nama tampilan pengirim. Anggota menautkan akun mereka sendiri dengan mengirim DM kode pemasangan ke bot.",
   "These skills link to files outside their own folder:": "Skill ini menaut ke file di luar foldernya sendiri:",
   "They can reply once they can use the computer this task runs on.": "Mereka dapat membalas setelah dapat menggunakan komputer tempat tugas ini berjalan.",
   "They can view and reply": "Mereka dapat melihat dan membalas",
