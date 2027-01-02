@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Below Android 12 there is no pathAdvancedPattern, so conversation links use this broader glob. -->
+    <string name="conversation_link_glob" translatable="false">/teams/.*/agent/.*</string>
+</resources>
