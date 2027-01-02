@@ -52,12 +52,15 @@ export const teamSwitchTasksScenarios: Scenario[] = [
       // Throws unless the invitation took.
       await memberId(stack, String(signedIn.body.token), teamId, stack.email)
       await newTask(page)
-      await send(page, `Open https://nuphos.ai/teams/${teamId}/boards E2E_DELIVERY:other-team`)
+      await send(
+        page,
+        `Open https://nuphos.ai/teams/${teamId}/architecture E2E_DELIVERY:other-team`,
+      )
       await until('the agent to read the link', async () =>
         agentEvents(stack).includes('finish E2E_DELIVERY:other-team'),
       )
       await page
-        .getByRole('link', { name: /\/boards$/ })
+        .getByRole('link', { name: /\/architecture$/ })
         .first()
         .click()
       // The app learned its teams before joining this one, as a member's would.
