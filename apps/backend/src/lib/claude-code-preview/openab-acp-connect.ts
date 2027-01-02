@@ -56,7 +56,11 @@ function connectionFailure(url: string, event: SocketEvent): Error {
       'runtime_offline',
       'The computer running this agent is offline. Open Nuphos on it with the local agent turned on.',
       // No runtimeId: that would make the failed turn queue for the computer (queueForOfflineComputer).
-      { deviceId: parseLocalRuntimeUrl(url)?.deviceId },
+      {
+        deviceId: parseLocalRuntimeUrl(url)?.deviceId,
+        // The computer answered: that agent is not running there (tunnel-client.ts).
+        ...(event.reason === 'The local runtime is not running' && { agentStopped: true }),
+      },
     )
 
   return new OpenAbConnectError(connectionFailureMessage(event))
