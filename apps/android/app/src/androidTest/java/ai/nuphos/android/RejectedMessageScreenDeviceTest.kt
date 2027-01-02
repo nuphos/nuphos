@@ -35,6 +35,8 @@ class RejectedMessageScreenDeviceTest {
     private val originals = mutableMapOf<String, OkHttpClient>()
     private val posted = CopyOnWriteArrayList<JsonValue>()
     @Volatile private var refuse = true
+    /** What a refused send is answered with: 409 says the message was not taken, 500 says nothing about it. */
+    @Volatile private var refusal = 409
     private lateinit var auth: AuthSession
     private lateinit var store: AgentStore
     private lateinit var savedAccess: Any
@@ -58,7 +60,7 @@ class RejectedMessageScreenDeviceTest {
             val body = when {
                 path == "/agent/chat" -> {
                     posted += JsonValue.parse(sent)!!
-                    if (refuse) { code = 409; """{"error":{"code":"conversation_busy","message":"busy","requestId":"req"}}""" }
+                    if (refuse) { code = refusal; """{"error":{"code":"conversation_busy","message":"busy","requestId":"req"}}""" }
                     else { media = "text/event-stream".toMediaType(); reply }
                 }
                 path == "/agent/conversations/fixture" ->
@@ -90,7 +92,7 @@ class RejectedMessageScreenDeviceTest {
         accessState().value = savedAccess
         originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
     }
-    private fun renderAndReject() {
+    private fun render() {
         compose.setContent {
             NuphosTheme {
                 CompositionLocalProvider(LocalAuthSession provides auth, LocalAgentStore provides store) {
@@ -99,6 +101,9 @@ class RejectedMessageScreenDeviceTest {
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Earlier answer").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun renderAndReject() {
+        render()
         compose.runOnIdle { assertTrue(store.session("fixture", "Fixture").send("Restart the pods")) }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("failed-submission").fetchSemanticsNodes().isNotEmpty() }
     }
@@ -111,6 +116,25 @@ class RejectedMessageScreenDeviceTest {
         compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Restart the pods")
         assertNull(store.session("fixture", "Fixture").error)
         assertEquals("Edit doesn't send", 1, posted.size)
+    }
+    @Test fun aChatWithAMessageNotSentIsKeptWhenManyOthersAreOpened() {
+        renderAndReject()
+        assertKeptAfterOpeningOtherChats()
+    }
+    @Test fun aChatWithADeliveryToCheckIsKeptWhenManyOthersAreOpened() {
+        refusal = 500
+        render()
+        compose.runOnIdle { assertTrue(store.session("fixture", "Fixture").send("Restart the pods")) }
+        compose.waitUntil(10_000) { store.session("fixture", "Fixture").runtimeRecoveryRequired }
+        assertKeptAfterOpeningOtherChats()
+    }
+    /** The store keeps 20 chats; this opens more than that. */
+    private fun assertKeptAfterOpeningOtherChats() = compose.runOnIdle {
+        val chat = store.session("fixture", "Fixture")
+        val first = store.session("other-0", "Other")
+        for (index in 1..25) store.session("other-$index", "Other")
+        assertNotSame("an idle chat is still let go", first, store.session("other-0", "Other"))
+        assertSame("the unsent message went with its chat", chat, store.session("fixture", "Fixture"))
     }
     @Test fun retrySendsTheSameMessageIdAndTheBubbleGoes() {
         renderAndReject()

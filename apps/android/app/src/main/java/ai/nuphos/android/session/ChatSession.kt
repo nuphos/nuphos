@@ -232,6 +232,8 @@ class ChatSession(
     private var submissionPending by mutableStateOf(false)
     /** Nothing in flight: a store may let it go without losing a reply or a send. */
     val idle: Boolean get() = !isStreaming && !submissionPending && queued.isEmpty()
+    /** A message not sent, or not known to be: only this chat holds it, so a store keeps the chat. */
+    val holdsUnsent: Boolean get() = rejectedSubmission != null || submissionUnproven
     private var replySubmissionPending = false
     private var repliedWaitKey: String? = null
     private var steeringPending by mutableStateOf(false)
@@ -1857,10 +1859,12 @@ class ChatSession(
                 throw e
             } catch (e: Exception) {
                 streamError = e
+            } finally {
+                // However a send ends, also cancelled to follow another run, it may still store the message.
+                if (!shouldResume && submissionUnproven) { submissionLanding?.cancel(); submissionLanding = landingWindow() }
             }
             val err = streamError
             if (err is CancellationException) return TurnResult.Aborted
-            if (!shouldResume && submissionUnproven) { submissionLanding?.cancel(); submissionLanding = landingWindow() }
             if (queuedByServer || err is SseClient.Failure.Queued) return TurnResult.Queued
             if (err is SseClient.Failure.BadStatus) {
                 if (pendingSubmission != null && !accepted && err.code >= 500) return TurnResult.Failed(Words(R.string.convtext_delivery_unconfirmed))

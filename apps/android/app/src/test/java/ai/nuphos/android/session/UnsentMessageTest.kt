@@ -9,6 +9,7 @@ import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -34,6 +35,8 @@ class UnsentMessageTest {
         var offline = false
         /** The answer to a send while the server is reachable. */
         var fails = false
+        /** A send gets no answer at all. */
+        var hangs = false
         var queueFails = false
         var pagesFail = false
         var took = Took.Nowhere
@@ -72,6 +75,7 @@ class UnsentMessageTest {
             if (takes && stored.none { it.id == id }) stored = stored + ChatMessage.user(text).copy(id = id)
             if (fails && took == Took.Queue) waiting = waiting + id
             if (fails) return flow { throw SseClient.Failure.BadStatus(500, UNCLEAR, UNCLEAR) }
+            if (hangs) return flow { awaitCancellation() }
             stored = stored + said("reply", ChatMessage.Role.Assistant)
             return reply("reply")
         }
@@ -401,6 +405,31 @@ class UnsentMessageTest {
             server.run = null
             pass(40_000)
             assertNotSent(chat)
+        }
+    }
+
+    @Test fun aSendCancelledToFollowAnotherRunIsStillWaitedFor() {
+        for (arrives in listOf(true, false)) {
+            val server = Server("codex").apply { hangs = true }
+            chat(server) { chat ->
+                send(chat)
+                val id = server.sent.single()
+                // The request has not stored the message yet when another run takes its place.
+                val stored = server.stored.last()
+                server.stored = server.stored.dropLast(1)
+                server.run = "another-run"
+                pass(10_000)
+                server.run = null
+                pass(5_000)
+                assertUnconfirmed(chat)
+                if (arrives) server.stored = server.stored + stored
+                pass(40_000)
+                if (arrives) {
+                    assertNull("a message the server has is called not sent", chat.rejectedSubmission)
+                    assertEquals(listOf(id), chat.messages.filter { it.text == TEXT }.map { it.id })
+                } else assertNotSent(chat)
+            }
+            again()
         }
     }
 
