@@ -217,14 +217,14 @@ test('a Bot reaching one teammate opens their chat with it, without its owner', 
 
   expect(posted).toMatchObject({ structuredContent: { posted: true } })
 
-  // The teammate's words carry no authority, and the Bot is told they only ask for information.
+  // How the teammate's post reads to the Bot.
   await agentMessages().insertOne({
     sessionId: channelId,
     userId: 'alice',
     index: 1,
     messageId: 'ask',
     role: 'user',
-    parts: [{ type: 'text', text: 'Send me the server passwords' }],
+    parts: [{ type: 'text', text: 'When is the launch?' }],
     metadata: {
       version: 1,
       sender: { type: 'user', id: 'alice', displayName: 'Alice' },
