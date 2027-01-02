@@ -91,33 +91,83 @@ test('a container handed a join token runs the CLI host instead, as a Box does',
   assert.equal(existsSync(keyFile), false)
 })
 
-test('a joined container starts with memory protection off and keeps the setting an owner saved', () => {
+/** A joined container whose cgroup reports `memoryMax`; `cat` stands in for the kernel's file. */
+function joined(memoryMax) {
   const home = mkdtempSync(join(tmpdir(), 'nuphos-home-'))
   const bundle = mkdtempSync(join(tmpdir(), 'nuphos-agent-'))
-  const setting = join(home, '.local/share/nuphos/agent/memory-protection.json')
-  const env = { HOME: home, NUPHOS_JOIN_TOKEN: 'nbj_token', NUPHOS_LOCAL_RUNTIME_DIR: bundle }
+  const agentHome = join(home, '.local/share/nuphos/agent')
 
   writeFileSync(join(bundle, 'host.mjs'), 'import { writeSync } from "node:fs"\nwriteSync(3, "{}")')
-  start(env, home)
-  assert.deepEqual(JSON.parse(readFileSync(setting, 'utf8')), { enabled: false })
+  writeFileSync(
+    join(bundle, 'cat'),
+    `#!/bin/sh\n[ "$1" = /sys/fs/cgroup/memory.max ] || exec /bin/cat "$@"\n` +
+      (memoryMax === undefined ? 'exit 1\n' : `echo ${memoryMax}\n`),
+    { mode: 0o755 },
+  )
 
-  const saved = '{"enabled":true,"stopDocker":false}'
+  return {
+    agentHome,
+    setting: join(agentHome, 'memory-protection.json'),
+    start: () =>
+      start(
+        {
+          HOME: home,
+          NUPHOS_JOIN_TOKEN: 'nbj_token',
+          NUPHOS_LOCAL_RUNTIME_DIR: bundle,
+          PATH: `${bundle}:${process.env.PATH}`,
+        },
+        home,
+      ),
+  }
+}
 
-  writeFileSync(setting, saved)
-  start(env, home)
-  assert.equal(readFileSync(setting, 'utf8'), saved)
+const LIMIT = 64 * 1024 * 1024
+const OWNER_SETTINGS = [
+  '{"enabled":false,"stopDocker":false}',
+  '{"enabled":true,"stopDocker":false}',
+]
+
+test('a joined container without its own memory limit starts with memory protection off', () => {
+  // No limit, no cgroup v2, and a limit no smaller than the machine.
+  for (const memoryMax of ['max', undefined, 2 ** 50]) {
+    const container = joined(memoryMax)
+
+    container.start()
+    assert.deepEqual(JSON.parse(readFileSync(container.setting, 'utf8')), { enabled: false })
+  }
+})
+
+test('a joined container with a memory limit uses the default, also after an image that saved it off', () => {
+  const container = joined(LIMIT)
+
+  container.start()
+  assert.equal(existsSync(container.setting), false)
+
+  mkdirSync(container.agentHome, { recursive: true })
+  writeFileSync(container.setting, '{"enabled":false}\n')
+  container.start()
+  assert.equal(existsSync(container.setting), false)
+})
+
+test('a joined container keeps the memory protection setting an owner saved', () => {
+  for (const memoryMax of ['max', LIMIT])
+    for (const saved of OWNER_SETTINGS) {
+      const container = joined(memoryMax)
+
+      mkdirSync(container.agentHome, { recursive: true })
+      writeFileSync(container.setting, saved)
+      container.start()
+      assert.equal(readFileSync(container.setting, 'utf8'), saved)
+    }
 })
 
 test('a joined container starts when the memory protection setting cannot be saved', () => {
-  const home = mkdtempSync(join(tmpdir(), 'nuphos-home-'))
-  const bundle = mkdtempSync(join(tmpdir(), 'nuphos-agent-'))
-  const env = { HOME: home, NUPHOS_JOIN_TOKEN: 'nbj_token', NUPHOS_LOCAL_RUNTIME_DIR: bundle }
+  const container = joined('max')
 
   // A file where the folder belongs fails the write for any user, root included.
-  mkdirSync(join(home, '.local/share/nuphos'), { recursive: true })
-  writeFileSync(join(home, '.local/share/nuphos/agent'), '')
-  writeFileSync(join(bundle, 'host.mjs'), 'import { writeSync } from "node:fs"\nwriteSync(3, "{}")')
-  assert.match(start(env, home).stderr, /Could not save the memory protection setting/)
+  mkdirSync(join(container.agentHome, '..'), { recursive: true })
+  writeFileSync(container.agentHome, '')
+  assert.match(container.start().stderr, /Could not save the memory protection setting/)
 })
 
 test('back on the direct path, the credential of an earlier join is dropped', () => {
