@@ -31,7 +31,7 @@ chain('bots2', [
   ...botChatDismissScenarios,
   ...botPersonaLimitScenarios,
   botBrowserScenario,
-  browserCommentScenario,
   browserSelfCloseScenario,
+  browserCommentScenario,
   runEndTraceScenario,
 ])
