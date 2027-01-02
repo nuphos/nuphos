@@ -49,12 +49,32 @@ enum AgentChatAPI {
     /// Sends one message from outside the chat screen: a notification reply.
     /// The server reads the history itself, queues behind a running turn, and
     /// keeps the turn going after this returns, so only the headers are awaited.
-    static func reply(token: String, teamId: String, sessionId: String, text: String) async throws {
+    /// iOS ends the app 30 seconds after a notification action, so every step
+    /// together gets less: the caller still has time to say the reply was not sent.
+    static func reply(
+        token: String, teamId: String, sessionId: String, text: String, within limit: Duration = .seconds(25)
+    ) async throws {
         let message = ChatMessage(role: .user, parts: [.text(.init(text: text, state: .done))])
         let request = try chatRequest(token: token, body: .init(
             id: sessionId, teamId: teamId, messages: [message], streamId: UUID().uuidString.lowercased()))
-        let (bytes, response) = try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request))
-        bytes.task.cancel()
+        let (answers, answer) = AsyncThrowingStream.makeStream(of: URLResponse.self)
+        let sending = Task {
+            do {
+                let sealed = try await TeamTextTransport.sealed(request)
+                // Opening the team key goes on past the limit; the reply must not go out after it.
+                try Task.checkCancellation()
+                let (bytes, response) = try await URLSession.shared.bytes(for: sealed)
+                bytes.task.cancel()
+                answer.yield(response)
+            } catch { answer.finish(throwing: error) }
+        }
+        let deadline = Task {
+            try await Task.sleep(for: limit)
+            sending.cancel()
+            answer.finish(throwing: URLError(.timedOut))
+        }
+        defer { deadline.cancel() }
+        let response = try await answers.first { _ in true }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         await TeamTextTransport.checkNotice(status)
         guard (200..<300).contains(status) else {
