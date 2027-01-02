@@ -36,7 +36,7 @@ export function portableDashboard(row: NuphosDashboard) {
     nextRefreshAt: _next,
     lastScheduledRefreshAt: _last,
     visibility: _visibility,
-    // Boards are not archived, so an imported copy is an ordinary, editable dashboard.
+    // A converted dashboard is not exported: its Board is.
     convertedAt: _converted,
     ...portable
   } = serializeDashboard(row)
