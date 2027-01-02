@@ -168,6 +168,10 @@
     <string name="shell_voice_transcribe_send">Transcribe and send</string>
     <string name="shell_voice_subscription">Voice input is included with a Nuphos subscription.</string>
     <string name="shell_voice_not_on_server">Voice input is not available on this server.</string>
+    <string name="shell_voice_transcription_quota_exhausted">The server’s voice transcription quota has been used up. Your recording wasn’t transcribed. Please type instead. You don’t need to upgrade your personal plan.</string>
+    <string name="shell_voice_transcription_busy">Voice input is busy. Wait a moment and try again.</string>
+    <string name="shell_voice_transcription_timeout">Voice transcription timed out. Please try again.</string>
+    <string name="shell_voice_transcription_unavailable">Voice transcription is temporarily unavailable. Please try again later.</string>
     <string name="shell_voice_prompt_save_failed">Could not save the prompt.</string>
     <string name="shell_voice_prompt">Transcription prompt</string>
     <string name="shell_voice_reset_prompt">Reset prompt</string>

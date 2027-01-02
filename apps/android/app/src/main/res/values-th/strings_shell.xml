@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">ถอดความแล้วส่ง</string>
     <string name="shell_voice_subscription">การป้อนด้วยเสียงรวมอยู่ในการสมัครใช้งาน Nuphos</string>
     <string name="shell_voice_not_on_server">เซิร์ฟเวอร์นี้ไม่รองรับการป้อนด้วยเสียง</string>
+    <string name="shell_voice_transcription_quota_exhausted">เซิร์ฟเวอร์ใช้โควตาการถอดเสียงเป็นข้อความหมดแล้ว ระบบยังไม่ได้ถอดเสียงที่บันทึกไว้ โปรดพิมพ์แทน คุณไม่จำเป็นต้องอัปเกรดแพ็กเกจส่วนตัว</string>
+    <string name="shell_voice_transcription_busy">การป้อนด้วยเสียงกำลังยุ่ง โปรดรอสักครู่แล้วลองอีกครั้ง</string>
+    <string name="shell_voice_transcription_timeout">การถอดเสียงเป็นข้อความหมดเวลา โปรดลองอีกครั้ง</string>
+    <string name="shell_voice_transcription_unavailable">การถอดเสียงเป็นข้อความไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งในภายหลัง</string>
     <string name="shell_voice_prompt_save_failed">บันทึกพรอมต์ไม่ได้</string>
     <string name="shell_voice_prompt">พรอมต์การถอดความ</string>
     <string name="shell_voice_reset_prompt">รีเซ็ตพรอมต์</string>

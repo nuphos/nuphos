@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">轉寫並傳送</string>
     <string name="shell_voice_subscription">語音輸入包含在 Nuphos 訂閱方案中。</string>
     <string name="shell_voice_not_on_server">此伺服器未提供語音輸入。</string>
+    <string name="shell_voice_transcription_quota_exhausted">伺服器的語音轉文字額度已用完。這段錄音未轉成文字，請改用打字。你不需要升級個人方案。</string>
+    <string name="shell_voice_transcription_busy">語音輸入目前忙碌中，請稍候再試。</string>
+    <string name="shell_voice_transcription_timeout">語音轉文字逾時，請再試一次。</string>
+    <string name="shell_voice_transcription_unavailable">語音轉文字暫時無法使用，請稍後再試。</string>
     <string name="shell_voice_prompt_save_failed">無法儲存提示詞。</string>
     <string name="shell_voice_prompt">轉寫提示詞</string>
     <string name="shell_voice_reset_prompt">重設提示詞</string>

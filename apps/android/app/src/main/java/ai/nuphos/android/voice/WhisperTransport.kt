@@ -35,9 +35,15 @@ class VoiceFailure(val status: Int, val code: String? = null) : IOException(when
     403 -> if (code == "ai_consent_required") "Confirm your AI sharing choice before using voice input."
         else "Your account does not have access to voice input in this team."
     413 -> "The recording is too long to transcribe. Record a shorter message."
-    429 -> "Voice input is busy. Wait a moment and try again."
-    503 -> if (code == "voice_unavailable") Words(R.string.shell_voice_not_on_server)
-        else "The recording couldn't be transcribed. Please try again."
+    429 -> Words(R.string.shell_voice_transcription_busy)
+    503 -> when (code) {
+        "voice_unavailable" -> Words(R.string.shell_voice_not_on_server)
+        "transcription_quota_exhausted" -> Words(R.string.shell_voice_transcription_quota_exhausted)
+        "transcription_busy" -> Words(R.string.shell_voice_transcription_busy)
+        "transcription_timeout" -> Words(R.string.shell_voice_transcription_timeout)
+        "transcription_unavailable" -> Words(R.string.shell_voice_transcription_unavailable)
+        else -> "The recording couldn't be transcribed. Please try again."
+    }
     else -> "Voice input failed. Check your connection and try again."
 }) {
     /** The team or the server has no voice input, so a recording could never be transcribed. */
