@@ -28,11 +28,28 @@ const quota = (usedPercent: number): RuntimeQuota => ({
   provider: 'claude-code',
   fetchedAt: '2026-11-19T10:00:00Z',
   available: true,
-  windows: [{ id: 'five_hour', label: '5-hour', usedPercent, resetsAt: soon() }],
+  windows: [{ id: 'five_hour', label: '5-hour', hours: 5, usedPercent, resetsAt: soon() }],
 })
+/** The width and model the backend sends with a window of this label. */
+const fields = (label: string) => {
+  const parts = label.split(' · ')
+  let hours = parts.includes('5-hour') ? 5 : undefined
+
+  if (parts.includes('Weekly')) hours = 168
+  const scope = parts.find((part) => part !== 'Weekly' && part !== '5-hour')
+
+  return hours ? { hours, scope } : {}
+}
+
 const windows = (...used: [string, string, number][]): RuntimeQuota => ({
   ...quota(0),
-  windows: used.map(([id, label, usedPercent]) => ({ id, label, usedPercent, resetsAt: soon() })),
+  windows: used.map(([id, label, usedPercent]) => ({
+    id,
+    label,
+    ...fields(label),
+    usedPercent,
+    resetsAt: soon(),
+  })),
 })
 
 async function render(node: ReturnType<typeof createElement>) {

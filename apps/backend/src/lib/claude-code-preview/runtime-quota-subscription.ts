@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { clampPercent, codexWindowLabel, onCodexCredits, unavailable } from './runtime-quota-shape'
+import { clampPercent, codexWindowWidth, onCodexCredits, unavailable } from './runtime-quota-shape'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { RuntimeQuota, RuntimeQuotaWindow } from './runtime-quota-shape'
@@ -43,11 +43,11 @@ const codexUsageSchema = z
   .passthrough()
 
 type ClaudeWindowKey = 'five_hour' | 'seven_day' | 'seven_day_opus' | 'seven_day_sonnet'
-const CLAUDE_WINDOWS: [ClaudeWindowKey, string][] = [
-  ['five_hour', '5-hour'],
-  ['seven_day', 'Weekly'],
-  ['seven_day_opus', 'Weekly · Opus'],
-  ['seven_day_sonnet', 'Weekly · Sonnet'],
+const CLAUDE_WINDOWS: [ClaudeWindowKey, Pick<RuntimeQuotaWindow, 'label' | 'hours' | 'scope'>][] = [
+  ['five_hour', { label: '5-hour', hours: 5 }],
+  ['seven_day', { label: 'Weekly', hours: 168 }],
+  ['seven_day_opus', { label: 'Weekly · Opus', hours: 168, scope: 'Opus' }],
+  ['seven_day_sonnet', { label: 'Weekly · Sonnet', hours: 168, scope: 'Sonnet' }],
 ]
 
 export function normalizeClaudeUsage(
@@ -60,13 +60,13 @@ export function normalizeClaudeUsage(
   if (!parsed.success) return unavailable(instance, fetchedAt, 'Unrecognized usage response')
   const windows: RuntimeQuotaWindow[] = []
 
-  for (const [key, label] of CLAUDE_WINDOWS) {
+  for (const [key, naming] of CLAUDE_WINDOWS) {
     const window = parsed.data[key]
 
     if (!window || typeof window.utilization !== 'number') continue
     windows.push({
       id: key,
-      label,
+      ...naming,
       usedPercent: clampPercent(window.utilization),
       resetsAt: window.resets_at ?? null,
     })
@@ -101,7 +101,7 @@ export function normalizeCodexUsage(
     if (!window || typeof window.used_percent !== 'number') continue
     windows.push({
       id,
-      label: codexWindowLabel(window.limit_window_seconds, fallback),
+      ...codexWindowWidth(window.limit_window_seconds, fallback),
       usedPercent: clampPercent(window.used_percent),
       resetsAt:
         typeof window.reset_after_seconds === 'number'

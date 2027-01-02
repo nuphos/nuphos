@@ -38,8 +38,14 @@ test('normalizes Claude usage windows', () => {
 
   expect(quota.available).toBe(true)
   expect(quota.windows).toEqual([
-    { id: 'five_hour', label: '5-hour', usedPercent: 38.3, resetsAt: '2026-09-15T14:30:00Z' },
-    { id: 'seven_day', label: 'Weekly', usedPercent: 12, resetsAt: null },
+    {
+      id: 'five_hour',
+      label: '5-hour',
+      hours: 5,
+      usedPercent: 38.3,
+      resetsAt: '2026-09-15T14:30:00Z',
+    },
+    { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: 12, resetsAt: null },
   ])
 })
 
@@ -63,8 +69,14 @@ test('normalizes Codex usage windows with relative resets', () => {
 
   expect(quota.plan).toBe('plus')
   expect(quota.windows).toEqual([
-    { id: 'primary', label: '5-hour', usedPercent: 61, resetsAt: '2026-09-15T12:10:00.000Z' },
-    { id: 'secondary', label: 'Weekly', usedPercent: 100, resetsAt: null },
+    {
+      id: 'primary',
+      label: '5-hour',
+      hours: 5,
+      usedPercent: 61,
+      resetsAt: '2026-09-15T12:10:00.000Z',
+    },
+    { id: 'secondary', label: 'Weekly', hours: 168, usedPercent: 100, resetsAt: null },
   ])
 })
 
@@ -84,7 +96,7 @@ test('an out-of-range Codex reset reads as no reset time', () => {
   )
 
   expect(quota.windows).toEqual([
-    { id: 'primary', label: '5-hour', usedPercent: 10, resetsAt: null },
+    { id: 'primary', label: '5-hour', hours: 5, usedPercent: 10, resetsAt: null },
   ])
 })
 
@@ -114,7 +126,13 @@ test("normalizes Grok's billing period", () => {
   ).toMatchObject({
     available: true,
     windows: [
-      { id: 'period', label: 'Weekly', usedPercent: 12.3, resetsAt: '2026-10-06T06:37:43Z' },
+      {
+        id: 'period',
+        label: 'Weekly',
+        hours: 168,
+        usedPercent: 12.3,
+        resetsAt: '2026-10-06T06:37:43Z',
+      },
     ],
   })
 })
@@ -142,6 +160,7 @@ test('reads a Grok period with no credit use yet as 0%', () => {
       {
         id: 'period',
         label: 'Weekly',
+        hours: 168,
         usedPercent: 0,
         resetsAt: '2026-11-24T06:37:43.943694+00:00',
       },
@@ -178,10 +197,18 @@ test("normalizes Antigravity's usage buckets", async () => {
       {
         id: 'gemini-5h',
         label: 'Gemini · 5-hour',
+        hours: 5,
+        scope: 'Gemini',
         usedPercent: 13.3,
         resetsAt: '2026-09-25T14:51:03Z',
       },
-      { id: 'gemini-weekly', label: 'Gemini · Weekly', usedPercent: 14.7 },
+      {
+        id: 'gemini-weekly',
+        label: 'Gemini · Weekly',
+        hours: 168,
+        scope: 'Gemini',
+        usedPercent: 14.7,
+      },
       { id: '3p-5h', usedPercent: 100, resetsAt: '2026-09-25T15:00:00Z' },
     ],
   })
@@ -239,7 +266,13 @@ test('an agent on your own computer reports what it already read', async () => {
   )
 
   expect(quota.windows).toEqual([
-    { id: 'seven_day', label: 'Weekly', usedPercent: 42, resetsAt: '2026-09-18T09:00:00Z' },
+    {
+      id: 'seven_day',
+      label: 'Weekly',
+      hours: 168,
+      usedPercent: 42,
+      resetsAt: '2026-09-18T09:00:00Z',
+    },
   ])
 })
 
@@ -402,7 +435,7 @@ test('normalizes the windows Hermes reports, one series per provider and label',
         plan: 'Plus',
         windows: [
           { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
-          { label: 'Weekly', used_percent: 120, resets_at: null },
+          { label: 'Weekly', hours: 168, used_percent: 120, resets_at: null },
         ],
       },
       fetchedAt,
@@ -420,7 +453,7 @@ test('normalizes the windows Hermes reports, one series per provider and label',
       hermes,
       {
         windows: [
-          { label: 'Weekly', used_percent: null },
+          { label: 'Weekly', hours: 168, used_percent: null },
           { label: 'Daily', used_percent: 5 },
         ],
       },
@@ -447,7 +480,7 @@ test('normalizes the OpenCode Go windows DeepSeek Harness reports', () => {
     ).windows,
   ).toMatchObject([
     { id: 'rolling', label: 'Rolling window', usedPercent: 3 },
-    { id: 'monthly', label: 'Monthly', usedPercent: 2 },
+    { id: 'monthly', label: 'Monthly', hours: 720, usedPercent: 2 },
   ])
   expect(normalizeOpenCodeGoUsage(dsh, { type: 'error' }, fetchedAt).available).toBe(false)
 })

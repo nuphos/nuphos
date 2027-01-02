@@ -79,8 +79,8 @@ const usage = (id: string, session: number, week: number): [string, RuntimeQuota
     fetchedAt: '2026-12-01T00:00:00.000Z',
     available: true,
     windows: [
-      { id: 'five_hour', label: '5-hour', usedPercent: session, resetsAt: null },
-      { id: 'seven_day', label: 'Weekly', usedPercent: week, resetsAt: null },
+      { id: 'five_hour', label: '5-hour', hours: 5, usedPercent: session, resetsAt: null },
+      { id: 'seven_day', label: 'Weekly', hours: 168, usedPercent: week, resetsAt: null },
     ],
   },
 ]

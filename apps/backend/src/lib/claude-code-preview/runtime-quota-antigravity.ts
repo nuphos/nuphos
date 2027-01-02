@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { clampPercent, unavailable } from './runtime-quota-shape'
 
 import type { RuntimeInstance } from './runtime-instances'
-import type { RuntimeQuota } from './runtime-quota-shape'
+import type { RuntimeQuota, RuntimeQuotaWindow } from './runtime-quota-shape'
 
 // `agy -p /usage --output-format json` answers with the quota buckets of the
 // signed-in account: Gemini and the third-party models each have a five-hour and
@@ -35,12 +35,12 @@ const antigravityUsageSchema = z
   })
   .passthrough()
 
-const ANTIGRAVITY_BUCKETS: Record<string, string> = {
-  'gemini-5h': 'Gemini · 5-hour',
-  'gemini-weekly': 'Gemini · Weekly',
-  'gemini-argon-wtu-weekly': 'Gemini Argon · Weekly',
-  '3p-5h': 'Claude & GPT · 5-hour',
-  '3p-weekly': 'Claude & GPT · Weekly',
+const ANTIGRAVITY_BUCKETS: Record<string, Pick<RuntimeQuotaWindow, 'label' | 'hours' | 'scope'>> = {
+  'gemini-5h': { label: 'Gemini · 5-hour', hours: 5, scope: 'Gemini' },
+  'gemini-weekly': { label: 'Gemini · Weekly', hours: 168, scope: 'Gemini' },
+  'gemini-argon-wtu-weekly': { label: 'Gemini Argon · Weekly', hours: 168, scope: 'Gemini Argon' },
+  '3p-5h': { label: 'Claude & GPT · 5-hour', hours: 5, scope: 'Claude & GPT' },
+  '3p-weekly': { label: 'Claude & GPT · Weekly', hours: 168, scope: 'Claude & GPT' },
 }
 
 export function normalizeAntigravityUsage(
@@ -55,9 +55,9 @@ export function normalizeAntigravityUsage(
   const windows = (parsed.data.command?.data?.groups ?? [])
     .flatMap((group) => group.buckets)
     .flatMap((bucket) => {
-      const label = ANTIGRAVITY_BUCKETS[bucket.id ?? '']
+      const naming = ANTIGRAVITY_BUCKETS[bucket.id ?? '']
 
-      if (!bucket.id || !label) return []
+      if (!bucket.id || !naming) return []
       const remaining = bucket.remaining_fraction ?? (bucket.reset_time ? 0 : undefined)
 
       if (remaining === undefined) return []
@@ -65,7 +65,7 @@ export function normalizeAntigravityUsage(
       return [
         {
           id: bucket.id,
-          label,
+          ...naming,
           usedPercent: clampPercent((1 - remaining) * 100),
           resetsAt: bucket.reset_time ?? null,
         },

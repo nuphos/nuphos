@@ -35,6 +35,7 @@ export function normalizeCursorUsage(
       {
         id: 'period',
         label: 'Billing cycle',
+        hours: 720,
         usedPercent: clampPercent(parsed.data.planUsage.totalPercentUsed),
         // A timestamp out of Date's range must read as no reset, never throw.
         resetsAt: end.getTime() > 0 ? end.toISOString() : null,

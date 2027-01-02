@@ -213,4 +213,82 @@ export const subscriptionUsageScenarios: Scenario[] = [
       }
     },
   },
+  {
+    name: 'Subscription usage charts an Antigravity runtime, whose weeks are one per model family',
+    run: async (page, stack) => {
+      const now = Date.now()
+      const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR).toISOString()
+      const deviceId = randomUUID()
+      const label = 'E2E usage antigravity'
+      const resetsAt = at(-3 * 24)
+      const bucket = (id: string, used: number) => ({
+        id,
+        remaining_fraction: 1 - used / 100,
+        reset_time: resetsAt,
+      })
+      const buckets = [bucket('gemini-weekly', 35), bucket('3p-weekly', 61)]
+      const forget = await computerWithUsage(
+        stack,
+        label,
+        deviceId,
+        undefined,
+        { seven_day: { utilization: 12, resets_at: resetsAt } },
+        {
+          antigravity: {
+            cli: { installed: true, loggedIn: true },
+            usage: { status: 'SUCCESS', command: { data: { groups: [{ buckets }] } } },
+            usageAt: at(0),
+          },
+        },
+      )
+      const owner = rest(stack, stack.token)
+      const { runtimes } = await owner<{
+        runtimes: { id: string; label: string; provider: string }[]
+      }>('GET', `/teams/${stack.teamId}/agent-runtimes`)
+      const runtime = runtimes.find((r) => r.id.includes(deviceId) && r.provider === 'antigravity')
+
+      if (!runtime) throw new Error('The Antigravity runtime is not listed')
+      seed(stack, [runtime.id], {
+        samples: Array.from({ length: 7 * 24 - 1 }, (_, h) => ({
+          runtimeId: runtime.id,
+          at: at(h + 1),
+          windows: [
+            { id: 'gemini-weekly', label: 'Gemini · Weekly', usedPercent: 20 },
+            { id: '3p-weekly', label: 'Claude & GPT · Weekly', usedPercent: 40 },
+          ],
+        })),
+        conversations: [{ sessionId: randomUUID(), title: 'Antigravity Task' }].map((row) => ({
+          ...row,
+          teamId: stack.teamId,
+          userId: runtime.id.split('_')[1],
+          runtimeId: runtime.id,
+        })),
+      })
+
+      try {
+        await page.reload()
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await openComputers(page)
+        await page
+          .getByRole('region', { name: 'Runtimes' })
+          .getByRole('button')
+          .filter({ hasText: label })
+          .filter({ hasText: 'Gemini' })
+          .click()
+        await page.waitForTimeout(1_000)
+        await page.screenshot({ path: `${artifacts}/subscription-usage-antigravity-light.png` })
+        // The tighter of the two weeks, as the runtime's "Week" line reads elsewhere.
+        const chart = page.getByRole('region', { name: 'Subscription usage' })
+
+        await chart.getByText('61%', { exact: true }).first().waitFor({ timeout: 30_000 })
+        await page.getByText('Back to app', { exact: true }).click()
+      } finally {
+        forget()
+        seed(stack, [runtime.id], null)
+      }
+    },
+  },
 ]
