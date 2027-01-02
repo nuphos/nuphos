@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { canReadBoard } from '@/lib/boards/visibility'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 import {
@@ -12,7 +11,11 @@ import {
 } from '@/models'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
-import { convertDashboards, parseArguments } from '../../../scripts/convert-dashboards-to-boards'
+import {
+  convertDashboard,
+  convertDashboards,
+  parseArguments,
+} from '../../../scripts/convert-dashboards-to-boards'
 
 import { headCode, resolveParams } from './exec/params'
 
@@ -49,8 +52,6 @@ const panel = (of: NuphosDashboard, code = 'emit(1)'): DashboardPanel => ({
 
 const shared = dashboard({ cadence: 'daily', nextRefreshAt: now })
 const personal = dashboard({ visibility: 'personal' })
-// Its creator is no longer a member of the team.
-const orphaned = dashboard({ visibility: 'personal', createdBy: new ObjectId().toHexString() })
 const empty = dashboard()
 const sharedPanel = panel(shared)
 // Added after `sharedPanel`, laid out before it.
@@ -63,7 +64,6 @@ shared.layout = [firstPanel, sharedPanel].map(({ _id }, y) => ({
   w: 6,
   h: 4,
 }))
-const personalPanel = panel(personal)
 const output = { kind: 'scalar' as const, title: 'Total', value: 7, unit: 'usd' as const }
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on MongoDB', () => {
@@ -80,8 +80,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       createdAt: now,
       updatedAt: now,
     })
-    await nuphosDashboards().insertMany([shared, personal, orphaned, empty])
-    await dashboardPanels().insertMany([sharedPanel, firstPanel, personalPanel, panel(orphaned)])
+    await nuphosDashboards().insertMany([shared, personal, empty])
+    await dashboardPanels().insertMany([sharedPanel, firstPanel, panel(personal)])
     await dashboardPanelSnapshots().insertOne({
       _id: new ObjectId(),
       teamId: TEAM,
@@ -152,37 +152,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
   const saved = () => boards().find({ teamId: TEAM.toHexString() }).toArray()
 
   test('a dry run writes nothing', async () => {
-    expect(await run(false)).toMatchObject({
-      converted: 2,
-      private: 1,
-      empty: 1,
-      'owner left': 1,
-      failed: 0,
-    })
+    expect(await run(false)).toMatchObject({ converted: 1, private: 1, empty: 1, failed: 0 })
     expect(await saved()).toEqual([])
     expect((await nuphosDashboards().findOne({ _id: shared._id }))?.cadence).toBe('daily')
     expect((await home()).panels).toHaveLength(3)
     expect((await home(EDITOR.toHexString())).panels).toHaveLength(2)
   })
 
-  test('converts a Dashboard once, with its last result, keeping a personal one private', async () => {
-    expect(await run(true)).toMatchObject({ converted: 2, private: 1, 'owner left': 1, failed: 0 })
+  test('converts a team Dashboard once, with its last result, and leaves the private one', async () => {
+    expect(await run(true)).toMatchObject({ converted: 1, private: 1, empty: 1, failed: 0 })
 
-    const all = await saved()
+    const [board, ...others] = await saved()
 
-    expect(all).toHaveLength(2)
-    const own = all.find((b) => b._id.equals(personal._id))!
-
-    expect(own.createdBy).toBe(EDITOR.toHexString())
-    expect(own.visibility).toBe('private')
-    for (const role of ['ADMINISTRATOR', 'EDITOR'] as const) {
-      expect(canReadBoard(own, { userId: new ObjectId().toHexString(), role }, true)).toBe(false)
-    }
-    const board = all.find((b) => b._id.equals(shared._id))!
-
-    expect(board.visibility).toBeUndefined()
-    expect(JSON.parse(board.items[1]!.dataJson)).toEqual({ output, ranAt: now.toISOString() })
-    expect(board.runners![0]!.cadence).toBe('daily')
+    expect(others).toEqual([])
+    expect(board!._id).toEqual(shared._id)
+    expect(JSON.parse(board!.items[1]!.dataJson)).toEqual({ output, ranAt: now.toISOString() })
+    expect(board!.runners![0]!.cadence).toBe('daily')
 
     const source = await nuphosDashboards().findOne({ _id: shared._id })
 
@@ -192,14 +177,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
 
     const boardId = shared._id.toHexString()
     const runnerFor = (script: string) =>
-      board.runners!.find((runner) => runner.code.includes(script))!.id
+      board!.runners!.find((runner) => runner.code.includes(script))!.id
     const first = runnerFor('emit("first")')
     const second = runnerFor('emit(1)')
     const moved = (itemId: string) => ({ boardId, itemId })
     const teamHome = await home()
     const editorHome = await home(EDITOR.toHexString())
 
-    // A pin of a panel the Dashboard no longer has stays as it was.
     expect(teamHome.panels).toEqual([pin(personal, keptPanel)])
     expect(teamHome.runners).toEqual([moved(second), moved(first)])
     expect(teamHome.grid!.map((at) => at.i)).toEqual([
@@ -216,9 +200,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
 
     // A Board deleted since is not brought back.
     await boards().deleteOne({ _id: shared._id })
-    expect(await run(true)).toMatchObject({ converted: 0, private: 0, empty: 1 })
-    expect(await saved()).toHaveLength(1)
-    await boards().deleteOne({ _id: personal._id })
+    expect(await run(true)).toMatchObject({ converted: 0, private: 1, empty: 1 })
+    expect(await saved()).toEqual([])
+  })
+
+  test('a Dashboard made private after it was listed is not converted', async () => {
+    const later = dashboard({ cadence: 'daily', nextRefreshAt: now })
+
+    await nuphosDashboards().insertOne(later)
+    await dashboardPanels().insertOne(panel(later))
+    await nuphosDashboards().updateOne({ _id: later._id }, { $set: { visibility: 'personal' } })
+
+    expect(await convertDashboard(later._id, true)).toBeNull()
+    expect(await saved()).toEqual([])
+    expect((await nuphosDashboards().findOne({ _id: later._id }))?.nextRefreshAt).toEqual(now)
+    await nuphosDashboards().deleteOne({ _id: later._id })
   })
 
   test('a failed Board write leaves the Dashboard as it was, and a rerun takes its latest', async () => {
