@@ -64,7 +64,7 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
                       "The signed-in runtime is not listed")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists,
                        "The signed-out runtime is listed")
-        attach(app, "signed-out-not-listed")
+        attachInBothAppearances(app, "signed-out-not-listed")
         newRuntime(app, on: "mac-mini", provider: "antigravity")
 
         let start = app.buttons["Sign In"]
@@ -157,7 +157,15 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
         if !choice.waitForExistence(timeout: 5), add.exists { add.tap() }
         XCTAssertTrue(choice.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
+        attachInBothAppearances(app, "new-runtime-\(device)")
         choice.tap()
+    }
+
+    private func attachInBothAppearances(_ app: XCUIApplication, _ name: String) {
+        XCUIDevice.shared.appearance = .dark
+        attach(app, "\(name)-dark")
+        XCUIDevice.shared.appearance = .light
+        attach(app, "\(name)-light")
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {

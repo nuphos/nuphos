@@ -165,10 +165,12 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
     private fun openSignedOut(id: String, deviceId: String, provider: String) {
         showRuntimes("new-runtime-$deviceId")
         compose.onNodeWithTag("runtime-row-$id").assertDoesNotExist()
-        shot("signed-out-not-listed-$deviceId")
+        shotInBothThemes("signed-out-not-listed-$deviceId")
         compose.onNodeWithTag("new-runtime-$deviceId").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("new-runtime-provider-$provider").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("new-runtime-provider-$provider").performScrollTo().performClick()
+        compose.onNodeWithTag("new-runtime-provider-$provider").performScrollTo()
+        shotInBothThemes("new-runtime-$deviceId")
+        compose.onNodeWithTag("new-runtime-provider-$provider").performClick()
     }
 
     private val signInRequired = """{"quotas":[
@@ -263,6 +265,13 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
         assertEquals(0, starts.get())
+    }
+
+    private fun shotInBothThemes(name: String) {
+        for (theme in listOf("dark", "light")) {
+            dark.value = theme == "dark"
+            shot("$name-$theme")
+        }
     }
 
     /** Into the run's additional test output, which CI uploads with the report. */
