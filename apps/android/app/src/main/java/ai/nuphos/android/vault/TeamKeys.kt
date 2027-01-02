@@ -133,12 +133,13 @@ object TeamKeys {
     }
 }
 
-/** Opens [state]'s keys with this phone's vault key; [unlock] gives that key, or null when the person declines. */
-suspend fun TeamKeyState.hold(teamId: String, deviceId: String?, unlock: suspend () -> ByteArray?): TeamKeys.Held {
+/** Opens this state's keys with the phone's vault key and checks them with [memory]; [unlock] gives that key, or null when the person declines. */
+suspend fun TeamKeyState.hold(teamId: String, deviceId: String?, memory: TeamKeyMemory, unlock: suspend () -> ByteArray?): TeamKeys.Held {
     val mine = recipients.any { it.deviceId == deviceId && it.approved }
     if (deviceId == null || !mine || versions.isEmpty()) return TeamKeys.Held(emptyMap(), TeamKeys.Missing.NoAccess)
     val privateKey = unlock() ?: return TeamKeys.Held(emptyMap(), TeamKeys.Missing.Locked)
-    return try { TeamKeys.Held(open(teamId, deviceId, privateKey)) }
+    return try { TeamKeys.Held(open(teamId, deviceId, privateKey, memory)) }
+    catch (_: TeamKeyUnproven) { TeamKeys.Held(emptyMap(), TeamKeys.Missing.NoAccess) }
     catch (_: TeamKeyUnusable) { TeamKeys.Held(emptyMap(), TeamKeys.Missing.Failed) }
     finally { privateKey.fill(0) }
 }

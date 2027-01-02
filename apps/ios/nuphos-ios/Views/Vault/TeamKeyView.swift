@@ -36,7 +36,7 @@ struct TeamKeyView: View {
             }
             if store.status != nil {
                 thisDevice
-                if store.status?.rotationRequired == true { rotation }
+                if store.status?.rotationRequired == true, store.access != .needsVersion { rotation }
                 requests
                 holders
             }
@@ -56,7 +56,10 @@ struct TeamKeyView: View {
         .refreshable { await store.load() }
         .navigationDestination(isPresented: $showVault) { VaultView(token: token, userId: userId) }
         .sheet(item: $approving) { recipient in
-            TeamKeyApproval(recipient: recipient) { run { try await store.approve(recipient) } }
+            TeamKeyApproval(recipient: recipient) {
+                try await store.approve(recipient, code: $0)
+                await store.load()
+            }
         }
     }
 
@@ -79,11 +82,17 @@ struct TeamKeyView: View {
                     action("Request access") { run { try await store.request() } }
                 case .waiting:
                     headline("This device is waiting for the team key.")
-                    note("Ask a team administrator to approve it and to check that they see this same fingerprint:")
-                    if let mine = store.mine {
-                        fingerprint(mine)
-                        action("Cancel request") { run { try await store.remove(mine) } }
+                    note("A team administrator approves it with this code, read from this screen:")
+                    if let code = store.code {
+                        Text(code).font(.system(size: 15, design: .monospaced)).foregroundStyle(Theme.heading)
+                            .textSelection(.enabled).accessibilityIdentifier("team-key-code")
                     }
+                    if let mine = store.mine { action("Cancel request") { run { try await store.remove(mine) } } }
+                case .needsVersion: needsVersion
+                case .unchecked:
+                    headline("This device was approved.")
+                    note("Unlock your Vault to check the team key.")
+                    action("Check the team key") { run { try await store.check() } }
                 case .holds:
                     headline("This device holds the team key.")
                 case .incomplete:
@@ -101,14 +110,13 @@ struct TeamKeyView: View {
     }
 
     private var rotation: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                headline("The team key needs a new version.").foregroundStyle(Theme.warning)
-                note("Rotate it in Nuphos on a computer that holds the team key.")
-            }
-            .padding(.vertical, 2)
-        }
-        .listRowBackground(Theme.surface)
+        Section { VStack(alignment: .leading, spacing: 6) { needsVersion }.padding(.vertical, 2) }
+            .listRowBackground(Theme.surface)
+    }
+
+    @ViewBuilder private var needsVersion: some View {
+        headline("The team key needs a new version.").foregroundStyle(Theme.warning)
+        note("Rotate it in Nuphos on a computer that holds the team key.")
     }
 
     @ViewBuilder private var requests: some View {
@@ -198,25 +206,29 @@ struct TeamKeyView: View {
     }
 }
 
-/// Asks the person to compare fingerprints. A sheet, since a system alert cannot hold the switch that has to be on first.
+/// Asks for the code the waiting device shows, and stays open with the reason when it was not approved.
 private struct TeamKeyApproval: View {
     let recipient: TeamKeyAPI.Recipient
-    let approve: () -> Void
+    let approve: (String) async throws -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var compared = false
+    @State private var code = ""
+    @State private var busy = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text(recipient.fingerprint)
-                        .font(.system(.title3, design: .monospaced)).foregroundStyle(Theme.heading)
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
-                        .accessibilityIdentifier("team-key-approval-fingerprint")
-                    Toggle("I compared it on \(recipient.name) and it matches.", isOn: $compared)
-                        .accessibilityIdentifier("team-key-compared")
+                    TextField("Code shown on \(recipient.name)", text: $code, axis: .vertical)
+                        .font(.system(.body, design: .monospaced)).foregroundStyle(Theme.heading)
+                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                        .accessibilityIdentifier("team-key-approval-code")
+                        .onChange(of: code) { error = nil }
+                    if let error {
+                        Text(error).foregroundStyle(Theme.attention).accessibilityIdentifier("team-key-approval-error")
+                    }
                 } header: {
-                    Text("Check that it shows this same fingerprint. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.")
+                    Text("Type the code \(recipient.name) shows while it waits. Read it on that device, or over your own SSH connection: a code from a message does not count. Approving gives it the team key, so it can read all end-to-end encrypted content in this team.")
                         .textCase(nil)
                 } footer: {
                     Text("You can’t undo what a device has already read. Removing it later stops future access only.")
@@ -230,11 +242,24 @@ private struct TeamKeyApproval: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Approve") { dismiss(); approve() }
-                        .disabled(!compared).accessibilityIdentifier("team-key-approve-confirm")
+                    Button("Approve", action: send)
+                        .disabled(busy || code.allSatisfy(\.isWhitespace)).accessibilityIdentifier("team-key-approve-confirm")
                 }
             }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func send() {
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await approve(code)
+                dismiss()
+            } catch VaultDeviceKey.Failure.cancelled {} catch { self.error = error.localizedDescription }
+        }
     }
 }

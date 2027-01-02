@@ -29,6 +29,11 @@ class VaultKeys(private val context: Context, userId: String) {
     private val alias = "nuphos.vault.$userId"
     private val file = File(context.noBackupFilesDir, "vault-device-${userId.filter { it.isLetterOrDigit() || it == '-' }}")
 
+    private val teamsFile = File("${file.path}-teams")
+
+    /** What this phone remembers of its teams' keys; [forget] drops it with the key they were wrapped for. */
+    val teams = TeamKeyMemory(teamsFile)
+
     fun available() = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
     fun device(): VaultDeviceId? = runCatching { file.readLines().let { VaultDeviceId(it[0], it[1]) } }.getOrNull()
@@ -63,6 +68,7 @@ class VaultKeys(private val context: Context, userId: String) {
 
     fun forget() {
         file.delete()
+        teamsFile.delete()
         runCatching { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(alias) }
     }
 

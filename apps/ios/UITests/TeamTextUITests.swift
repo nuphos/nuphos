@@ -19,7 +19,7 @@ final class TeamTextUITests: XCTestCase {
         requests = folder.appending(path: "team-text-\(UUID().uuidString).jsonl")
         var answers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         answers["GET /teams/\(teamId)"] = ["status": 200, "body": ["encryption": ["state": "on"]]]
-        answers["GET /teams/\(teamId)/vault/team-key"] = ["status": 200, "body": ["recipients": [], "versions": []]]
+        answers["GET /teams/\(teamId)/vault/team-key"] = ["status": 200, "body": ["recipients": [], "versions": [], "link": NSNull()]]
         answers["GET /agent/conversations/\(sessionId)"] = ["status": 200, "body": conversation()]
         try JSONSerialization.data(withJSONObject: answers).write(to: responses)
     }

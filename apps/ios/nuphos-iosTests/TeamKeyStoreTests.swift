@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import nuphos_ios
 
-/// Where a device stands with a team's key, and that an approval gives every version to the compared key only.
+/// Where a device stands with a team's key, and that an approval gives every version to the device whose code was typed only.
 /// The backend is a stand-in; the device's key is handed in, so no Keychain is needed.
 enum TeamKeyStoreTests {
     private static let team = "team-key-store"
@@ -51,8 +51,11 @@ enum TeamKeyStoreTests {
         let phone = Curve25519.KeyAgreement.PrivateKey()
         let laptop = Curve25519.KeyAgreement.PrivateKey()
         let keys = [1: Data(repeating: 1, count: 32), 2: Data(repeating: 2, count: 32)]
+        let link = try TeamKeyProof.link(keys, teamId: team)
         let meta = VaultDeviceKey.Meta(deviceId: "phone", publicKey: phone.publicKey.rawRepresentation)
-        let store = TeamKeyStore(token: team, teamId: team, userId: "u", loadMeta: { _ in meta })
+        var kept: String?
+        let memory = TeamKeyMemory(read: { kept }, write: { kept = $0 })
+        let store = TeamKeyStore(token: team, teamId: team, userId: "u", memory: memory, loadMeta: { _ in meta })
 
         func versions(_ held: [Int]) throws -> [[String: Any]] {
             try [1, 2].map { version in
@@ -60,9 +63,11 @@ enum TeamKeyStoreTests {
                 return ["version": version, "wraps": held.contains(version) ? [["recipientId": "r-phone", "wrapped": wrapped]] : []]
             }
         }
-        func access(_ recipients: [[String: Any]], _ versions: [[String: Any]], vault: String = "enrolled") async -> TeamKeyStore.Access {
+        func access(
+            _ recipients: [[String: Any]], _ versions: [[String: Any]], vault: String = "enrolled", link: Any? = link
+        ) async -> TeamKeyStore.Access {
             Backend.devices = [["id": "phone", "name": "phone", "publicKey": meta.publicKey.base64EncodedString(), "state": vault]]
-            Backend.status = ["recipients": recipients, "versions": versions]
+            Backend.status = ["recipients": recipients, "versions": versions, "link": link ?? NSNull()]
             await store.load()
             #expect(store.loadError == nil)
             return store.access
@@ -73,32 +78,105 @@ enum TeamKeyStoreTests {
         #expect(await access([], try versions([])) == .canRequest)
         #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
         #expect(store.requests.isEmpty)
-        // Whatever key the list has for this device, it shows the fingerprint of the one it holds.
+        let code = try #require(store.code)
+        // Whatever key the list has for this device, it shows the fingerprint and the code of the one it holds.
         #expect(await access([recipient("phone", laptop, "pending")], try versions([])) == .waiting)
         #expect(store.fingerprint(of: try #require(store.mine)) == VaultFormat.fingerprint(phone.publicKey.rawRepresentation))
+        #expect(store.code == code)
+        #expect(await access([recipient("phone", phone, "approved")], try versions([1, 2]), link: nil) == .needsVersion)
         #expect(await access([recipient("phone", phone, "approved")], try versions([1])) == .incomplete)
+
+        // Approved with its code, it opens and checks its copies once and holds the key from then on.
+        let secret = try #require(TeamKey.codeBytes(code).flatMap { TeamKey.secret(in: $0, for: meta.publicKey) })
+        func answered(_ secret: Data) throws -> [String: Any] {
+            let proof = try TeamKeyProof.confirm(keys, teamId: team, publicKey: meta.publicKey, secret: secret)
+            return recipient("phone", phone, "approved").merging(["confirm": ["version": 2, "proof": proof]]) { $1 }
+        }
+        #expect(await access([try answered(secret)], try versions([1, 2])) == .unchecked)
+        #expect(store.code == nil)
+        try await store.check { _ in phone }
+        await store.load()
+        #expect(store.access == .holds)
+
+        // An answer to another code leaves it without the key, and asking again shows a new code.
+        kept = nil
+        #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
+        let newCode = try #require(store.code)
+        #expect(newCode != code)
+        #expect(await access([try answered(secret)], try versions([1, 2])) == .unchecked)
+        await #expect(throws: VaultStore.Failure.self) { try await store.check { _ in phone } }
+        await store.load()
+        #expect(store.access == .incomplete)
+        #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
+        #expect(store.code != newCode)
+        try memory.accept(keys, teamId: team, publicKey: meta.publicKey, link: link, confirm: .init(
+            version: 2, proof: TeamKeyProof.confirm(keys, teamId: team, publicKey: meta.publicKey, secret: memory.secret(team))
+        ))
+
+        // A version after the one it took has to be checked. One it does not take leaves it without the key, until it
+        // takes one or asks anew.
+        let approved = [recipient("phone", phone, "approved")]
+        let taken = kept
+        let first = try TeamKeyMemory.Team(accepted: TeamKeyProof.accepted([1: keys[1]!]))
+        kept = String(decoding: try JSONEncoder().encode([team: first]), as: UTF8.self)
+        #expect(await access(approved, try versions([1, 2])) == .unchecked)
+        #expect(await access(approved, try versions([1, 2]), link: "another") == .unchecked)
+        await #expect(throws: VaultStore.Failure.self) { try await store.check { _ in phone } }
+        #expect(await access(approved, try versions([1, 2])) == .incomplete)
+        #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
+        #expect(await access(approved, try versions([1, 2])) == .unchecked)
+        try await store.check { _ in phone }
+        #expect(await access(approved, try versions([1, 2])) == .holds)
+        kept = taken
+        var broken = try versions([1, 2])
+        broken[1]["wraps"] = [["recipientId": "r-phone", "wrapped": "AAAA"]]
+        #expect(await access(approved, broken) == .holds)
+        await #expect(throws: VaultStore.Failure.self) { try await store.check { _ in phone } }
+        #expect(await access(approved, broken) == .incomplete)
+        try memory.accept(keys, teamId: team, publicKey: meta.publicKey, link: link, confirm: nil)
+        #expect(try memory.team(team).refused == nil)
+
         let asked = [recipient("phone", phone, "approved"), recipient("laptop", laptop, "pending"), recipient("recovery", laptop, "approved")]
         #expect(await access(asked, try versions([1, 2])) == .holds)
         #expect(store.holders.map(\.deviceId) == ["phone"])
 
-        let compared = try #require(store.requests.first)
-        #expect(compared.fingerprint == VaultFormat.fingerprint(laptop.publicKey.rawRepresentation))
-        try await store.approve(compared) { _ in phone }
-        struct Sent: Decodable { struct Wrap: Decodable { let version: Int; let wrapped: String }; let wraps: [Wrap] }
+        let waiting = try #require(store.requests.first)
+        let shown = Data([1, 2, 3, 4, 5])
+        let typed = TeamKey.code(publicKey: laptop.publicKey.rawRepresentation, secret: shown)
+        try await store.approve(waiting, code: typed.lowercased()) { _ in phone }
+        struct Sent: Decodable {
+            struct Wrap: Decodable { let version: Int; let wrapped: String }
+            struct Proofs: Decodable { let holder, confirm: String }
+            let wraps: [Wrap]; let proofs: Proofs
+        }
         let sent = try #require(Backend.approved)
         #expect(sent.path.hasSuffix("/recipients/r-laptop/approve"))
-        let opened = try JSONDecoder().decode(Sent.self, from: sent.body).wraps.map {
+        let body = try JSONDecoder().decode(Sent.self, from: sent.body)
+        let opened = try body.wraps.map {
             ($0.version, try TeamKey.unwrap($0.wrapped, teamId: team, version: $0.version, with: laptop))
         }
         #expect(Dictionary(uniqueKeysWithValues: opened) == keys)
+        #expect(try body.proofs.holder == TeamKeyProof.holder(keys, teamId: team, publicKey: laptop.publicKey.rawRepresentation))
+        #expect(try body.proofs.confirm
+            == TeamKeyProof.confirm(keys, teamId: team, publicKey: laptop.publicKey.rawRepresentation, secret: shown))
 
-        // A key swapped in after the person compared, and a request that is no longer waiting, get nothing.
+        // Another device's code, no code at all and a request that is no longer waiting give nothing, and none of
+        // them asks the person to unlock.
+        struct Asked: Error {}
         for swapped in [recipient("laptop", Curve25519.KeyAgreement.PrivateKey(), "pending"), recipient("laptop", laptop, "approved")] {
             Backend.approved = nil
-            Backend.status = ["recipients": [asked[0], swapped], "versions": try versions([1, 2])]
-            await #expect(throws: VaultStore.Failure.self) { try await store.approve(compared) { _ in phone } }
+            Backend.status = ["recipients": [asked[0], swapped], "versions": try versions([1, 2]), "link": link]
+            await #expect(throws: VaultStore.Failure.self) { try await store.approve(waiting, code: typed) { _ in throw Asked() } }
             #expect(Backend.approved == nil)
         }
+        Backend.status = ["recipients": asked, "versions": try versions([1, 2]), "link": link]
+        await #expect(throws: VaultStore.Failure.self) { try await store.approve(waiting, code: "2PRD") { _ in throw Asked() } }
+        #expect(Backend.approved == nil)
+
+        // A backend that says nothing about what ties the versions together is too old for this app.
+        Backend.status = ["recipients": asked, "versions": try versions([1, 2])]
+        await store.load()
+        #expect(store.loadError == String(localized: "Update the Nuphos server to use the team key on this device."))
         print("Team key store passed")
     }
 }

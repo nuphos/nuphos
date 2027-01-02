@@ -4,7 +4,7 @@ import Testing
 @testable import nuphos_ios
 
 private struct Stack: Decodable {
-    let port, token, userId, teamId, chat, words, sealed: String
+    let port, token, userId, teamId, chat, words, sealed, laptopCode: String
 
     /// The `team-key.json` that `scripts/e2e/android-team-key-stack.ts` writes.
     static let file = ProcessInfo.processInfo.environment["TEAM_KEY_STACK"]
@@ -15,7 +15,8 @@ private struct Stack: Decodable {
 @MainActor struct TeamKeyLiveTests {
     @Test(.enabled(if: Stack.file != nil, "needs a running stack: set TEST_RUNNER_TEAM_KEY_STACK to its team-key.json"))
     func aRealBackendAndTheDesktopVaultCodeAgree() async throws {
-        let stack = try JSONDecoder().decode(Stack.self, from: Data(contentsOf: URL(filePath: #require(Stack.file))))
+        let file = URL(filePath: try #require(Stack.file)), folder = file.deletingLastPathComponent()
+        let stack = try JSONDecoder().decode(Stack.self, from: Data(contentsOf: file))
         try #require(NuphosAPI.rememberOrigin("http://127.0.0.1:\(stack.port)", token: stack.token))
         // As the app does once its user accepts the notice; without it the backend refuses every read.
         let consent: [String: Any] = ["version": AccountAPI.aiConsentVersion, "accepted": true]
@@ -23,7 +24,9 @@ private struct Stack: Decodable {
         let key = Curve25519.KeyAgreement.PrivateKey()
         let publicKey = key.publicKey.rawRepresentation
         var meta: VaultDeviceKey.Meta?
-        let store = TeamKeyStore(token: stack.token, teamId: stack.teamId, userId: stack.userId) { _ in meta }
+        var kept: String?
+        let memory = TeamKeyMemory(read: { kept }, write: { kept = $0 })
+        let store = TeamKeyStore(token: stack.token, teamId: stack.teamId, userId: stack.userId, memory: memory) { _ in meta }
 
         // The first device of a person's Vault needs nobody's approval; then it can ask.
         await store.load()
@@ -35,11 +38,16 @@ private struct Stack: Decodable {
         try await store.request()
         await store.load()
         #expect(store.access == .waiting)
-        print("LIVE this phone asks, with fingerprint \(VaultFormat.fingerprint(publicKey))")
+        let code = try #require(store.code)
+        print("LIVE this phone asks, with the code \(code)")
+        try code.write(to: folder.appending(path: "phone-code"), atomically: true, encoding: .utf8)
 
-        // The administrator's computer approves it, and what that computer sealed opens here.
-        try await until("this phone holds the key", store) { store.access == .holds }
-        let keys = try #require(store.status).open(teamId: stack.teamId, deviceId: device.id, with: key)
+        // The administrator's computer approves it with that code, and what that computer sealed opens here.
+        try await until("this phone is approved", store) { store.access == .unchecked }
+        try await store.check { _ in key }
+        await store.load()
+        #expect(store.access == .holds)
+        let keys = try #require(store.status).open(teamId: stack.teamId, deviceId: device.id, with: key, memory: memory)
         let place = TeamEnvelope.Place(teamId: stack.teamId, kind: "message", recordId: "team-key-check", field: "text")
         let opened = try TeamEnvelope.open(stack.sealed, at: place) { keys[$0] ?? Data() }
         #expect(opened == stack.words)
@@ -47,8 +55,9 @@ private struct Stack: Decodable {
         // Then a teammate's computer asks, and this phone approves it. The stack checks that it opens the key.
         try await until("the teammate's computer asks", store) { !store.requests.isEmpty }
         let laptop = try #require(store.requests.first)
-        print("LIVE the teammate’s computer asks, with fingerprint \(laptop.fingerprint)")
-        try await store.approve(laptop) { _ in key }
+        print("LIVE the teammate’s computer asks, with the code \(stack.laptopCode)")
+        await #expect(throws: VaultStore.Failure.self) { try await store.approve(laptop, code: code) { _ in key } }
+        try await store.approve(laptop, code: stack.laptopCode) { _ in key }
         await store.load()
         #expect(store.requests.isEmpty)
         #expect(store.holders.contains { $0.id == laptop.id })
@@ -60,7 +69,7 @@ private struct Stack: Decodable {
         vault.encrypted = []
         vault.host = { teamId in
             guard let status = try? await TeamKeyAPI.status(token: stack.token, teamId: teamId) else { return .init(missing: .failed) }
-            return await status.hold(teamId: teamId, deviceId: device.id) { key }
+            return await status.hold(teamId: teamId, deviceId: device.id, memory: memory) { key }
         }
         defer {
             vault.lock()

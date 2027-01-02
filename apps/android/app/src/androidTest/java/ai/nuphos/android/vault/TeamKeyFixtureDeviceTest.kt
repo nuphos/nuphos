@@ -29,6 +29,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -71,7 +73,8 @@ import java.io.File
  *
  * [aRealBackendAndTheDesktopVaultCodeAgree] needs `scripts/e2e/android-team-key-stack.ts` instead: a build with
  * `-PnuphosDebugApiBaseUrl` on that backend, `adb reverse` for its port, and its `team-key.json` as the arguments
- * `teamKeyToken`, `teamKeyUser`, `teamKeyTeam`, `teamKeySealed` and `teamKeyWords`. Skipped without them.
+ * `teamKeyToken`, `teamKeyUser`, `teamKeyTeam`, `teamKeySealed`, `teamKeyWords` and `teamKeyLaptopCode`. The code
+ * the phone shows is logged as `team-key-code`, for the stack's `phone-code`. Skipped without them.
  */
 @RunWith(AndroidJUnit4::class)
 class TeamKeyFixtureDeviceTest {
@@ -85,6 +88,8 @@ class TeamKeyFixtureDeviceTest {
     private val teamKeys = mapOf(1 to ByteArray(32) { 1 }, 2 to ByteArray(32) { 2 })
     private val studio = VaultCrypto.generateDeviceKey()
     private val laptop = VaultCrypto.generateDeviceKey()
+    private val laptopSecret = byteArrayOf(1, 2, 3, 4, 5)
+    private val laptopCode = TeamKey.code(laptop.publicKey, laptopSecret)
     private lateinit var store: AgentStore
     private var dark by mutableStateOf(false)
     private var chat by mutableStateOf<String?>(null)
@@ -94,6 +99,7 @@ class TeamKeyFixtureDeviceTest {
     @Volatile private var phone: JSONObject? = null
     @Volatile private var state = TeamKeyState(
         listOf(recipient("studio", "Studio Mac", studio.publicKey, "approved")), teamKeys.keys.map { TeamKeyVersion(it) },
+        link = TeamKeyProof.link(teamKeys, team),
     )
     /** The backend answers nothing. */
     @Volatile private var down = false
@@ -104,14 +110,17 @@ class TeamKeyFixtureDeviceTest {
 
     private fun put(added: TeamKeyRecipient) { state = state.copy(recipients = state.recipients.filter { it.id != added.id } + added) }
 
-    /** What an administrator's computer does: the phone becomes a holder of every version. */
-    private fun approvePhone() {
+    /** What an administrator's computer does with the [code] the phone shows: the phone becomes a holder of every version. */
+    private fun approvePhone(code: String) {
         val mine = state.recipients.single { it.id == "phone" }
-        put(mine.copy(state = "approved"))
-        state = state.copy(versions = teamKeys.map { (v, key) ->
-            TeamKeyVersion(v, listOf(TeamKeyWrap("phone", TeamKey.wrap(key, team, v, VaultCrypto.fromB64(mine.publicKey)))))
-        })
+        val key = VaultCrypto.fromB64(mine.publicKey)
+        val secret = checkNotNull(TeamKey.secretIn(checkNotNull(TeamKey.codeBytes(code)), key)) { "$code is not the phone's code" }
+        put(mine.copy(state = "approved", confirm = TeamKeyProof.Confirm(teamKeys.size, TeamKeyProof.confirm(teamKeys, team, key, secret))))
+        state = state.copy(versions = copies(teamKeys, key))
     }
+
+    private fun copies(keys: Map<Int, ByteArray>, to: ByteArray) =
+        keys.map { (v, key) -> TeamKeyVersion(v, listOf(TeamKeyWrap("phone", TeamKey.wrap(key, team, v, to)))) }
 
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
@@ -125,7 +134,8 @@ class TeamKeyFixtureDeviceTest {
                     JSONObject().put("device", phone).toString()
                 }
                 "GET /vault/items" -> """{"items":[]}"""
-                "GET $base" -> Http.json.encodeToString(TeamKeyState.serializer(), state)
+                // Like the backend, it names the link also when there is none.
+                "GET $base" -> JSONObject(Http.json.encodeToString(TeamKeyState.serializer(), state)).put("link", state.link ?: JSONObject.NULL).toString()
                 "POST $base/recipients" -> {
                     assertEquals("d-phone", body!!.getString("deviceId"))
                     put(recipient("phone", "Pixel", VaultCrypto.fromB64(phone!!.getString("publicKey")), "pending", user.id))
@@ -218,8 +228,10 @@ class TeamKeyFixtureDeviceTest {
         }
     }
 
-    /** Sets up the phone's Vault from the page, asks for the key and has an administrator [approve] it. */
-    private fun hold(approve: () -> Unit = { synchronized(this) { approvePhone() } }) {
+    private fun shownCode() = compose.onNodeWithTag("team-key-code").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+
+    /** Sets up the phone's Vault from the page and asks for the key. */
+    private fun request() {
         awaitText(str(R.string.team_key_needs_vault))
         shot("1-needs-vault")
         click(R.string.team_key_open_vault)
@@ -231,19 +243,24 @@ class TeamKeyFixtureDeviceTest {
         shot("2-can-request")
         click(R.string.team_key_request)
         awaitTag("team-key-phone:Waiting")
-        val own = VaultCrypto.fromB64(checkNotNull(VaultKeys(context, user.id).device()).publicKey)
-        compose.onNodeWithText(VaultCrypto.fingerprint(own)).assertExists()
         shot("3-waiting")
-        approve()
+    }
+
+    /** Asks for the key, has an administrator [approve] the code shown and checks the answer on this phone. */
+    private fun hold(approve: (code: String) -> Unit = { synchronized(this) { approvePhone(it) } }) {
+        request()
+        approve(shownCode())
+        awaitTag("team-key-phone:Unchecked")
+        shot("3-approved")
+        click(R.string.team_key_check)
         awaitTag("team-key-phone:Holds")
     }
 
-    /** Approve does nothing until the box says the fingerprints were compared. */
-    private fun confirm(name: String? = null) {
-        compose.onNodeWithTag("team-key-approve-confirm").assertIsNotEnabled().performClick()
-        compose.onNodeWithTag("team-key-compared").performScrollTo().assertIsOff().performClick().assertIsOn()
-        assertTrue("approved before it was confirmed", approvals.isEmpty())
-        name?.let(::shot)
+    private fun approveWith(code: String, shown: String? = null) {
+        compose.onNodeWithTag("team-key-approval-code").performTextReplacement(code)
+        // What was wrong with the code before it is not said of this one.
+        compose.onNodeWithText(str(R.string.team_key_code_other)).assertDoesNotExist()
+        shown?.let(::shot)
         compose.onNodeWithTag("team-key-approve-confirm").assertIsEnabled().performClick()
     }
 
@@ -283,19 +300,29 @@ class TeamKeyFixtureDeviceTest {
         shot("0-no-key")
     }
 
-    @Test fun thisPhoneShowsTheFingerprintOfTheKeyItHolds() {
+    @Test fun thisPhoneShowsTheCodeOfTheKeyItHolds() {
         val held = VaultCrypto.generateDeviceKey().publicKey
         val listed = VaultCrypto.generateDeviceKey().publicKey
-        VaultKeys(context, user.id).store("d-phone", VaultCrypto.b64(held), ByteArray(0))
+        val keys = VaultKeys(context, user.id)
+        keys.store("d-phone", VaultCrypto.b64(held), ByteArray(0))
         phone = JSONObject().put("id", "d-phone").put("name", "Pixel").put("publicKey", VaultCrypto.b64(listed)).put("state", "enrolled")
         put(recipient("phone", "Pixel", listed, "pending", user.id))
         open("EDITOR")
         awaitTag("team-key-phone:Waiting")
-        compose.onNodeWithText(VaultCrypto.fingerprint(held)).assertExists()
-        synchronized(this) { approvePhone() }
-        awaitTag("team-key-phone:Holds")
+        val code = shownCode()
+        assertEquals(TeamKey.code(held, keys.teams.secret(team)), code)
+        // Coming back shows the same one: the administrator may be typing it.
+        put(recipient("phone", "Pixel again", listed, "pending", user.id))
+        awaitTag("team-key-phone:Waiting")
+        assertEquals(code, shownCode())
+        synchronized(this) {
+            put(state.recipients.single { it.id == "phone" }.copy(state = "approved"))
+            state = state.copy(versions = copies(teamKeys, listed))
+        }
+        awaitTag("team-key-phone:Unchecked")
         compose.onNodeWithText(VaultCrypto.fingerprint(held)).assertExists()
         compose.onNodeWithText(VaultCrypto.fingerprint(listed)).assertDoesNotExist()
+        shot("3-approved")
     }
 
     @Test fun thePhoneGetsTheKeyThenApprovesAnotherDevice() {
@@ -305,10 +332,19 @@ class TeamKeyFixtureDeviceTest {
         askFromLaptop()
         shot("4-request")
         compose.onNodeWithTag("team-key-approve:laptop").performScrollTo().performClick()
-        awaitText(VaultCrypto.fingerprint(laptop.publicKey))
+        awaitTag("team-key-approve-confirm")
         shot("5-approve")
-        confirm("5-approve-compared")
+        compose.onNodeWithTag("team-key-approve-confirm").assertIsNotEnabled()
+        // Another device's code is refused, and the dialog stays for the right one.
+        approveWith(TeamKey.code(studio.publicKey, laptopSecret))
+        awaitText(str(R.string.team_key_code_other))
+        shot("5-approve-other-code")
+        assertTrue("approved with another device's code", approvals.isEmpty())
+        approveWith(laptopCode, shown = "5-approve-code")
         await("the approval") { approvals.isNotEmpty() }
+        val proofs = approvals.single().getJSONObject("proofs")
+        assertEquals(TeamKeyProof.holder(teamKeys, team, laptop.publicKey), proofs.getString("holder"))
+        assertEquals(TeamKeyProof.confirm(teamKeys, team, laptop.publicKey, laptopSecret), proofs.getString("confirm"))
         val wraps = approvals.single().getJSONArray("wraps")
         assertEquals(teamKeys.size, wraps.length())
         for (i in 0 until wraps.length()) wraps.getJSONObject(i).let {
@@ -329,15 +365,53 @@ class TeamKeyFixtureDeviceTest {
         shot("8-load-failed")
     }
 
-    @Test fun aPhoneWithoutTheLatestVersionIsRemovedAndCanAskAgain() {
+    @Test fun aNewVersionIsCheckedAndOneItDoesNotTakeAsksAgain() {
         assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
         open("ADMINISTRATOR")
         hold()
-        synchronized(this) { state = state.copy(versions = state.versions + TeamKeyVersion(3)) }
+        val next = teamKeys + (3 to ByteArray(32) { 3 })
+        val own = VaultCrypto.fromB64(VaultKeys(context, user.id).device()!!.publicKey)
+        synchronized(this) { state = state.copy(versions = copies(next, own), link = TeamKeyProof.link(next, team)) }
+        askFromLaptop()
+        awaitTag("team-key-phone:Unchecked")
+        compose.onNodeWithTag("team-key-approve:laptop").assertDoesNotExist()
+        click(R.string.team_key_check)
+        awaitTag("team-key-phone:Holds")
+        synchronized(this) { state = state.copy(versions = copies(next + (4 to ByteArray(32) { 4 }), own)) }
+        awaitTag("team-key-phone:Unchecked")
+        click(R.string.team_key_check)
         awaitTag("team-key-phone:Incomplete")
         shot("9-incomplete")
         click(R.string.vault_remove)
         awaitTag("team-key-phone:CanRequest")
+    }
+
+    @Test fun aVersionWithoutALinkWaitsForTheNextOne() {
+        assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
+        open("EDITOR")
+        hold()
+        synchronized(this) { state = state.copy(link = null) }
+        awaitTag("team-key-phone:NeedsVersion")
+        shot("11-needs-version")
+    }
+
+    @Test fun aCodeThatWasNotAnsweredAsksAgainWithANewOne() {
+        assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
+        open("EDITOR")
+        request()
+        val code = shownCode()
+        synchronized(this) {
+            approvePhone(code)
+            put(state.recipients.single { it.id == "phone" }.copy(confirm = TeamKeyProof.Confirm(2, "AAAA")))
+        }
+        awaitTag("team-key-phone:Unchecked")
+        click(R.string.team_key_check)
+        awaitTag("team-key-phone:Incomplete")
+        click(R.string.vault_remove)
+        awaitTag("team-key-phone:CanRequest")
+        click(R.string.team_key_request)
+        awaitTag("team-key-phone:Waiting")
+        assertTrue("showed the same code again", shownCode() != code)
     }
 
     @Test fun aRealBackendAndTheDesktopVaultCodeAgree() {
@@ -350,7 +424,7 @@ class TeamKeyFixtureDeviceTest {
         shot("live-team-page")
         compose.onNodeWithTag("team-key").performClick()
         // The stack's administrator approves on their computer.
-        hold(approve = {})
+        hold(approve = { Log.i("team-key-code", it) })
         // Its teammate's computer then asks, and this phone approves it.
         val api = VaultApi(liveToken!!)
         var laptop: TeamKeyRecipient? = null
@@ -360,12 +434,13 @@ class TeamKeyFixtureDeviceTest {
         }
         val asking = laptop!!
         compose.onNodeWithTag("team-key-approve:${asking.id}").performScrollTo().performClick()
-        awaitText(VaultCrypto.fingerprint(VaultCrypto.fromB64(asking.publicKey)))
-        confirm("live-approve")
+        awaitTag("team-key-approve-confirm")
+        shot("live-approve")
+        approveWith(args.getString("teamKeyLaptopCode")!!)
         await("the approval") { runBlocking { api.teamKey(team) }.recipients.single { it.id == asking.id }.approved }
         // The approval unlocked the phone's vault key a moment ago: it opens what the Desktop code sealed.
         val keys = VaultKeys(context, user.id)
-        val teamKeys = runBlocking { api.teamKey(team) }.open(team, keys.device()!!.deviceId, keys.privateKey())
+        val teamKeys = runBlocking { api.teamKey(team) }.open(team, keys.device()!!.deviceId, keys.privateKey(), keys.teams)
         assertEquals(args.getString("teamKeyWords"), TeamEnvelope.open(teamKeys::getValue,
             TeamEnvelope.Place(team, "message", "team-key-check", "text"), args.getString("teamKeySealed")!!))
         shot("live-holders")
@@ -391,15 +466,15 @@ class TeamKeyFixtureDeviceTest {
         compose.runOnUiThread { chat = null; store.disposeForConsent() }
     }
 
-    @Test fun aKeySwappedAfterTheComparisonGetsNothing() {
+    @Test fun aRequestThatIsGoneGetsNothing() {
         assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
         open("ADMINISTRATOR")
         hold()
         askFromLaptop()
         compose.onNodeWithTag("team-key-approve:laptop").performScrollTo().performClick()
-        awaitText(VaultCrypto.fingerprint(laptop.publicKey))
-        synchronized(this) { put(recipient("laptop", "Hiro’s MacBook Air", VaultCrypto.generateDeviceKey().publicKey, "pending")) }
-        confirm()
+        awaitTag("team-key-approve-confirm")
+        synchronized(this) { state = state.copy(recipients = state.recipients.filter { it.id != "laptop" }) }
+        approveWith(laptopCode)
         awaitText(str(R.string.team_key_request_changed))
         shot("10-request-changed")
         assertTrue(approvals.isEmpty())

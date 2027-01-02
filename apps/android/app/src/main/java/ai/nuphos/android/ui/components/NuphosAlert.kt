@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * A two-button alert that asks before an action, as iOS's `.alert`: a title, a message, and
@@ -55,8 +57,11 @@ fun NuphosAlert(
     confirmEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        NuphosAlertCard(title, message, confirmText, dismissText, onConfirm, onDismiss, destructive, confirmModifier, confirmEnabled, content)
+    // Laid out above the keyboard, so the buttons stay on screen while something is typed in [content].
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.safeDrawingPadding()) {
+            NuphosAlertCard(title, message, confirmText, dismissText, onConfirm, onDismiss, destructive, confirmModifier, confirmEnabled, content)
+        }
     }
 }
 

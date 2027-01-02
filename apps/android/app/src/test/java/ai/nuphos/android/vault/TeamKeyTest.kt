@@ -5,6 +5,7 @@ import ai.nuphos.android.vault.TeamKey.Version
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -30,5 +31,18 @@ class TeamKeyTest {
         assertArrayEquals(ByteArray(32) { 2 }, keys[2])
         for (other in listOf("d2", "d3")) assertThrows(Exception::class.java) { TeamKey.open(team, other, recipients, versions, device.privateKey) }
         assertThrows(Exception::class.java) { TeamKey.open("64b5f1c2e4b0a1d2c3e4f502", "d1", recipients, versions, device.privateKey) }
+    }
+
+    @Test fun `a device's code is read back however it is typed`() {
+        val device = ByteArray(32) { 0xd0.toByte() }
+        val secret = byteArrayOf(1, 2, 3, 4, 5)
+        assertEquals("2PRD-4PP1-9E5J-638F-0410-6105", TeamKey.code(device, secret))
+        for (typed in listOf("2PRD-4PP1-9E5J-638F-0410-6105", " 2prd4ppl 9e5j638f\nO4iO 6lo5 ")) {
+            val bytes = checkNotNull(TeamKey.codeBytes(typed))
+            assertArrayEquals(secret, TeamKey.secretIn(bytes, device))
+            assertNull(TeamKey.secretIn(bytes, ByteArray(32) { 0xd1.toByte() }))
+        }
+        for (typed in listOf("", "2PRD-4PP1-9E5J-638F-0410-610", "2PRD-4PP1-9E5J-638F-0410-61055", "2PRD-4PP1-9E5J-638F-0410-610U"))
+            assertNull(TeamKey.codeBytes(typed))
     }
 }
