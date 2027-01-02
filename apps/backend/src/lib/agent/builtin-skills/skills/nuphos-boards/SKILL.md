@@ -28,6 +28,10 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID"
 - Keep credentials and private session data out of Board HTML and items. Everyone who can open the board can read them, and that is the whole team unless the board is private or shared with named members. Write self-contained HTML that can run without network access.
 - A row of in-page anchor links (`<a href="#sec-…">` chips) must stay visible while the page scrolls. Make it a direct child of the scrolling page, not inside a header that scrolls away, with `position:sticky;top:0`, an opaque background from the page's background variable, a `z-index` above the content, and `flex-wrap:nowrap;overflow-x:auto` (links `flex:none`) so it scrolls sideways on narrow screens instead of wrapping. Give each target a `scroll-margin-top` slightly taller than the row, for example `[id^="sec-"]{scroll-margin-top:56px}`, so its heading is not hidden under it.
 
+## Page design
+
+Design the page as a finished product, not a data dump. Put the answer and any action needed first; use charts or bars for comparisons and fold detail away. Use a clear type scale, spacing and thin dividers rather than boxing everything in cards; make it work on a phone. Define your own colour variables for light and `[data-theme=dark]`. Everything is inline: unlike chat artifacts, a Board cannot load CDNs or web fonts.
+
 ## Board page API
 
 A Board's HTML runs in a sandbox with no network, so it reads and writes its own items through `window.nuphos.board`. Use it instead of `fetch`. The calls act as the signed-in viewer and reach only that Board's items.
@@ -72,37 +76,6 @@ bash "$SCRIPT" "$TEAM_ID" DELETE "/$BOARD_ID/runners/$RUNNER_ID"
 - Create with `{"code":"...","cadence":"daily","credentialAccess":{"awsRoleIds":["..."]}}`; only `code` is required. Creating also creates the runner's empty item (`{}`), but does not run it: call `/run` once to fill it. `/run` answers 202 and the item changes when the run ends; `board_runner_running` (409) means one is already in flight.
 - A runner runs with the access of whoever last saved it, so saving one makes you its author. `credentialAccess` is checked against your own access and, in a conversation, against what the conversation holds; `null` on PATCH restores the default. Absent means what a new conversation gets.
 - Deleting a runner deletes its item. A Board holds up to 20 runners. Whoever can open the board can list its runners. Reading their code, saving, running or deleting one takes edit access to the board and an editor or administrator role, and a runner runs only while its author still has both.
-
-Starter page that shows every runner item as a number, a table or a bar chart, with its last error:
-
-```html
-<!doctype html><meta charset="utf-8">
-<style>body{font:14px system-ui;margin:16px}.card{border:1px solid #8884;border-radius:8px;padding:12px;margin:8px 0}
-.err{color:#c33}.big{font-size:28px;font-weight:600}table{border-collapse:collapse}td,th{padding:2px 8px;text-align:left}</style>
-<div id="root">Loading…</div>
-<script>
-const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-function view(out) {
-  if (typeof out !== 'object' || out === null) return `<div class="big">${esc(out)}</div>`
-  if (out.rows) return `<table><tr>${Object.keys(out.rows[0] ?? {}).map((k) => `<th>${esc(k)}</th>`).join('')}</tr>${
-    out.rows.map((r) => `<tr>${Object.values(r).map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`
-  if (out.bars) { const max = Math.max(1, ...out.bars.map((b) => b.value))
-    return out.bars.map((b) => `<div>${esc(b.label)} <svg width="200" height="10"><rect width="${200 * b.value / max}" height="10" fill="#4a7"/></svg> ${esc(b.value)}</div>`).join('') }
-  return `<pre>${esc(JSON.stringify(out, null, 2))}</pre>`
-}
-function render(items) {
-  const runs = items.filter((i) => 'ranAt' in i.data)
-  document.getElementById('root').innerHTML = runs.map(({ data }) => `<div class="card">
-    ${'output' in data ? view(data.output) : 'No data yet'}
-    ${data.error ? `<div class="err">${esc(data.error.kind)}: ${esc(data.error.message)}</div>` : ''}
-    <small>Updated ${esc(new Date(data.ranAt).toLocaleString())}</small></div>`).join('') || 'No runner has run yet.'
-}
-window.nuphos.board.items.list().then(render)
-window.nuphos.board.onChange(render)
-</script>
-```
-
-For this page, a runner emits a bare number or string, `{ rows: [{...}] }` for a table, or `{ bars: [{ label, value }] }` for a chart.
 
 ## Visibility
 
