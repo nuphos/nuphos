@@ -112,6 +112,10 @@ enum Whisper {
     static let promptKey = "whisper-prompt"
     static let defaultPrompt = "Nuphos, Claude Code, Codex, GitHub, Linear, Slack, Discord."
 
+    /// Which Chinese characters a transcript is written in, picked in Account.
+    static let chineseScriptKey = "whisper-chinese-script"
+    enum ChineseScript: String, CaseIterable { case auto, simplified, traditional }
+
     struct Failure: LocalizedError {
         let errorDescription: String?
         /// The team has no subscription (`402 subscription_required`): the subscription
@@ -146,11 +150,18 @@ enum Whisper {
         return request
     }
 
-    /// Whisper writes Mandarin in Simplified characters: kept when the first Chinese language the
-    /// app or the system lists is Simplified, else converted to Traditional.
-    static func chineseScript(_ text: String, preferred: [String] = Locale.preferredLanguages) -> String {
+    /// Whisper writes Mandarin in Simplified characters: converted to Traditional when the first
+    /// Chinese language the app or the system lists is Traditional, or, with none listed, in a
+    /// Traditional region. A Simplified or Traditional choice overrides that.
+    static func chineseScript(_ text: String, preferred: [String] = Locale.preferredLanguages,
+                              region: String? = Locale.current.region?.identifier,
+                              choice: ChineseScript = UserDefaults.standard.string(forKey: chineseScriptKey)
+                                  .flatMap(ChineseScript.init) ?? .auto) -> String {
+        if choice == .simplified { return text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text }
         let chinese = preferred.map { Locale.Language(identifier: $0) }.first { $0.languageCode == .chinese }
-        if chinese?.script == .hanSimplified { return text }
+        let traditional = choice == .traditional
+            || chinese.map { $0.script == .hanTraditional } ?? ["TW", "HK", "MO"].contains(region)
+        if !traditional { return text }
         return text.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? text
     }
 

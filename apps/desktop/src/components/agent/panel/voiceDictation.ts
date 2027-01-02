@@ -89,21 +89,50 @@ export function formatElapsed(ms: number): string {
   return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+export type ChineseScript = 'auto' | 'simplified' | 'traditional'
+
+const CHINESE_SCRIPT_KEY = 'nuphos.voiceChineseScript'
+
+export function chineseScriptPreference(): ChineseScript {
+  const stored =
+    typeof localStorage === 'undefined' ? null : localStorage.getItem(CHINESE_SCRIPT_KEY)
+
+  return stored === 'simplified' || stored === 'traditional' ? stored : 'auto'
+}
+
+export function setChineseScriptPreference(script: ChineseScript): void {
+  localStorage.setItem(CHINESE_SCRIPT_KEY, script)
+}
+
 /**
  * Whisper writes Mandarin in Simplified characters. Like the iOS and Android
- * apps, they are kept when the first Chinese language the app or the system
- * lists is Simplified, else converted to Traditional. The converter loads on
- * the first such take.
+ * apps, they are converted to Traditional when the first Chinese language the
+ * app or the system lists is Traditional, or, with none listed, in a Traditional
+ * region. A Simplified or Traditional preference overrides that. The converter
+ * loads on the first take that needs it.
  */
 export async function dictationText(
   { text, language }: { text: string; language: string | null },
   locale: string,
   preferred: readonly string[] = navigator.languages,
+  region?: string,
+  script: ChineseScript = chineseScriptPreference(),
 ): Promise<string> {
   if (language !== 'chinese') return text
+  if (script === 'simplified') {
+    const { Converter } = await import('opencc-js/t2cn')
+
+    return Converter({ from: 'tw', to: 'cn' })(text)
+  }
   const chinese = [locale, ...preferred].find((tag) => /^zh\b/i.test(tag))
 
-  if (chinese && matchLocale(chinese) === 'zh-CN') return text
+  const traditional =
+    script === 'traditional' ||
+    (chinese
+      ? matchLocale(chinese) === 'zh-TW'
+      : ['TW', 'HK', 'MO'].includes(region ?? (await window.api.appRegion())))
+
+  if (!traditional) return text
   const { Converter } = await import('opencc-js/cn2t')
 
   return Converter({ from: 'cn', to: 'tw' })(text)

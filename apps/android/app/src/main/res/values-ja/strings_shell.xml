@@ -183,4 +183,8 @@
     <string name="shell_step_up_email_body">この操作には最近のサインインが必要です。%1$s に送信された 6 桁のコードを入力してください。</string>
     <string name="shell_step_up_no_new_code">新しいコードは送信されていません。届いたばかりのコードがあればそれを入力するか、しばらくしてからもう一度お試しください。</string>
     <string name="shell_step_up_continue">続行</string>
+    <string name="shell_voice_chinese_characters">中国語の字体</string>
+    <string name="shell_voice_chinese_auto">自動</string>
+    <string name="shell_voice_chinese_simplified">簡体字</string>
+    <string name="shell_voice_chinese_traditional">繁体字</string>
 </resources>

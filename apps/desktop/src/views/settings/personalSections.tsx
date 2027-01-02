@@ -3,6 +3,10 @@ import { Sun as SunIcon, Moon as MoonIcon, Monitor as MonitorIcon } from 'lucide
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
+import {
+  chineseScriptPreference,
+  setChineseScriptPreference,
+} from '../../components/agent/panel/voiceDictation'
 import { AppSelect } from '../../components/ui/select'
 import { toast } from '../../components/ui/toast'
 import { UiIcon } from '../../components/ui/ui-icon'
@@ -14,6 +18,7 @@ import { TeamMembersView } from '../TeamMembersView'
 
 import { Field, SectionHeader } from './shared'
 
+import type { ChineseScript } from '../../components/agent/panel/voiceDictation'
 import type { ThemePreference } from '../../hooks/useTheme'
 import type { JournalChatTarget } from '../../lib/journalEvent'
 import type { LucideIcon } from 'lucide-react'
@@ -135,6 +140,33 @@ function AppIconPicker() {
   )
 }
 
+const CHINESE_SCRIPT_OPTIONS: { value: ChineseScript; label: string }[] = [
+  { value: 'auto', label: t('Auto') },
+  { value: 'simplified', label: t('Simplified') },
+  { value: 'traditional', label: t('Traditional') },
+]
+
+function ChineseScriptField() {
+  const [script, setScript] = useState(chineseScriptPreference)
+  const label = t('Chinese characters in voice input')
+
+  return (
+    <div className="mt-5">
+      <Field label={label}>
+        <AppSelect
+          value={script}
+          onValueChange={(next) => {
+            setChineseScriptPreference(next as ChineseScript)
+            setScript(next as ChineseScript)
+          }}
+          options={CHINESE_SCRIPT_OPTIONS}
+          ariaLabel={label}
+        />
+      </Field>
+    </div>
+  )
+}
+
 export function AppearanceSection() {
   const { preference, setPreference } = useTheme()
 
@@ -182,6 +214,7 @@ export function AppearanceSection() {
           />
         </Field>
       </div>
+      <ChineseScriptField />
       {isMac && <AppIconPicker />}
     </div>
   )
