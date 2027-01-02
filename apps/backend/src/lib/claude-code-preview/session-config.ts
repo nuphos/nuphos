@@ -248,7 +248,7 @@ async function applySessionConfig(
     return (await controlSessionConfig(client, attachment.openabSessionId, selection)).options
   })
 
-  await storeSessionConfig(
+  const effort = await storeSessionConfig(
     conversation.sessionId,
     conversation.teamId,
     attachment.openabSessionId,
@@ -264,7 +264,7 @@ async function applySessionConfig(
     by,
   )
 
-  return storedPick({ ...current, sessionConfig: options })
+  return { ...storedPick({ ...current, sessionConfig: options }), ...(effort ? { effort } : {}) }
 }
 
 async function withSessionClient<T>(
