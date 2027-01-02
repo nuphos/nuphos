@@ -26,7 +26,7 @@ def validate_manifest(xml, code, name):
     if (manifest.get('package') != 'ai.nuphos.android'
             or manifest.get(ANDROID + 'versionCode') != code
             or manifest.get(ANDROID + 'versionName') != name
-            or sdk is None or sdk.get(ANDROID + 'minSdkVersion') != '33'
+            or sdk is None or sdk.get(ANDROID + 'minSdkVersion') != '29'
             or sdk.get(ANDROID + 'targetSdkVersion') != '36'):
         raise ValueError('Built manifest does not match approved package, version or SDK values')
 
@@ -62,7 +62,7 @@ def main():
         'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
         'package_id': 'ai.nuphos.android',
         'version_code': code, 'version_name': args.version_name,
-        'min_sdk': 33, 'target_sdk': 36, 'signed': False,
+        'min_sdk': 29, 'target_sdk': 36, 'signed': False,
         'unsigned_sha256': hashlib.sha256(args.bundle.read_bytes()).hexdigest(),
     }
     args.output.write_text(json.dumps(metadata, indent=2) + '\n')

@@ -79,9 +79,9 @@ class ReleaseMetadataTest(unittest.TestCase):
                 release_metadata.validate_version('2', name)
 
     def test_actual_manifest_must_match(self):
-        xml = '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ai.nuphos.android" android:versionCode="2" android:versionName="1.2.3"><uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36"/></manifest>'
+        xml = '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ai.nuphos.android" android:versionCode="2" android:versionName="1.2.3"><uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/></manifest>'
         release_metadata.validate_manifest(xml, '2', '1.2.3')
-        for old, new in (('ai.nuphos.android', 'com.other'), ('Code="2"', 'Code="3"'), ('1.2.3', '1.2.4'), ('"33"', '"34"'), ('"36"', '"35"')):
+        for old, new in (('ai.nuphos.android', 'com.other'), ('Code="2"', 'Code="3"'), ('1.2.3', '1.2.4'), ('"29"', '"34"'), ('"36"', '"35"')):
             with self.subTest(new=new), self.assertRaises(ValueError):
                 release_metadata.validate_manifest(xml.replace(old, new), '2', '1.2.3')
 
@@ -119,7 +119,7 @@ class SigningTest(unittest.TestCase):
         with zipfile.ZipFile(self.bundle, 'w') as archive:
             archive.writestr('base/manifest/AndroidManifest.xml', b'test manifest')
             archive.writestr('base/dex/classes.dex', b'test payload')
-        self.metadata = {'source_commit': 'a' * 40, 'repository': 'nuphos/nuphos', 'run_id': '42', 'run_attempt': '1', 'package_id': 'ai.nuphos.android', 'version_code': 2, 'version_name': '1.2.3', 'min_sdk': 33, 'target_sdk': 36, 'unsigned_sha256': hashlib.sha256(self.bundle.read_bytes()).hexdigest(), 'signed': False}
+        self.metadata = {'source_commit': 'a' * 40, 'repository': 'nuphos/nuphos', 'run_id': '42', 'run_attempt': '1', 'package_id': 'ai.nuphos.android', 'version_code': 2, 'version_name': '1.2.3', 'min_sdk': 29, 'target_sdk': 36, 'unsigned_sha256': hashlib.sha256(self.bundle.read_bytes()).hexdigest(), 'signed': False}
         (source / 'metadata.json').write_text(json.dumps(self.metadata))
         self.env = {**os.environ, 'RUNNER_TEMP': str(self.directory), 'RELEASE_SHA': 'a' * 40, 'GITHUB_REPOSITORY': 'nuphos/nuphos', 'GITHUB_RUN_ID': '42', 'GITHUB_RUN_ATTEMPT': '1', 'VERSION_CODE': '2', 'VERSION_NAME': '1.2.3', 'ANDROID_UPLOAD_KEYSTORE_BASE64': base64.b64encode(self.key.read_bytes()).decode(), 'ANDROID_UPLOAD_STORE_PASSWORD': 'disposable-test-password', 'ANDROID_UPLOAD_KEY_PASSWORD': 'disposable-test-password', 'ANDROID_UPLOAD_KEY_ALIAS': 'upload', 'ANDROID_UPLOAD_CERT_SHA256': self.fingerprint}
 

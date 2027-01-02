@@ -13,6 +13,13 @@ testing track and changes no other platform's version. Once Play accepts the
 bundle, it publishes a GitHub Release for the tag, not marked as latest. The
 signed AAB also stays downloadable as an artifact.
 
+The release carries `Nuphos-Android-X.Y.Z-CODE.apk` for devices that cannot use
+Google Play. It is the universal APK Play generates from the bundle and signs
+with the app signing key, so it has the same signature as a Play install and
+each can update the other. If the download fails, the workflow warns and
+publishes the release without it; download the signed universal APK from Play
+Console's App bundle explorer and attach it with `gh release upload`.
+
 ## Automatic tag and dispatch
 
 `android-auto-release.yml` runs on every push to `main` (it can also be
@@ -116,7 +123,7 @@ and background notification delivery/navigation.
    Play received before this scheme (the last was 31).
 3. The build job runs Python and JVM tests, release lint and `bundleRelease`.
    Pinned bundletool validates the bundle and checks its actual package
-   `ai.nuphos.android`, requested versions, minSdk 33 and targetSdk 36. The
+   `ai.nuphos.android`, requested versions, minSdk 29 and targetSdk 36. The
    unsigned evidence artifact is available even if signing has not started.
 4. Review the exact source commit and build result before approving the
    `android-release` Environment job. Signing uses only the immutable unsigned
