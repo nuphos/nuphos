@@ -1,1 +1,13 @@
-{}
+{
+  "agentSessions.teams.zeaburProviders.credentials.list": "GET /agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/credentials",
+  "agentSessions.teams.zeaburProviders.projects.list": "GET /agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/projects",
+  "agentSessions.teams.zeaburProviders.servers.list": "GET /agent-sessions/:sessionId/teams/:teamId/zeabur-providers/:zeaburId/servers",
+  "teams.zeaburProviders.list": "GET /teams/:teamId/zeabur-providers",
+  "teams.zeaburProviders.create": "POST /teams/:teamId/zeabur-providers",
+  "teams.zeaburProviders.delete": "DELETE /teams/:teamId/zeabur-providers/:zeaburId",
+  "teams.zeaburProviders.access.list": "GET /teams/:teamId/zeabur-providers/:zeaburId/access",
+  "teams.zeaburProviders.access.put": "PUT /teams/:teamId/zeabur-providers/:zeaburId/access",
+  "teams.zeaburProviders.credentials.list": "GET /teams/:teamId/zeabur-providers/:zeaburId/credentials",
+  "teams.zeaburProjects.list": "GET /teams/:teamId/zeabur-providers/:zeaburId/projects",
+  "teams.zeaburServers.list": "GET /teams/:teamId/zeabur-providers/:zeaburId/servers"
+}
