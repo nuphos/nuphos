@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">Transcrire et envoyer</string>
     <string name="shell_voice_subscription">La saisie vocale est incluse dans l’abonnement Nuphos.</string>
     <string name="shell_voice_not_on_server">La saisie vocale n’est pas disponible sur ce serveur.</string>
+    <string name="shell_voice_transcription_quota_exhausted">Le quota de transcription vocale du serveur est épuisé. Votre enregistrement n’a pas été transcrit. Veuillez saisir votre texte au clavier. Vous n’avez pas besoin de passer à une offre personnelle supérieure.</string>
+    <string name="shell_voice_transcription_busy">La saisie vocale est occupée. Patientez un instant, puis réessayez.</string>
+    <string name="shell_voice_transcription_timeout">Le délai de transcription vocale a expiré. Veuillez réessayer.</string>
+    <string name="shell_voice_transcription_unavailable">La transcription vocale est temporairement indisponible. Veuillez réessayer plus tard.</string>
     <string name="shell_voice_prompt_save_failed">Impossible d’enregistrer le prompt.</string>
     <string name="shell_voice_prompt">Prompt de transcription</string>
     <string name="shell_voice_reset_prompt">Réinitialiser le prompt</string>

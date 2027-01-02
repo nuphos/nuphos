@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">文字起こしして送信</string>
     <string name="shell_voice_subscription">音声入力は Nuphos のサブスクリプションに含まれています。</string>
     <string name="shell_voice_not_on_server">このサーバーでは音声入力を利用できません。</string>
+    <string name="shell_voice_transcription_quota_exhausted">サーバーの音声文字起こしの利用枠を使い切りました。録音は文字起こしされていません。代わりにキーボードで入力してください。個人プランをアップグレードする必要はありません。</string>
+    <string name="shell_voice_transcription_busy">音声入力が混み合っています。少し待ってからもう一度お試しください。</string>
+    <string name="shell_voice_transcription_timeout">音声文字起こしがタイムアウトしました。もう一度お試しください。</string>
+    <string name="shell_voice_transcription_unavailable">音声文字起こしは一時的に利用できません。しばらくしてからもう一度お試しください。</string>
     <string name="shell_voice_prompt_save_failed">プロンプトを保存できませんでした。</string>
     <string name="shell_voice_prompt">文字起こしのプロンプト</string>
     <string name="shell_voice_reset_prompt">プロンプトをリセット</string>

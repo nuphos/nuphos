@@ -69,6 +69,31 @@ class WhisperTransportTest {
             }
         } finally { file.delete() }
     }
+    @Test fun backendTranscriptionErrorsUseFixedCopyWithoutRefusingVoiceAccess() = runTest {
+        val messages = mapOf(
+            "transcription_quota_exhausted" to "The server’s voice transcription quota has been used up. Your recording wasn’t transcribed. Please type instead. You don’t need to upgrade your personal plan.",
+            "transcription_busy" to "Voice input is busy. Wait a moment and try again.",
+            "transcription_timeout" to "Voice transcription timed out. Please try again.",
+            "transcription_unavailable" to "Voice transcription is temporarily unavailable. Please try again later.",
+            "transcription_failed" to "The recording couldn't be transcribed. Please try again.",
+            "unknown" to "The recording couldn't be transcribed. Please try again.",
+        )
+        val file = File.createTempFile("synthetic", ".m4a").apply { writeText("audio") }
+        try {
+            for ((code, message) in messages) {
+                val calls = SyntheticCalls(503, """{"error":{"code":"$code","message":"private provider detail"}}""")
+                val transport = NuphosWhisperTransport(calls)
+                val failure = runCatching { transport.transcribe(file, "fixture", "A", "") }
+                    .exceptionOrNull() as VoiceFailure
+                assertEquals(503, failure.status)
+                assertEquals(code, failure.code)
+                assertEquals(message, failure.message)
+                assertFalse(failure.refusesTeam)
+            }
+        } finally {
+            file.delete()
+        }
+    }
     @Test fun accessCheckAsksTheTeamsRouteAndAcceptsNoContent() = runTest {
         val calls = SyntheticCalls(204, "")
         NuphosWhisperTransport(calls).checkAccess("fixture-nuphos-token", "team-A")

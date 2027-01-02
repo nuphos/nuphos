@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">Transkripsikan dan kirim</string>
     <string name="shell_voice_subscription">Input suara sudah termasuk dalam langganan Nuphos.</string>
     <string name="shell_voice_not_on_server">Input suara tidak tersedia di server ini.</string>
+    <string name="shell_voice_transcription_quota_exhausted">Kuota transkripsi suara pada server sudah habis. Rekaman Anda belum ditranskripsikan. Silakan gunakan ketikan. Anda tidak perlu meningkatkan paket pribadi.</string>
+    <string name="shell_voice_transcription_busy">Input suara sedang sibuk. Tunggu sebentar, lalu coba lagi.</string>
+    <string name="shell_voice_transcription_timeout">Waktu untuk transkripsi suara habis. Silakan coba lagi.</string>
+    <string name="shell_voice_transcription_unavailable">Transkripsi suara untuk sementara tidak tersedia. Silakan coba lagi nanti.</string>
     <string name="shell_voice_prompt_save_failed">Tidak dapat menyimpan prompt.</string>
     <string name="shell_voice_prompt">Prompt transkripsi</string>
     <string name="shell_voice_reset_prompt">Setel ulang prompt</string>

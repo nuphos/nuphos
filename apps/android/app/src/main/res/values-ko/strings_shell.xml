@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">받아쓰고 보내기</string>
     <string name="shell_voice_subscription">음성 입력은 Nuphos 구독에 포함되어 있습니다.</string>
     <string name="shell_voice_not_on_server">이 서버에서는 음성 입력을 사용할 수 없습니다.</string>
+    <string name="shell_voice_transcription_quota_exhausted">서버의 음성 텍스트 변환 한도를 모두 사용했습니다. 녹음이 텍스트로 변환되지 않았습니다. 대신 직접 입력해 주세요. 개인 요금제를 업그레이드할 필요는 없습니다.</string>
+    <string name="shell_voice_transcription_busy">음성 입력 요청이 많습니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="shell_voice_transcription_timeout">음성 텍스트 변환 시간이 초과되었습니다. 다시 시도해 주세요.</string>
+    <string name="shell_voice_transcription_unavailable">음성 텍스트 변환을 일시적으로 사용할 수 없습니다. 나중에 다시 시도해 주세요.</string>
     <string name="shell_voice_prompt_save_failed">프롬프트를 저장할 수 없습니다.</string>
     <string name="shell_voice_prompt">받아쓰기 프롬프트</string>
     <string name="shell_voice_reset_prompt">프롬프트 초기화</string>

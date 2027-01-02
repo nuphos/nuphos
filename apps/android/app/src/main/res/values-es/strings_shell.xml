@@ -146,6 +146,10 @@
     <string name="shell_voice_transcribe_send">Transcribir y enviar</string>
     <string name="shell_voice_subscription">La entrada de voz está incluida en la suscripción de Nuphos.</string>
     <string name="shell_voice_not_on_server">La entrada de voz no está disponible en este servidor.</string>
+    <string name="shell_voice_transcription_quota_exhausted">Se ha agotado la cuota de transcripción de voz del servidor. Tu grabación no se ha transcrito. Escribe en su lugar. No necesitas cambiar a un plan personal superior.</string>
+    <string name="shell_voice_transcription_busy">La entrada de voz está ocupada. Espera un momento y vuelve a intentarlo.</string>
+    <string name="shell_voice_transcription_timeout">Se agotó el tiempo de espera de la transcripción de voz. Vuelve a intentarlo.</string>
+    <string name="shell_voice_transcription_unavailable">La transcripción de voz no está disponible temporalmente. Vuelve a intentarlo más tarde.</string>
     <string name="shell_voice_prompt_save_failed">No se pudo guardar el prompt.</string>
     <string name="shell_voice_prompt">Prompt de transcripción</string>
     <string name="shell_voice_reset_prompt">Restablecer prompt</string>
