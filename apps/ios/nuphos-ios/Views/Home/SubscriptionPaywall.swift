@@ -40,11 +40,13 @@ struct SubscriptionPaywall: View {
     @Environment(AuthSession.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     @State private var shop = PlanShop()
     /// Set once the prices are in as well.
     @State private var team: Team?
     @State private var admin: TeamMember?
-    @State private var selected = TeamPlan.recommended.id
+    /// A plan's ID, the recommended one at first; empty until the plans are in.
+    @State private var selected = ""
     /// The plan bought or restored here, which the team now has.
     @State private var current: String?
     /// The vCPUs of the plan the team pays for on the web, which only the web changes.
@@ -82,7 +84,7 @@ struct SubscriptionPaywall: View {
                                 .foregroundStyle(Theme.body)
                             features
                             VStack(spacing: 10) {
-                                ForEach(TeamPlan.all) { planCard($0) }
+                                ForEach(shop.plans.isEmpty ? TeamPlan.placeholders : shop.plans) { planCard($0) }
                             }
                             .padding(.top, 4)
                         }
@@ -170,7 +172,7 @@ struct SubscriptionPaywall: View {
                         Text(plan.name).font(.headline).foregroundStyle(Theme.heading)
                         if current == plan.id {
                             pill("Current plan")
-                        } else if plan.id == TeamPlan.recommended.id {
+                        } else if plan.recommended {
                             pill("Recommended")
                         }
                     }
@@ -198,7 +200,7 @@ struct SubscriptionPaywall: View {
     }
 
     private func webPlanCard(vcpus: Int) -> some View {
-        let plan = TeamPlan.all.first { $0.vcpus == vcpus }
+        let plan = shop.plans.first { $0.vcpus == vcpus }
         return HStack(spacing: Theme.Space.medium) {
             ZStack {
                 Circle().fill(Theme.success)
@@ -334,7 +336,7 @@ struct SubscriptionPaywall: View {
         case .otherTeam: return Text("This subscription belongs to another team.")
         case .notConfirmed: return Text("Couldn’t confirm the plan. Try again.")
         case .restored:
-            let plan = TeamPlan.all.first { $0.id == current }?.name ?? ""
+            let plan = shop.plans.first { $0.id == current }?.name ?? ""
             return Text("\(plan) restored. \(team?.name ?? "") is all set.")
         case .other(let message): return Text(message)
         }
@@ -375,20 +377,20 @@ struct SubscriptionPaywall: View {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
-    /// The team, its plan, its administrator when the viewer is not one, and the prices; tried
+    /// The team, its plan, its administrator when the viewer is not one, the plans and their prices; tried
     /// again until all are in, as the paywall can't sell without them.
     private func load() async {
         guard let token = auth.token else { return }
         while !Task.isCancelled {
             do {
-                async let priced: Void = shop.loadPrices()
                 async let usage: Usage = WorkspaceAPI.request("teams/\(teamId)/computer-usage", token: token)
                 guard let found = try await NuphosAPI.teams(token: token).first(where: { $0.id == teamId }) else {
                     throw URLError(.fileDoesNotExist)
                 }
                 let plan = try await usage
                 // Without billing, nothing bought here could reach the team.
-                guard plan.billingUrl != nil else { throw URLError(.resourceUnavailable) }
+                guard let billing = plan.billingUrl.flatMap(URL.init(string:)) else { throw URLError(.resourceUnavailable) }
+                try await shop.loadPlans(from: billing, locale: locale)
                 if plan.planSource == "stripe" {
                     webVcpus = plan.limitVcpus ?? 0
                     team = found
@@ -398,7 +400,8 @@ struct SubscriptionPaywall: View {
                     admin = try await NuphosAPI.teamMembers(token: token, teamId: teamId, includeRemoved: false)
                         .first { $0.role == TeamRole.administrator.rawValue }
                 }
-                try await priced
+                try await shop.loadPrices()
+                selected = (shop.plans.first(where: \.recommended) ?? shop.plans.first)?.id ?? ""
                 team = found
                 return
             } catch {

@@ -195,6 +195,12 @@ final class VoiceInputUITests: XCTestCase {
         "ai.nuphos.ios.plan.starter.monthly": "$20.00", "ai.nuphos.ios.plan.pro.monthly": "$50.00", "ai.nuphos.ios.plan.scale.monthly": "$100.00",
     ]
 
+    private static let plans: [[String: Any]] = [
+        ["appleProductId": "ai.nuphos.ios.plan.starter.monthly", "name": "Starter", "detail": "4 vCPU computer", "vcpus": 4, "recommended": false],
+        ["appleProductId": "ai.nuphos.ios.plan.pro.monthly", "name": "Pro", "detail": "8 + 4 vCPU computers", "vcpus": 12, "recommended": true],
+        ["appleProductId": "ai.nuphos.ios.plan.scale.monthly", "name": "Scale", "detail": "3 × 8 vCPU computers", "vcpus": 24, "recommended": false],
+    ]
+
     /// Opens a chat of a team and taps the microphone. `store` stands in for the App Store; a
     /// member who is not an `admin` has Jordan Lee as the team's admin; `planSource` is where
     /// the team's Pro plan is billed, none by default; `billing` is how billing answers an App
@@ -207,6 +213,7 @@ final class VoiceInputUITests: XCTestCase {
         usage["billingUrl"] = "https://api.preview.invalid/billing"
         var responses: [String: Any] = [
             "GET /teams/\(team)/computer-usage": ["status": 200, "body": usage],
+            "GET /billing/plans": ["status": 200, "body": ["plans": Self.plans]],
             "POST /billing/teams/\(team)/apple/transactions": ["status": billing, "body": ["source": "apple", "vcpus": 12]],
             "GET /teams/\(team)/voice-transcriptions/access": ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]],
             "GET /teams": ["status": 200, "body": ["teams": [["id": team, "name": "Acme Inc.", "isOwner": admin, "role": admin ? "ADMINISTRATOR" : "EDITOR"]]]],

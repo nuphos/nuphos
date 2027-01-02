@@ -1,25 +1,28 @@
 import StoreKit
 import SwiftUI
 
-/// A team plan: one auto-renewing monthly App Store subscription each, priced by the App Store.
-/// To buy one in a debug run, choose `apps/ios/Nuphos.storekit` as the Run scheme's StoreKit configuration.
-struct TeamPlan: Identifiable {
-    let id: String
+/// A team plan as billing sells it: one auto-renewing monthly App Store subscription each, priced
+/// by the App Store. To buy one in a debug run, choose `apps/ios/Nuphos.storekit` as the Run
+/// scheme's StoreKit configuration.
+struct TeamPlan: Decodable, Identifiable {
+    let appleProductId: String
     let name: String
-    let detail: LocalizedStringKey
+    /// In the language the plans were asked for in.
+    let detail: String
     /// The team's vCPU limit on this plan, the same on every platform.
     let vcpus: Int
+    let recommended: Bool
 
-    static let all = [
-        TeamPlan(id: "ai.nuphos.ios.plan.starter.monthly", name: "Starter", detail: "4 vCPU computer", vcpus: 4),
-        TeamPlan(id: "ai.nuphos.ios.plan.pro.monthly", name: "Pro", detail: "8 + 4 vCPU computers", vcpus: 12),
-        TeamPlan(id: "ai.nuphos.ios.plan.scale.monthly", name: "Scale", detail: "3 × 8 vCPU computers", vcpus: 24),
-    ]
-    static let recommended = all[1]
+    var id: String { appleProductId }
+
+    /// Stand in, redacted, until billing has answered.
+    static let placeholders = (1...3).map {
+        TeamPlan(appleProductId: "\($0)", name: "Starter", detail: "4 vCPU computer", vcpus: 0, recommended: false)
+    }
 }
 
-/// The App Store side of the paywall: prices, a purchase and a restore, each applied to the team
-/// by billing.
+/// The plans billing sells, and the App Store side of the paywall: prices, a purchase and a
+/// restore, each applied to the team by billing.
 @Observable
 final class PlanShop {
     /// `purchased` carries the App Store transaction ID; `otherTeam` means nothing was bought, as
@@ -29,10 +32,19 @@ final class PlanShop {
     /// say, so the transaction stays unfinished and is delivered again at the next launch.
     enum Delivery { case applied, otherTeam, unconfirmed }
 
+    /// Smallest first; empty until billing has answered.
+    private(set) var plans: [TeamPlan] = []
     /// Each plan's price as the App Store shows it, by product ID; empty until all are known.
     private(set) var prices: [String: String] = [:]
     private var products: [String: Product] = [:]
 
+    func loadPlans(from billing: URL, locale: Locale) async throws {
+        struct Sold: Decodable { let plans: [TeamPlan] }
+        let url = billing.appending(path: "plans").appending(queryItems: [URLQueryItem(name: "lang", value: locale.identifier(.bcp47))])
+        plans = try await JSONDecoder().decode(Sold.self, from: URLSession.shared.data(from: url).0).plans
+    }
+
+    /// The prices of `plans`.
     func loadPrices() async throws {
         #if DEBUG
         if let preview = PreviewStore.current {
@@ -40,8 +52,8 @@ final class PlanShop {
             return
         }
         #endif
-        let found = try await Product.products(for: TeamPlan.all.map(\.id))
-        guard found.count == TeamPlan.all.count else { throw StoreKitError.notAvailableInStorefront }
+        let found = try await Product.products(for: plans.map(\.id))
+        guard !plans.isEmpty, found.count == plans.count else { throw StoreKitError.notAvailableInStorefront }
         products = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
         prices = products.mapValues(\.displayPrice)
     }
@@ -65,7 +77,7 @@ final class PlanShop {
         #endif
         guard let product = products[id], let token = Self.token(teamId) else { throw StoreKitError.notAvailableInStorefront }
         for await case .verified(let owned) in StoreKit.Transaction.currentEntitlements
-        where TeamPlan.all.contains(where: { $0.id == owned.productID }) && owned.appAccountToken != token {
+        where owned.appAccountToken != token {
             return .otherTeam
         }
         switch try await product.purchase(options: [.appAccountToken(token)]) {
@@ -83,8 +95,7 @@ final class PlanShop {
         if let preview = PreviewStore.current { return preview.restore.map { ($0, 1) } }
         #endif
         try await AppStore.sync()
-        for await case .verified(let transaction) in StoreKit.Transaction.currentEntitlements
-        where TeamPlan.all.contains(where: { $0.id == transaction.productID }) {
+        for await case .verified(let transaction) in StoreKit.Transaction.currentEntitlements {
             return (transaction.productID, transaction.id)
         }
         return nil
