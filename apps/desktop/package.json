@@ -24,7 +24,7 @@
     "electron-chrome-extensions": "4.10.0",
     "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
-    "posthog-node": "^5.35.2",
+    "posthog-node": "^6.0.0",
     "undici": "^7.30.5"
   },
   "devDependencies": {
