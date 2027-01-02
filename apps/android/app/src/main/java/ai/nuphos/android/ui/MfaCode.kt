@@ -6,6 +6,7 @@ import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.AccountApi
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.Passkeys
 import ai.nuphos.android.data.StepUp
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.login.LoginMetrics
@@ -209,7 +210,7 @@ fun StepUpDialogHost() {
             submitLabel = stringResource(R.string.shell_step_up_continue),
             onSubmit = { StepUp.submit(it) },
             onDismiss = { StepUp.cancel() },
-            passkey = if (activity != null) ({ StepUp.submitPasskey(activity) }) else null,
+            passkey = if (activity != null && Passkeys.available(activity)) ({ StepUp.submitPasskey(activity) }) else null,
             recoveryText = stringResource(R.string.shell_two_factor_recovery_body),
         )
     }

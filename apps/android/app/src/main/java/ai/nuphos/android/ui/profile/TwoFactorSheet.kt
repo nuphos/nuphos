@@ -142,7 +142,7 @@ fun TwoFactorSheet(onDismiss: () -> Unit) {
                                 }
                             }
                         }
-                        if (activity != null) {
+                        if (activity != null && Passkeys.available(activity)) {
                             InsetDivider()
                             // A session without a recent code is asked for one first (data/StepUp.kt).
                             InsetActionRow(stringResource(R.string.profile_two_factor_add_passkey), IosColor.link) {

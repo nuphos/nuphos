@@ -1,12 +1,16 @@
 package ai.nuphos.android.data
 
 import android.app.Activity
+import android.content.Context
+import android.os.Build
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailabilityLight
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -18,6 +22,9 @@ import kotlinx.serialization.json.JsonObject
  * nuphos.ai/.well-known/assetlinks.json.
  */
 object Passkeys {
+    /** Before Android 14, Credential Manager reaches passkeys only through Google Play services. */
+    fun available(context: Context): Boolean = Build.VERSION.SDK_INT >= 34 || hasPlayServices(context)
+
     /** A passkey's answer to `options`, as `AuthenticationResponseJSON`. */
     suspend fun answer(activity: Activity, options: JsonObject): JsonElement {
         val request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(requestJson = options.toString())))
@@ -36,3 +43,7 @@ object Passkeys {
         return Http.json.parseToJsonElement(created)
     }
 }
+
+/** Push and, before Android 14, passkeys need it; many phones sold in China have none. */
+fun hasPlayServices(context: Context): Boolean =
+    GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
