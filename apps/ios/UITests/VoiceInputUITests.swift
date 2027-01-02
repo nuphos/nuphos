@@ -29,6 +29,36 @@ final class VoiceInputUITests: XCTestCase {
         XCTAssertFalse(input.exists, "Send left the transcription in the input")
     }
 
+    /// Account → Voice input picks the Chinese characters, and the next take is written in them.
+    func testPickingTraditionalChineseWritesTheTakeInIt() throws {
+        let app = try launch([
+            "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": ["status": 204],
+            "POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions": ["status": 200, "body": ["text": "我们用 GitHub 发布软件", "language": "chinese"]],
+        ])
+        app.terminate()
+        app.launchArguments += ["-whisper-chinese-script", "traditional"]
+        app.launch()
+
+        app.buttons["Account"].firstMatch.tap()
+        app.buttons["Voice input"].firstMatch.tap()
+        let picker = app.descendants(matching: .any)["voice.chineseScript"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10), "Voice input settings has no Chinese characters choice")
+        snap(app, "voice-chinese-1-setting")
+        picker.tap()
+        XCTAssertTrue(app.buttons["Simplified"].waitForExistence(timeout: 5), "The choices did not open")
+        snap(app, "voice-chinese-2-choices")
+
+        app.terminate()
+        app.launch()
+        app.staticTexts["release-planning"].firstMatch.tap()
+        let stop = app.buttons["Finish voice input"]
+        startRecording(app, mic: app.buttons["Voice input"], stop: stop)
+        stop.tap()
+        let input = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "我們用 GitHub 發佈軟件")).firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "The take was not written in Traditional characters")
+        snap(app, "voice-chinese-3-take")
+    }
+
     /// A team without a subscription is shown the plans before recording: the microphone opens
     /// the paywall, never the microphone prompt or the recording bar. Each paywall test attaches a
     /// shot in the simulator's appearance: neither `XCUIDevice.appearance` nor a launch argument

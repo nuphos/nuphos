@@ -1,5 +1,7 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.ui.profile.VoiceInputContent
+import ai.nuphos.android.voice.ChineseScript
 import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
@@ -50,6 +52,7 @@ class VoiceInputFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private class Settings : VoiceSettings {
         override var prompt = DEFAULT_WHISPER_PROMPT
+        override var chineseScript = ChineseScript.Auto
     }
     private class Transport : WhisperTransport {
         val reply = CompletableDeferred<Transcript>()
@@ -328,6 +331,24 @@ class VoiceInputFixtureDeviceTest {
         compose.runOnIdle { assertEquals("Fixture vocabulary", settings.prompt) }
         compose.onNodeWithText("Reset prompt").performClick()
         compose.runOnIdle { assertEquals(DEFAULT_WHISPER_PROMPT, settings.prompt) }
+    }
+    @Test fun accountPicksChineseCharacters() {
+        val services = VoiceServices(settings, transport, { error("No recording from Account") })
+        compose.setContent {
+            FixtureAutofillIsolation()
+            NuphosTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.systemBarsPadding()) { VoiceInputContent(services.settings) { VoiceSettingsField(services) } }
+            } }
+        }
+        capture("06-chinese-characters-auto")
+        compose.onNodeWithTag("voice-chinese-traditional").performClick()
+        compose.runOnIdle {
+            assertEquals(ChineseScript.Traditional, settings.chineseScript)
+            assertEquals("發佈軟件", services.chineseScript("发布软件"))
+        }
+        capture("07-chinese-characters-traditional")
+        compose.onNodeWithTag("voice-chinese-simplified").performClick()
+        compose.runOnIdle { assertEquals("发布软件", services.chineseScript("發佈軟件")) }
     }
     private companion object { const val SUBSCRIPTION = "Voice input is included with a Nuphos subscription." }
     private fun capture(name: String) {
