@@ -44,13 +44,20 @@ const slug = (text: string) =>
     .replaceAll(/[^a-z0-9]+/gu, '-')
     .replaceAll(/^-|-$/gu, '')
 
-// Hermes names a window only in words, so its width is read from them here, once.
-function hermesHours(label: string): number | undefined {
-  if (label === 'Weekly') return 168
-  if (label === 'Monthly') return 720
-  const hours = /^(\d+)-hour$/u.exec(label)?.[1]
-
-  return hours ? Number(hours) : undefined
+// Hermes names a window only in words, so what it is gets read from them here, once.
+// The words are Hermes's own, per provider: Codex, Anthropic, OpenCode Go and Nous.
+const HERMES_WINDOWS: Record<string, Pick<RuntimeQuotaWindow, 'hours' | 'scope'> | undefined> = {
+  Session: { hours: 5 },
+  Weekly: { hours: 168 },
+  Monthly: { hours: 720 },
+  'Current session': { hours: 5 },
+  'Current week': { hours: 168 },
+  'Opus week': { hours: 168, scope: 'Opus' },
+  'Sonnet week': { hours: 168, scope: 'Sonnet' },
+  Today: { hours: 24 },
+  'This week': { hours: 168 },
+  'This month': { hours: 720 },
+  'Large models (monthly)': { hours: 720 },
 }
 
 export function normalizeHermesUsage(
@@ -69,7 +76,7 @@ export function normalizeHermesUsage(
       : {
           id: slug(`${parsed.data.provider ?? ''} ${window.label}`),
           label: window.label,
-          hours: hermesHours(window.label),
+          ...HERMES_WINDOWS[window.label],
           usedPercent: clampPercent(window.used_percent),
           resetsAt: window.resets_at ?? null,
         },

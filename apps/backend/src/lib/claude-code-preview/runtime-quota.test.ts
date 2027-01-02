@@ -435,7 +435,7 @@ test('normalizes the windows Hermes reports, one series per provider and label',
         plan: 'Plus',
         windows: [
           { label: 'Session', used_percent: 37, resets_at: '2026-09-15T14:30:00+00:00' },
-          { label: 'Weekly', hours: 168, used_percent: 120, resets_at: null },
+          { label: 'Weekly', used_percent: 120, resets_at: null },
         ],
       },
       fetchedAt,
@@ -444,8 +444,8 @@ test('normalizes the windows Hermes reports, one series per provider and label',
     available: true,
     plan: 'Plus',
     windows: [
-      { id: 'openai-codex-session', usedPercent: 37, resetsAt: '2026-09-15T14:30:00+00:00' },
-      { id: 'openai-codex-weekly', usedPercent: 100, resetsAt: null },
+      { id: 'openai-codex-session', hours: 5, usedPercent: 37 },
+      { id: 'openai-codex-weekly', hours: 168, usedPercent: 100, resetsAt: null },
     ],
   })
   expect(
@@ -453,13 +453,27 @@ test('normalizes the windows Hermes reports, one series per provider and label',
       hermes,
       {
         windows: [
-          { label: 'Weekly', hours: 168, used_percent: null },
+          { label: 'Weekly', used_percent: null },
           { label: 'Daily', used_percent: 5 },
         ],
       },
       fetchedAt,
     ).windows,
   ).toMatchObject([{ id: 'daily', usedPercent: 5 }])
+  const labels = ['Current session', 'Current week', 'Opus week', 'Sonnet week', 'API key quota']
+  const anthropic = normalizeHermesUsage(
+    hermes,
+    { provider: 'anthropic', windows: labels.map((label) => ({ label, used_percent: 1 })) },
+    fetchedAt,
+  )
+
+  expect(anthropic.windows.map(({ hours, scope }) => [hours, scope])).toEqual([
+    [5, undefined],
+    [168, undefined],
+    [168, 'Opus'],
+    [168, 'Sonnet'],
+    [undefined, undefined],
+  ])
   expect(normalizeHermesUsage(hermes, { windows: [] }, fetchedAt).available).toBe(false)
   expect(normalizeHermesUsage(hermes, 'nope', fetchedAt).available).toBe(false)
 })
