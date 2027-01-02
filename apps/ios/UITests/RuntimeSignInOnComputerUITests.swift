@@ -7,6 +7,7 @@ import XCTest
 /// Offline fixture.
 final class RuntimeSignInOnComputerUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
+    private let ownWorkRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_antigravity_inst-3"
     private let ownRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_antigravity_inst-1"
     private let teammateRuntimeId = "local_507f1f77bcf86cd799439012_teammate-mac"
     private let unlistedRuntimeId = "local_507f1f77bcf86cd799439012_unlisted-mac"
@@ -21,9 +22,12 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         live = fixture.deletingLastPathComponent().appending(path: "runtime-sign-in-on-computer-\(UUID().uuidString).json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
+            ["id": ownWorkRuntimeId, "provider": "antigravity", "label": "Antigravity Work in Mac mini", "status": "active", "kind": "local",
+             "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
+                       "agentLabel": "Antigravity Work", "instanceId": "inst-3", "online": true, "signedIn": false]],
             ["id": ownRuntimeId, "provider": "antigravity", "label": "Antigravity in Mac mini", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
-                       "instanceId": "inst-1", "online": true, "signedIn": false]],
+                       "agentLabel": "Antigravity", "instanceId": "inst-1", "online": true, "signedIn": false]],
             ["id": teammateRuntimeId, "provider": "claude-code", "label": "Claude Code in Robin's Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "teammate-mac", "deviceLabel": "Robin's Mac",
                        "online": true, "signedIn": false, "shared": ["level": "full"]]],
@@ -153,12 +157,13 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         let add = app.buttons["new-runtime-device:\(device)"]
         XCTAssertTrue(add.waitForExistence(timeout: 15), "\(device) offers no New runtime")
         add.tap()
-        let choice = app.buttons["provider-\(provider)"]
+        let choices = app.buttons.matching(identifier: "provider-\(provider)")
         // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
-        if !choice.waitForExistence(timeout: 5), add.exists { add.tap() }
-        XCTAssertTrue(choice.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
+        if !choices.firstMatch.waitForExistence(timeout: 5), add.exists { add.tap() }
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
         attachInBothAppearances(app, "new-runtime-\(device)")
-        choice.tap()
+        // The Mac mini has two signed-out Antigravity accounts, each offered: the last is ownRuntimeId.
+        choices.element(boundBy: choices.count - 1).tap()
     }
 
     private func attachInBothAppearances(_ app: XCUIApplication, _ name: String) {

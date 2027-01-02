@@ -82,8 +82,10 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                 path.endsWith("/login") && starts.get() == 0 -> 404 to """{"error":{"code":"runtime_login_not_found","message":"none"}}"""
                 path.endsWith("/login") -> 200 to login
                 path.endsWith("/agent-runtimes") -> 200 to """{"runtimes":[
+                    {"id":"own-work-runtime","provider":"antigravity","label":"Antigravity Work in Synthetic Mac","status":"active","kind":"local",
+                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","agentLabel":"Antigravity Work","online":true,"signedIn":false}},
                     {"id":"own-runtime","provider":"antigravity","label":"Antigravity in Synthetic Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":false}},
+                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","agentLabel":"Antigravity","online":true,"signedIn":false}},
                     {"id":"teammate-runtime","provider":"claude-code","label":"Claude Code in Teammate Mac","status":"active","kind":"local",
                      "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}},
                     {"id":"unknown-runtime","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local",
@@ -168,9 +170,11 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         shotInBothThemes("signed-out-not-listed-$deviceId")
         compose.onNodeWithTag("new-runtime-$deviceId").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("new-runtime-provider-$provider").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("new-runtime-provider-$provider").performScrollTo()
+        // Your Mac has two signed-out Antigravity accounts, each offered: the last is own-runtime.
+        val choice = compose.onAllNodesWithTag("new-runtime-provider-$provider").onLast()
+        choice.performScrollTo()
         shotInBothThemes("new-runtime-$deviceId")
-        compose.onNodeWithTag("new-runtime-provider-$provider").performClick()
+        choice.performClick()
     }
 
     private val signInRequired = """{"quotas":[

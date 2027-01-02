@@ -101,7 +101,8 @@ class RuntimePickerParityDeviceTest {
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
         val bitmap=compose.onNodeWithTag("conversation-runtime-sheet").captureToImage().asAndroidBitmap()
-        java.io.File(compose.activity.getExternalFilesDir(null),name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        listOfNotNull(compose.activity.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) })
+            .forEach { dir -> java.io.File(dir,name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) } }
     }
     @Test fun lightGroupsMetricsAndManagementRemainReachable() {
         render()
