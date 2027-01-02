@@ -184,6 +184,36 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect(await refused.text()).toContain('panel_code_has_key')
   })
 
+  test('saving a runner drops credentials its author does not have, on create and edit', async () => {
+    const board = await createBoard()
+    const selection = () => ({ awsRoleIds: [new ObjectId().toHexString()] })
+    const runner = await createRunner(board, { code: 'emit({})', credentialAccess: selection() })
+    const _id = new ObjectId(board.split('/').at(-1))
+    const stored = async () => (await boards().findOne({ _id }))?.runners?.[0]?.credentialAccess
+
+    expect((await stored())?.awsRoleIds).toEqual([])
+    const patched = await request('PATCH', `${board}/runners/${runner.id}`, {
+      credentialAccess: selection(),
+    })
+
+    expect(patched.status).toBe(200)
+    expect((await stored())?.awsRoleIds).toEqual([])
+  })
+
+  test('an edit that embeds a password is refused and changes nothing', async () => {
+    const board = await createBoard()
+    const runner = await createRunner(board)
+    const refused = await request('PATCH', `${board}/runners/${runner.id}`, {
+      code: "emit('postgres://admin:hunter2secret@db.example.test/app')",
+    })
+
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toContain('panel_code_has_key')
+    await expect(
+      (await request('GET', `${board}/runners/${runner.id}`)).json(),
+    ).resolves.toMatchObject({ code: runner.code })
+  })
+
   test('a run writes what the script emits into its item, as the runner author', async () => {
     const board = await createBoard()
     const runner = await createRunner(board)
