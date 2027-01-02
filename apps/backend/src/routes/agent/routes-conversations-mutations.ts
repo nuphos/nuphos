@@ -171,7 +171,10 @@ agent.on(['PUT', 'DELETE'], '/conversations/:sessionId/parent', async (c) => {
     c.req.method === 'PUT' ? parentBody.parse(await c.req.json()) : {}
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, candidate))
   const sessionId = c.req.param('sessionId')
-  const result = await setConversationParent(sessionId, c.get('userId'), teamId, parentSessionId)
+  // An agent token names no conversation of its own.
+  const agentMove = isAgentCredential(c.get('cliToken')) ? {} : undefined
+  const userId = c.get('userId')
+  const result = await setConversationParent(sessionId, userId, teamId, parentSessionId, agentMove)
 
   if (result === 'not_found') throw new AppError(404, 'not_found', 'Conversation not found')
   if (result === 'invalid_parent') throw new AppError(400, 'invalid_parent', INVALID_PARENT)
