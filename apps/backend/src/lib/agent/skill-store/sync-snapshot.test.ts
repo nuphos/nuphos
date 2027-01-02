@@ -155,3 +155,38 @@ test('a replaced version is removed only after its grace period', async () => {
   await expect(fs.access(first.cacheDir)).rejects.toThrow()
   await fs.access(second.cacheDir)
 })
+
+test('two processes publishing at once leave a manifest that points at a whole version', async () => {
+  await syncScope(teamScope)
+  version = 'new'
+  // A second instance of the module shares the cache directory but not the in-flight syncs.
+  const specifier = './sync?second-process'
+  const other = (await import(specifier)) as typeof import('./sync')
+  const rename = fs.rename.bind(fs)
+  const held = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let second: Promise<unknown> | undefined
+  let renames = 0
+  const spy = spyOn(fs, 'rename').mockImplementation(async (...args) => {
+    // The first waits to publish until the second has written its manifest too.
+    if (++renames === 1) {
+      second = other.syncScope(teamScope)
+      await held.promise
+    } else {
+      held.resolve()
+      await release.promise
+    }
+    await rename(...args)
+  })
+
+  try {
+    await syncScope(teamScope)
+    release.resolve()
+    await second
+  } finally {
+    spy.mockRestore()
+  }
+  const { directory } = await materializeMergedSkillsDir(teamId)
+
+  expect(await fs.readFile(path.join(directory, names[0]!, 'SKILL.md'), 'utf8')).toBe('new')
+})

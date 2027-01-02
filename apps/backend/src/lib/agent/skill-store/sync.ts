@@ -106,7 +106,8 @@ async function readManifest(scopeDir: string, scope: string): Promise<ScopeManif
 
 async function writeManifest(scopeDir: string, manifest: ScopeManifest): Promise<void> {
   await fs.mkdir(scopeDir, { recursive: true })
-  const tmp = safeJoinUnder(scopeDir, `${MANIFEST_FILE}.tmp`)
+  // In its own version directory: processes sharing a cache never write the same file.
+  const tmp = safeJoinUnder(scopeDir, path.join(manifest.version, MANIFEST_FILE))
   const dest = manifestPath(scopeDir)
 
   await fs.writeFile(tmp, JSON.stringify(manifest, null, 2), 'utf8')
