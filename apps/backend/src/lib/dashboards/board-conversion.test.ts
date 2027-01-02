@@ -225,6 +225,10 @@ describe('the converted page', () => {
     toggles[0]!({ target: { open: true, dataset: { id: 'c' } } })
     listeners[0]!([{ id: 'c', data: { output: chart('line', false) } }])
     expect(root.innerHTML).toContain('<details data-id="c" open>')
+    // A chart with no points says so instead of showing its raw JSON.
+    listeners[0]!([{ id: 'c', data: { output: { ...chart('line', false), data: [] } } }])
+    expect(root.innerHTML).toContain('No data.')
+    expect(root.innerHTML).not.toContain('<pre')
     unload()
   })
 })
