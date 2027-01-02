@@ -95,10 +95,10 @@ const QUIET_MS = 10 * 60_000
 
 /**
  * Whether the agent's last turn in the channel failed a moment ago as the next would: too long for
- * its model (#6296), until it is moved or its session is replaced, rejected by its provider, or on
- * a runtime that is gone. A post does not wake it to fail again, and nothing has to clear the record
- * for it to be woken. A person's post still tries the last two: they may have fixed it, and they
- * wait for an answer.
+ * its model (#6296), until it is moved or its session is replaced, rejected by its provider, on a
+ * runtime that is gone, or out of usage no wait of the queue ends. A post does not wake it to fail
+ * again, and nothing has to clear the record for it to be woken. A person's post still tries the
+ * last three: they may have fixed it, and they wait for an answer.
  */
 export const lastTurnFailsAgain = (
   channel: Pick<AgentConversation, 'timelineEvents'>,
@@ -110,7 +110,10 @@ export const lastTurnFailsAgain = (
       event.kind === 'agent_reply_failed' &&
       event.agentId === agentId &&
       (event.cause === 'context_too_long' ||
-        (fromAgent && (event.cause === 'provider_rejected' || event.cause === 'runtime_gone'))) &&
+        (fromAgent &&
+          (event.cause === 'provider_rejected' ||
+            event.cause === 'runtime_gone' ||
+            event.cause === 'usage_limit'))) &&
       Date.now() - new Date(event.at).getTime() < QUIET_MS,
   ) === true
 

@@ -79,6 +79,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'Internal error: API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
       'Usage limit reached',
     ],
+    ['Internal error: Credit balance is too low', 'Usage limit reached'],
     [
       'Internal error: API Error: 400 You have reached your specified workspace API usage limits.',
       'Usage limit reached',

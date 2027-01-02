@@ -145,11 +145,11 @@ export function isRuntimeAuthRequired(error: unknown): boolean {
 
 /**
  * No wait ends these: Anthropic holds the account until its holder verifies it, an OpenRouter key
- * past its total limit has no reset (unlike a daily, weekly or monthly one), and Codex's
- * `Quota exceeded` is an API account that needs billing.
+ * past its total limit has no reset (unlike a daily, weekly or monthly one), and an API account
+ * out of credit or quota needs billing.
  */
 export const NEVER_RESETS =
-  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|Quota exceeded\. Check your plan and billing details\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|Quota exceeded\. Check your plan and billing details\b|Credit balance is too low\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
 
 export const RUNTIME_USAGE_EXHAUSTED_CODE = 'runtime_usage_exhausted'
 
