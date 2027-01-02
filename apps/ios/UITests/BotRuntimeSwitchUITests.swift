@@ -44,24 +44,22 @@ final class BotRuntimeSwitchUITests: XCTestCase {
     /// The Bot's own runtime stays in its picker though its computer reports it signed out, checked and
     /// offering its sign-in; another signed out there stays hidden.
     func testTheBotsSignedOutRuntimeStaysInThePickerAndSignsIn() throws {
-        let app = try launch(signedOut: true)
-        let switchRuntime = app.buttons["Switch runtime"].firstMatch
-        XCTAssertTrue(switchRuntime.waitForExistence(timeout: 20), "The owner was not offered another runtime")
-        switchRuntime.tap()
-        XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10), "Switch runtime did not open the runtimes")
+        for style in ["dark", "light"] {
+            let app = try launch(signedOut: true, style: style)
+            let switchRuntime = app.buttons["Switch runtime"].firstMatch
+            XCTAssertTrue(switchRuntime.waitForExistence(timeout: 20), "The owner was not offered another runtime")
+            switchRuntime.tap()
+            XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10), "Switch runtime did not open the runtimes")
 
-        let row = app.descendants(matching: .any)["agent-\(laptop)"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "The Bot's signed-out runtime is not in its picker")
-        XCTAssertTrue(row.label.contains("Signed out") && row.label.contains("Sign in"), "Its row does not offer its sign-in: \(row.label)")
-        XCTAssertFalse(app.descendants(matching: .any)["agent-\(otherSignedOut)"].firstMatch.exists, "Another signed-out runtime is listed")
-        for appearance in [XCUIDevice.Appearance.dark, .light] {
-            XCUIDevice.shared.appearance = appearance
-            sleep(1)
-            shot("picker-current-signed-out-\(appearance == .dark ? "dark" : "light")")
+            let row = app.descendants(matching: .any)["agent-\(laptop)"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "The Bot's signed-out runtime is not in its picker")
+            XCTAssertTrue(row.label.contains("Signed out") && row.label.contains("Sign in"), "Its row does not offer its sign-in: \(row.label)")
+            XCTAssertFalse(app.descendants(matching: .any)["agent-\(otherSignedOut)"].firstMatch.exists, "Another signed-out runtime is listed")
+            shot("picker-current-signed-out-\(style)")
+            row.tap()
+            XCTAssertTrue(app.buttons["Sign In"].waitForExistence(timeout: 15), "Choosing it does not open its sign-in")
+            shot("picker-current-signed-out-sign-in")
         }
-        row.tap()
-        XCTAssertTrue(app.buttons["Sign In"].waitForExistence(timeout: 15), "Choosing it does not open its sign-in")
-        shot("picker-current-signed-out-sign-in")
     }
 
     // MARK: - Helpers
@@ -71,7 +69,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "The computer running this runtime is offline")).firstMatch
     }
 
-    private func launch(signedOut: Bool = false) throws -> XCUIApplication {
+    private func launch(signedOut: Bool = false, style: String = "light") throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -118,7 +116,8 @@ final class BotRuntimeSwitchUITests: XCTestCase {
         try rewrite(presence: offline)
 
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        // The app's own theme setting: the CI simulator ignores a system appearance change.
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats", "-appTheme", style]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch

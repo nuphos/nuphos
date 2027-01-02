@@ -63,38 +63,42 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
     /// No list shows a runtime its computer reports signed out: New runtime signs that one in, from
     /// the phone on a computer you manage (#5852).
     func testASignedOutRuntimeOnYourComputerIsNotListedAndSignsInFromNewRuntime() {
-        let app = launch()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Codex")).firstMatch.waitForExistence(timeout: 30),
-                      "The signed-in runtime is not listed")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists,
-                       "The signed-out runtime is listed")
-        attachInBothAppearances(app, "signed-out-not-listed")
-        newRuntime(app, on: "mac-mini", provider: "antigravity")
+        for style in ["dark", "light"] {
+            let app = launch(style: style)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Codex")).firstMatch.waitForExistence(timeout: 30),
+                          "The signed-in runtime is not listed")
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists,
+                           "The signed-out runtime is listed")
+            attach(app, "signed-out-not-listed-\(style)")
+            newRuntime(app, on: "mac-mini", provider: "antigravity", style: style)
 
-        let start = app.buttons["Sign In"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15),
-                      "A runtime on a computer you manage only says to sign it in on that computer")
-        attach(app, "own-computer-sign-in")
-        start.tap()
-        let page = app.buttons["Open Sign-In Page"]
-        let code = app.textFields["Authorization code"]
-        XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
-        attach(app, "own-computer-sign-in-started")
+            let start = app.buttons["Sign In"]
+            XCTAssertTrue(start.waitForExistence(timeout: 15),
+                          "A runtime on a computer you manage only says to sign it in on that computer")
+            attach(app, "own-computer-sign-in")
+            start.tap()
+            let page = app.buttons["Open Sign-In Page"]
+            let code = app.textFields["Authorization code"]
+            XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+            attach(app, "own-computer-sign-in-started")
+        }
     }
 
     /// Whoever a computer is shared with signs its runtime in (#7535).
     func testAComputerSharedWithYouSignsInFromThePhone() {
-        let app = launch()
-        newRuntime(app, on: "teammate-mac", provider: "claude-code")
+        for style in ["dark", "light"] {
+            let app = launch(style: style)
+            newRuntime(app, on: "teammate-mac", provider: "claude-code", style: style)
 
-        let start = app.buttons["Sign In"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "A runtime on a computer shared with you offers no sign-in")
-        XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
-        attach(app, "shared-computer-sign-in")
-        start.tap()
-        let page = app.buttons["Open Sign-In Page"]
-        let code = app.textFields["Authorization code"]
-        XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+            let start = app.buttons["Sign In"]
+            XCTAssertTrue(start.waitForExistence(timeout: 15), "A runtime on a computer shared with you offers no sign-in")
+            XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
+            attach(app, "shared-computer-sign-in")
+            start.tap()
+            let page = app.buttons["Open Sign-In Page"]
+            let code = app.textFields["Authorization code"]
+            XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
+        }
     }
 
     func testAComputerNotSharedWithYouAsksItsOwner() {
@@ -141,16 +145,17 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launch() -> XCUIApplication {
+    private func launch(style: String = "light") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]
+        // The app's own theme setting: the CI simulator ignores a system appearance change.
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes", "-appTheme", style]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         return app
     }
 
     /// New runtime offers a signed-out runtime its sign-in instead of adding another.
-    private func newRuntime(_ app: XCUIApplication, on device: String, provider: String) {
+    private func newRuntime(_ app: XCUIApplication, on device: String, provider: String, style: String) {
         let actions = app.buttons["actions-device:\(device)"]
         XCTAssertTrue(actions.waitForExistence(timeout: 30), "\(device) has no menu")
         actions.tap()
@@ -161,18 +166,9 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
         if !choices.firstMatch.waitForExistence(timeout: 5), add.exists { add.tap() }
         XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 15), "New runtime does not offer \(provider)")
-        attachInBothAppearances(app, "new-runtime-\(device)")
+        attach(app, "new-runtime-\(device)-\(style)")
         // The Mac mini has two signed-out Antigravity accounts, each offered: the last is ownRuntimeId.
         choices.element(boundBy: choices.count - 1).tap()
-    }
-
-    private func attachInBothAppearances(_ app: XCUIApplication, _ name: String) {
-        XCUIDevice.shared.appearance = .dark
-        sleep(1)
-        attach(app, "\(name)-dark")
-        XCUIDevice.shared.appearance = .light
-        sleep(1)
-        attach(app, "\(name)-light")
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
